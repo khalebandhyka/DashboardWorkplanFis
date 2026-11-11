@@ -1,0 +1,3 @@
+config/Connection.cfg
+*.pyc
+log/*.txt

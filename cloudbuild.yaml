@@ -1,0 +1,20 @@
+steps:
+- name: gcr.io/cloud-builders/docker
+  args: ['build', '-t', '', '.']
+- name: 'gcr.io/cloud-builders/docker'
+  args: ["push", ""]
+- name: 'gcr.io/cloud-builders/gcloud'
+  args:
+  - 'run'
+  - 'deploy'
+  - 'mui-pms'
+  - '--image'
+  - ''
+  - '--region'
+  - 'asia-southeast2'
+  - '--platform'
+  - 'managed'
+  - '--allow-unauthenticated'
+  - '--no-use-http2'
+options:
+  logging: CLOUD_LOGGING_ONLY

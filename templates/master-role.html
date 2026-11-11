@@ -1,0 +1,93 @@
+{% extends "index.html" %}
+{% block content %}
+<div class="card card-success">
+	<div class="card-header">
+	    <h3 class="card-title">Master Role Akses</h3>
+	</div>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <div class="card-body">
+        <div class="col-md-12">
+            <div class="form-group row">
+                <div class="col-sm-3">
+                    <a href="#"  class='tambah-record btn btn-success' > Tambah Role</a>
+                </div>
+            </div>
+            <div class="form-group row">
+                <div class="col-md-5">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <!--th>Kode Role</th-->
+                                <th>Nama Role</th>
+                                <th>Update Data</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for dept in listDept %}
+                            <tr>
+                                <!--td>{{dept.kodeDept}}</td-->
+                                <td>{{dept.namaDept}}</td>
+                                <td><a href="#"  class='tambah-record btn btn-warning'data-id="{{dept.kodeDept}}" > Edit</a>
+                                <a href="/master-role/input-role/?idrole={{dept.kodeDept}}"  class="btn btn-primary"  > Detail Role</a></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+      <div class="modal fade bs-example-modal-lg" id="modal-lg">
+        <div class="modal-dialog modal-lg">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h4 class="modal-title">Input Role</h4>
+              <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+              </button>
+            </div>
+            <div class="modal-body">
+				<div class="col-md-12">
+
+				</div>
+            </div>
+          </div>
+        </div>
+      </div> 
+
+<script src="{{ url_for('static', filename='plugins/jquery/jQuery-2.2.0.min.js') }}"></script> 
+<!--sweetalert-->
+<link rel="stylesheet" href="{{ url_for('static', filename='css/sweetalert2.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/animate.min.css') }}">
+<script src="{{ url_for('static', filename='js/sweetalert2.min.js') }}" defer></script>
+<script>
+
+$(function () {
+    $(document).on('click', '.tambah-record', function (e) {
+        e.preventDefault(); // Mencegah default action
+
+
+        let id = $(this).attr('data-id');
+        console.log("ID:", id);
+        // Tampilkan modal sebelum AJAX selesai
+        $("#modal-lg").modal('show');
+
+        $.ajax({
+            url: 'input-role/',  // Pastikan endpoint sesuai dengan Flask route
+            type: 'POST',
+            data: { dept_id: id },
+            success: function (response) {
+                $(".modal-body").html(response); // Masukkan HTML hasil response ke modal
+            },
+            error: function (xhr, status, error) {
+                console.error("Error: " + error);
+                $(".modal-body").html("<p class='text-danger'>Terjadi kesalahan dalam mengambil data.</p>");
+            }
+        });
+    });
+});
+
+</script>
+{% endblock content %}

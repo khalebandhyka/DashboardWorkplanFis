@@ -1,0 +1,184 @@
+import json
+from common.satconnectserver2 import DatabasePG
+import globalVar
+from common.satconnectserver2.satlog import Logger
+
+Log = Logger()
+
+
+def getMenu_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    sql = """ select distinct desc_page,form,parent,mp.kd_page,mp.menu_pilih
+              from fis_ms_page mp, fis_ms_user_page mup, fis_ms_user mu
+              where mp.kd_apl = mup.kd_apl
+              and mp.kd_apl = mu.kd_apl and mp.kd_apl = 'D_FIS'
+              and mp.kd_page = mup.kd_page
+              and to_number(mup.nik,'99') = role_id
+              and mu.nik = %(nikUser)s"""
+    data = conn.selectData(sql, param)
+    try:
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="Error Data List Role : " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
+def getRole_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    iddept = param.get('dept_id')
+    if iddept == 'a':
+        sql = """ select role_id,role_name from fis_ms_role_apl where kd_apl='D_FIS';"""
+        data = conn.select(sql)
+    else:
+        sql = """ select role_id,role_name from fis_ms_role_apl where role_id=%(dept_id)s AND kd_apl='D_FIS'"""
+        data = conn.selectData(sql, param)
+    try:
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="Error Data List Role : " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
+def SimpanRole_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    error = 0
+    try:
+        role = param.get('kdDept')
+        params = {
+            'namaDept': param.get('namaDept'),
+            'user':     param.get('nikUser'),
+            'kdrole':   param.get('kdDept')
+        }
+        if role:
+            sqlhead = """UPDATE public.fis_ms_role_apl
+                         SET role_name=%(namaDept)s where role_id=%(kdrole)s"""
+        else:
+            sqlhead = """INSERT INTO public.fis_ms_role_apl
+                         (kd_apl, role_name, tgl_buat, u_buat, status_aktif)
+                         VALUES('D_FIS', %(namaDept)s, NOW(), %(user)s, 'T'::character varying)
+                         ON CONFLICT (role_id)
+                         DO UPDATE SET role_name=%(namaDept)s;"""
+        updHdr = conn.executeData(sqlhead, params)
+        if not updHdr['status']:
+            error += 1
+        if error == 0:
+            return json.dumps({"status": "success", "message": "Data berhasil diperbarui!", "title": "Berhasil"})
+        else:
+            Log.error(message="gagal simpan Master Role")
+            return json.dumps({'status': 'error', 'message': 'Simpan Gagal!', 'title': 'Gagal'})
+    except Exception as db_error:
+        Log.error(message="master Role: " + str(db_error))
+        return json.dumps({'status': 'error', 'message': f'Terjadi kesalahan: {str(db_error)}', 'title': 'Gagal'})
+
+
+def Get_listMenu_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    sql = """select distinct mp.kd_page, desc_page, parent, mup.kd_page
+             from fis_ms_page mp
+             left join fis_ms_user_page mup
+               on mp.kd_page = mup.kd_page and mup.kd_apl = 'D_FIS' and mup.nik = %(roleId)s
+             where mp.kd_apl = 'D_FIS'"""
+    try:
+        data = conn.selectData(sql, param)
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="Error Data List Menu : " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
+def SimpanRolePage_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    error = 0
+    try:
+        pilihanpage = [nik for nik in param.get('pilihanpage', []) if nik.strip() != '']
+        sqldel = """delete from public.fis_ms_user_page where nik=%(kd_role)s and kd_apl='D_FIS'"""
+        delall = conn.executeDataNoCommit(sqldel, param)
+        if not delall['status']:
+            error += 1
+        for value in enumerate(pilihanpage, start=0):
+            parameter = {
+                'kdpage':   value[1],
+                'nikUser':  param.get('nikUser'),
+                'kd_role':  param.get('kd_role'),
+            }
+            sqlRolePage = """INSERT INTO public.fis_ms_user_page
+                             (nik, kd_page, kd_apl, tgl_input) values
+                             (%(kd_role)s, %(kdpage)s, 'D_FIS', now())
+                             ON CONFLICT (nik, kd_page, kd_apl) DO NOTHING;"""
+            insPage = conn.executeDataNoCommit(sqlRolePage, parameter)
+            if not insPage['status']:
+                error += 1
+        if error == 0:
+            conn.forCommit()
+            conn.close()
+            return json.dumps({"status": "success", "message": "Data berhasil disimpan!", "title": "Berhasil"})
+        else:
+            Log.error(message="gagal simpan Role Page")
+            return json.dumps({'status': 'error', 'message': 'Simpan Gagal!', 'title': 'Gagal'})
+    except Exception as e:
+        Log.error(message="Error Simpan Page Role : " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
+def get_nama_user_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        sql = """select nama from karyawan_all where nik=%(nik)s"""
+        data = conn.selectData(sql, param)
+        conn.close()
+        if data and data.get('data'):
+            return {"status": True, "nama": data['data'][0][0]}
+        else:
+            return {"status": False, "message": "User tidak ditemukan"}
+    except Exception as e:
+        Log.error(message="get_nama_user_model: " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
+def SimpanUser_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    error = 0
+    try:
+        sqlUser = """INSERT INTO public.fis_ms_user
+                     (nik, kd_apl, role_id, u_buat) values
+                     (%(txt_nik)s, 'D_FIS', %(txt_kd_role)s, %(nikUser)s)
+                     ON CONFLICT (nik, kd_apl)
+                     DO UPDATE SET role_id=%(txt_kd_role)s, tgl_upd=now(), u_upd=%(nikUser)s;"""
+        instUser = conn.executeData(sqlUser, param)
+        if not instUser['status']:
+            error += 1
+        conn.close()
+        if error == 0:
+            return json.dumps({"status": "success", "message": "Data berhasil disimpan!", "title": "Berhasil"})
+        else:
+            Log.error(message="gagal simpan Master User")
+            return json.dumps({'status': 'error', 'message': 'Simpan Gagal!', 'title': 'Gagal'})
+    except Exception as db_error:
+        Log.error(message="master User: " + str(db_error))
+        return json.dumps({'status': 'error', 'message': f'Terjadi kesalahan: {str(db_error)}', 'title': 'Gagal'})
+
+
+def getUserAkses_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    user = param.get('user')
+    if user == 'a':
+        sql = """ select nik, get_nama_karyawan(nik), mu.role_id, role_name
+                  from fis_ms_user mu, fis_ms_role_apl mra
+                  where mu.kd_apl = 'D_FIS'
+                  and mu.kd_apl = mra.kd_apl and mu.role_id = mra.role_id"""
+    else:
+        sql = """ select nik, get_nama_karyawan(nik), mu.role_id, role_name
+                  from fis_ms_user mu, fis_ms_role_apl mra
+                  where mu.kd_apl = 'D_FIS'
+                  and mu.kd_apl = mra.kd_apl and mu.role_id = mra.role_id
+                  and nik = %(user)s"""
+    data = conn.selectData(sql, param)
+    try:
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="Error Data List Role : " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}

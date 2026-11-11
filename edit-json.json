@@ -1,0 +1,22 @@
+{
+    "keterangan":"REQUEST DATA UNTUK INSERT ITEM TEBUS",
+    "customer_id":"397143",
+    "store_id":"2453",
+    "data_tebus":[
+        {
+            "plu":"265345",
+            "qty_item_tebus":"1",
+            "no_juklak":"00019/JKK/MU-TTM/II/24"
+        },
+        {
+            "plu":"439944",
+            "qty_item_tebus":"2",
+            "no_juklak":"00019/JKK/MU-TTM/II/24"
+        },
+        {
+            "plu":"109458",
+            "qty_item_tebus":"1",
+            "no_juklak":"43300/JKK/MU-CP/R/VII/23"
+        }
+    ]
+}

@@ -1,0 +1,63 @@
+<form method="post" id="myForm" method="post" action="simpan/" class="form-horizontal">
+    <input type="hidden" class="form-control" id="txt_kdDept" name="txt_kdDept" value="{{deptUser.kodeDept}}" >
+    <div class="form-group row">
+      <!--label for="inputEmail3" class="col-sm-2 col-form-label">Kode Role</label>
+      <div class="col-sm-2">
+        <input type="text" class="form-control" id="txt_kdDept" name="txt_kdDept" value="{{deptUser.kodeDept}}" placeholder="Kode" oninput="this.value = this.value.toUpperCase();">
+      </div-->
+      <label for="inputEmail3" class="col-sm-2 col-form-label">Nama Role</label>
+      <div class="col-sm-4">
+        <input type="text" class="form-control" id="txt_nama_dept" name="txt_nama_dept" value="{{deptUser.namaDept}}" placeholder="Dept" oninput="this.value = this.value.toUpperCase();">
+      </div>
+      </div>
+      <button type="button" class="btn btn-success" onclick="simpan()">Simpan</button>
+  </form>
+  <script>
+      function simpan(){
+    Swal.fire({
+            title: 'Apa Anda Yakin ? ',
+            type: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Ya',
+            cancelButtonText: 'Batal'
+          }).then((result) => {
+            if (result.value) {
+              //document.getElementById("myForm").submit();
+          var formdata = new FormData(document.getElementById('myForm'));
+          $.ajax({
+              url: 'simpan/',  // Endpoint API untuk menyisipkan data tercentang
+              type: 'POST',  // Jenis request
+              data: formdata,  // Data yang dikirimkan
+              processData: false,  // Jangan proses data form (karena pakai FormData)
+              contentType: false,
+              headers: {
+                  'X-CSRFToken': $('meta[name="csrf-token"]').attr('content')  // Pastikan CSRF Token ada di header
+              },
+              success: function(response) {
+                  //console.log(response);  // Menampilkan respons dari server
+              if (typeof response === 'string') {
+                      response = JSON.parse(response);
+                  }
+                  Swal.fire({
+              title: response.title,
+              text: response.message,
+              type: response.status 
+              }).then(() => {
+                  if (response.status === "success") {
+                      location.reload();
+                  }
+              });
+              },
+              error: function(xhr, status, error) {
+                  console.error(error);  // Menangani kesalahan
+                  console.error("Error Status:", status);
+                  console.error("Error Message:", error);
+                  console.error("Response Text:", xhr.responseText);
+              }
+          });
+            }
+          })  
+  }
+  </script>

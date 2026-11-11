@@ -1,0 +1,179 @@
+{% extends "index.html" %}
+{% block content %}
+<div class="card card-success">
+	<div class="card-header">
+	    <h3 class="card-title">Input Detail Role </h3>
+	</div>
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <form method="post" id="myForm" action="" class="form-horizontal" enctype="multipart/form-data">
+        <input type ="hidden" name="txt_kd_role" id="txt_kd_role" value="{{idrole}}">
+        <input type ="hidden" name="nikhapus" id="nikhapus" >
+        <div class="card-body">
+            <div class="col-md-12">
+                <div class="form-group row">
+                    <button type="button" class="btn btn-default" data-dismiss="modal" onclick="goBack()"><i class="fa-solid fa-angle-left"></i> Kembali</button>
+                </div>
+                <div class="form-check mb-3">
+                    <input type="checkbox" class="form-check-input" id="checkAll" onclick="toggleCheckboxes(this)">
+                    <label class="form-check-label" for="checkAll">Checklist Semua Menu</label>
+                  </div>
+                  {% for menu in listMenu %}
+                  <h5>{{ menu.name }}</h5>
+                  <div class="form-group row">
+                    <div class="row w-100">
+                      {% for submenu in menu.submenus %}
+                        <div class="col-md-2 mb-3">
+                          <div class="form-check">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   name="kd_page[]"
+                                   value="{{ submenu.kode }}"
+                                   id="menu-{{ submenu.kode }}"
+                                   data-parent="{{ menu.kode }}"
+                                   onclick="checkParent('{{ menu.kode }}')"
+                                   {% if submenu.cek %}checked{% endif %}>
+                            <label class="form-check-label" for="menu-{{ submenu.kode }}">
+                              {{ submenu.name }}
+                            </label>
+                          </div>
+                        </div>
+                        {% if loop.index % 5 == 0 %}
+                          </div><div class="row w-100">
+                        {% endif %}
+                      {% endfor %}
+                    </div>
+                    <!-- Checkbox tersembunyi untuk parent -->
+                    <input type="checkbox" name="kd_page[]"   value="{{ menu.kode }}" id="parent-{{ menu.kode }}" hidden>
+                  </div>
+                {% endfor %}          
+
+                <div class="form-group">
+                    <div class="col-md-2"></div>
+                    <div class="button-box">
+                        <button type="button" name="preview" class="btn btn-info  btn-rounded waves-effect waves-light" onclick="simpan()"><span class="btn-label" ></span> Simpan</button>	                        
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </form>
+</div>
+<script src="{{ url_for('static', filename='plugins/jquery/jQuery-2.2.0.min.js') }}"></script> 
+<script src="{{ url_for('static', filename='plugins/select2/js/select2.full.min.js') }}" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='plugins/select2/css/select2.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='plugins/select2-bootstrap4-theme/select2-bootstrap4.min.css') }}">
+
+  <!--sweetalert-->
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/sweetalert2.min.css') }}">
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/animate.min.css') }}">
+	<script src="{{ url_for('static', filename='js/sweetalert2.min.js') }}" defer></script>
+
+<script>
+
+    window.addEventListener('DOMContentLoaded', function () {
+        const parents = document.querySelectorAll("input[id^='parent-']");
+    
+        parents.forEach(function(parent) {
+            const parentCode = parent.id.replace("parent-", "");
+            const childCheckboxes = document.querySelectorAll(`input[data-parent='${parentCode}']`);
+            const isAnyChecked = Array.from(childCheckboxes).some(cb => cb.checked);
+    
+            if (isAnyChecked) {
+                parent.checked = true;
+            }
+        });
+    });
+
+    $(document).ready(function() {
+    $('#nik_dept').select2({
+        theme: 'bootstrap4' // Pastikan tema sesuai jika Anda menggunakan `select2bs4`
+    });
+    $('.select2bs4').select2({
+        theme: 'bootstrap4' // Pastikan tema sesuai jika Anda menggunakan `select2bs4`
+    });
+});
+function checkParent(parentCode) {
+    // Ambil semua checkbox submenu yang punya parentCode
+    const checkboxes = document.querySelectorAll(`input[data-parent='${parentCode}']`);
+    const parentCheckbox = document.getElementById("parent-" + parentCode);
+    
+    let isAnyChecked = false;
+    checkboxes.forEach(cb => {
+        if (cb.checked) isAnyChecked = true;
+    });
+
+    // Jika ada minimal satu yang dicek, centang parent
+    if (isAnyChecked) {
+        parentCheckbox.checked = true;
+    } else {
+        parentCheckbox.checked = false;
+    }
+}
+  
+function toggleCheckboxes(source) {
+    const checkboxes = document.querySelectorAll('input[type="checkbox"][name="kd_page"]');
+    checkboxes.forEach(cb => cb.checked = source.checked);
+  }
+function simpan(){
+  Swal.fire({
+		  title: 'Apa Anda Yakin ? ',
+		  type: 'warning',
+		  showCancelButton: true,
+		  confirmButtonColor: '#3085d6',
+		  cancelButtonColor: '#d33',
+		  confirmButtonText: 'Ya',
+		  cancelButtonText: 'Batal'
+		}).then((result) => {
+		  if (result.value) {
+		    //document.getElementById("myForm").submit();
+        var formdata = new FormData(document.getElementById('myForm'));
+        $.ajax({
+            url: '/master-role/input-role/simpan/',  // Endpoint API untuk menyisipkan data tercentang
+            type: 'POST',  // Jenis request
+            data: formdata,  // Data yang dikirimkan
+            processData: false,  // Jangan proses data form (karena pakai FormData)
+            contentType: false,
+            headers: {
+                'X-CSRFToken': $('meta[name="csrf-token"]').attr('content')  // Pastikan CSRF Token ada di header
+            },
+            success: function(response) {
+                //console.log("Full Response:", response);  // Cek apakah respons sudah benar
+                //console.log("Response Title:", response.title); // Menampilkan respons dari server
+                if (typeof response === 'string') {
+                    response = JSON.parse(response);
+                }
+                Swal.fire({
+            title: response.title,
+            text: response.message,
+            type: response.status === "success" ? "success" : "error"
+            }).then(() => {
+                if (response.status === "success") {
+                    location.reload();
+                }
+            });
+            },
+            error: function(xhr, status, error) {
+                console.error(error);  // Menangani kesalahan
+                console.error("Error Status:", status);
+                console.error("Error Message:", error);
+                console.error("Response Text:", xhr.responseText);
+
+                Swal.fire({
+                    title: "Error",
+                    text: "Terjadi kesalahan saat memproses data. Silakan coba lagi.",
+                    icon: "error"
+                });
+            }
+        });
+		  }
+		})  
+}
+
+      
+function goBack() {
+            // Kembali ke halaman sebelumnya
+            window.history.back();
+        }
+</script>
+{% endblock content %}

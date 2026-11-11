@@ -1,0 +1,227 @@
+from functools import wraps
+from flask import abort, flash, json, render_template, request, Blueprint, session, jsonify
+from . import transaction
+
+dashboard_ap = Blueprint("pms_v2", __name__, template_folder="templates", static_folder="/static")
+
+
+def login_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'nik_portal' not in session:
+            return render_template('login.html')
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+def role_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'nik_portal' in session:
+            idUser = session["nik_portal"]
+            allowed_urls = transaction.getMenuDet(idUser)
+            current_path = request.path
+            if current_path not in allowed_urls:
+                abort(403)
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+@dashboard_ap.route("/")
+@login_required
+def main():
+    if 'nik_portal' in session:
+        return render_template('home.html')
+    return render_template('login.html')
+
+
+@dashboard_ap.route('/login', methods=['POST', 'GET'])
+def ceklogin():
+    if request.method == 'POST':
+        nik = request.form['sks_nik']
+        password = request.form['sks_pin']
+        if len(nik) != 10 or nik == '':
+            flash('NIK Tidak Sesuai!')
+            return render_template('login.html')
+        result = transaction.cek_login(nik, password)
+    return result
+
+
+@dashboard_ap.route('/logout/', methods=['POST', 'GET'])
+def user_logout():
+    if 'nik_portal' in session:
+        session.clear()
+    return render_template('login.html')
+
+
+@dashboard_ap.route('/msrole/', methods=['POST', 'GET'])
+@login_required
+@role_required
+def masterRole():
+    context = {
+        'submenu': 'ms_role',
+        'menu': '38',
+        'listDept': transaction.getRole('a'),
+    }
+    return render_template('master-role.html', **context)
+
+
+@dashboard_ap.route('/msrole/input-role/', methods=['POST', 'GET'])
+@login_required
+def inputRole():
+    dept_id = request.form.get("dept_id")
+    try:
+        dept = transaction.getRole(dept_id)
+        detail_dept = dept.get('data')
+        dept_dict = detail_dept[0]
+        dtl_dept = {
+            'kodeDept': dept_dict[0],
+            'namaDept': dept_dict[1],
+        }
+    except Exception as e:
+        flash(f"An error occurred: {str(e)}", "error")
+        dtl_dept = None
+    context = {
+        'deptUser': dtl_dept,
+    }
+    return render_template('modal-role.html', **context)
+
+
+@dashboard_ap.route('/msrole/simpan/', methods=['POST', 'GET'])
+@login_required
+def simpanRole():
+    if request.method == 'POST':
+        try:
+            txt_kdDept   = request.form.get("txt_kdDept").upper()
+            txt_nama_apl = request.form.get("txt_nama_dept").upper()
+            idUser = session["nik_portal"]
+            response = transaction.SimpanRole(txt_nama_apl, idUser, txt_kdDept)
+            data_dict = json.loads(response)
+            return json.dumps({
+                "status": data_dict['status'],
+                "message": data_dict['message'],
+                "title": data_dict['title'],
+            })
+        except Exception as e:
+            print(e)
+            return json.dumps({
+                'status': 'error',
+                'message': f'Terjadi kesalahan: {str(e)}',
+                'title': 'Gagal',
+            })
+    return render_template('master-role.html')
+
+
+@dashboard_ap.route('/master-role/input-role/', methods=['POST', 'GET'])
+@login_required
+def inputdetRole():
+    idrole = request.args.get('idrole')
+    menu = transaction.Get_listMenu(idrole)
+    context = {
+        'idrole': idrole,
+        'listMenu': menu,
+        'submenu': 'ms_role',
+        'menu': '23',
+    }
+    return render_template('input-det-role.html', **context)
+
+
+@dashboard_ap.route('/master-role/input-role/simpan/', methods=['POST', 'GET'])
+@login_required
+def simpanPageRole():
+    idrole = request.args.get('idrole')
+    if request.method == 'POST':
+        try:
+            kd_page     = [nik for nik in request.form.getlist('kd_page[]') if nik.strip() != '']
+            txt_kd_role = request.form.get("txt_kd_role")
+            idUser = session["nik_portal"]
+            response = transaction.TrxSimpanPageRole(txt_kd_role, idUser, kd_page)
+            data_dict = json.loads(response)
+            return json.dumps({
+                "status": data_dict['status'],
+                "message": data_dict['message'],
+                "title": data_dict['title'],
+            })
+        except Exception as e:
+            print(e)
+            return json.dumps({
+                'status': 'error',
+                'message': f'Terjadi kesalahan: {str(e)}',
+                'title': 'Gagal',
+            })
+    menu = transaction.Get_listMenu(idrole)
+    context = {
+        'idrole': idrole,
+        'listMenu': menu,
+    }
+    return render_template('input-det-role.html', **context)
+
+
+@dashboard_ap.route('/ms-user/', methods=['POST', 'GET'])
+@login_required
+@role_required
+def masterUserAkses():
+    context = {
+        'submenu': 'ms_user',
+        'menu': '23',
+        'listDept': transaction.getUserAkses('a'),
+    }
+    return render_template('master-user.html', **context)
+
+
+@dashboard_ap.route('/ms-user/input-role/', methods=['POST', 'GET'])
+@login_required
+def inputUser():
+    id_nik = request.form.get("id_nik")
+    try:
+        dept = transaction.getUserAkses(id_nik)
+        detail_dept = dept.get('data')
+        dept_dict = detail_dept[0]
+        dtl_dept = {
+            'kodeDept': dept_dict[0],
+            'namaDept': dept_dict[1],
+            'kdRole':   dept_dict[2],
+        }
+    except Exception as e:
+        flash(f"An error occurred: {str(e)}", "error")
+        dtl_dept = None
+    context = {
+        'deptUser': dtl_dept,
+        'listRole': transaction.getRole('a'),
+    }
+    return render_template('modal-user.html', **context)
+
+
+@dashboard_ap.route('/ms-user/simpan/', methods=['POST', 'GET'])
+@login_required
+def simpanUser():
+    if request.method == 'POST':
+        try:
+            txt_nik     = request.form.get("txt_nik")
+            txt_kd_role = request.form.get("txt_kd_role")
+            idUser = session["nik_portal"]
+            response = transaction.TrxSimpanUser(txt_kd_role, idUser, txt_nik)
+            data_dict = json.loads(response)
+            return json.dumps({
+                "status": data_dict['status'],
+                "message": data_dict['message'],
+                "title": data_dict['title'],
+            })
+        except Exception as e:
+            print(e)
+            return json.dumps({
+                'status': 'error',
+                'message': f'Terjadi kesalahan: {str(e)}',
+                'title': 'Gagal',
+            })
+    return render_template('master-user.html')
+
+
+@dashboard_ap.route('/get-nama-user/<nik>', methods=['POST', 'GET'])
+@login_required
+def getNamaUser(nik):
+    try:
+        namaKar = transaction.getnamaKar(nik)
+        return jsonify(namaKar)
+    except Exception as e:
+        return jsonify({"status": False, "message": str(e)})

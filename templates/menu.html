@@ -1,0 +1,35 @@
+<nav class="mt-2">
+    <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
+        <!-- Home selalu tampil -->
+        <li class="nav-item">
+          <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
+            <i class="nav-icon fas fa-home"></i>
+            <p>Home</p>
+          </a>
+        </li>
+        {% for m in menus %}
+        <li class="nav-item {% if menu == m.code %} menu-open {% endif %}">
+          <a href="#" class="nav-link">
+            <i class="nav-icon fas {{ m.icon }}"></i>
+            <p>{{ m.name }}<i class="right fas fa-angle-left"></i></p>
+          </a>
+          <ul class="nav nav-treeview">
+            {% for sm in m.submenus %}
+            <li class="nav-item">
+              <a href="{{ sm.url }}" class="nav-link {% if submenu == sm.code %} active {% endif %}">
+                <i class="far {{ sm.icon }} nav-icon"></i>
+                <p>{{ sm.name }}</p>
+              </a>
+            </li>
+            {% endfor %}
+          </ul>
+        </li>
+        {% endfor %}
+        <li class="nav-item">
+            <a href="/logout/" class="nav-link">
+              <i class="fas fa-sign-out-alt"></i>
+              <p class="text">logout</p>
+            </a>
+          </li>  
+    </ul>
+</nav>

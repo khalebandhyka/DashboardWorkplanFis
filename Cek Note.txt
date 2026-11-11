@@ -1,0 +1,14 @@
+Urutan ubah:
+1. set config ke dummy/dev/prod
+2. Ubah global variable dummy/dev/prod
+Jika ke production jangan lupa di matiin main.py appnya
+
+git checkout dev-merge //pindah ke branch dev-merge
+git pull origin dev-merge //narik yang terakhir di cloud
+git merge <branch-name> //merge branch yang dituju ex: dandy; cek conflict
+git push origin dev-merge
+
+git checkout master
+git pull origin master
+git merge <branch-name> //dev merge
+git push origin master

@@ -1,0 +1,230 @@
+import json
+import requests
+from common.satconnectserver2.satlog import Logger
+from flask import flash, render_template, session
+from .model import (
+    Get_listMenu_model, SimpanRolePage_model, SimpanUser_model,
+    get_nama_user_model, getMenu_model, getRole_model,
+    SimpanRole_model, getUserAkses_model
+)
+
+Log = Logger()
+
+# ---------------------------------------------------------------------------
+# Static users: { nik: { 'password': '...', 'nama': '...', ... } }
+# Tambahkan user static di sini tanpa perlu hit API eksternal.
+# ---------------------------------------------------------------------------
+STATIC_USERS = {
+    "0210090341": {
+        "password": "090341",
+        "nama":     "HIKMATULOH",
+        "jabatan":  "INTERNSHIP",
+        "toko":     "-",
+        "branch":   "-",
+        "email":    "-",
+        "divisi":   "-",
+    }
+}
+
+
+def cek_login(nik, pin):
+    # --- 1. Cek static user terlebih dahulu ---
+    if nik in STATIC_USERS:
+        user = STATIC_USERS[nik]
+        if pin == user["password"]:
+            session['nik_portal']  = nik
+            session['nama']        = user['nama']
+            session['jabatan']     = user['jabatan']
+            session['toko_absen']  = user['toko']
+            session['kd_branch']   = user['branch']
+            session['email']       = user['email']
+            session['divisi']      = user['divisi']
+            session.permanent      = True
+            return render_template('home.html')
+        else:
+            flash('Password Tidak Sesuai!')
+            return render_template('login.html')
+
+    # --- 2. Fallback ke API eksternal untuk user non-static ---
+    api_url = "https://midigateway.mu.co.id/midiapi/cek_login.php"
+    payload = {"xnik": nik, "xpin": pin}
+    try:
+        responsapi = requests.get(api_url, params=payload, timeout=30)
+        responsapi.raise_for_status()
+        if responsapi.status_code == 200:
+            data = responsapi.json()
+            hasilPin = data[0]['sukses']
+            if hasilPin == 'T':
+                session['nik_portal'] = nik
+                session['nama']       = data[0]['nama']
+                session['jabatan']    = data[0]['jabatan']
+                session['toko_absen'] = data[0]['toko']
+                session['kd_branch']  = data[0]['branch']
+                session['email']      = data[0]['email']
+                session['divisi']     = data[0]['divisi']
+                session.permanent     = True
+                return render_template('home.html')
+            else:
+                flash('NIK Tidak Terdaftar!')
+                return render_template('login.html')
+        else:
+            flash('PIN dan NIK Tidak Sesuai!')
+            return render_template('login.html')
+    except Exception as e:
+        Log.error(str(e))
+        flash('Gagal Cek Pin Nik')
+        return render_template('login.html')
+
+
+def getMenu(idUser):
+    menu_dict = {}
+    try:
+        values = {'nikUser': idUser}
+        data = getMenu_model(values)
+        for i in data['data']:
+            if i[2] is None:
+                menu_dict[i[3]] = {
+                    "code": str(i[3]),
+                    "name": i[0],
+                    "icon": "fa-book",
+                    "submenus": []
+                }
+        for i in data['data']:
+            if i[2] is not None and i[2] in menu_dict:
+                menu_dict[i[2]]["submenus"].append({
+                    "code": i[4],
+                    "name": i[0],
+                    "url":  i[1],
+                    "icon": "fa-circle"
+                })
+        return [m for m in menu_dict.values() if m["submenus"]]
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def getMenuDet(idUser):
+    hasil = []
+    try:
+        values = {'nikUser': idUser}
+        data = getMenu_model(values)
+        for i in data['data']:
+            if i[1]:
+                hasil.append(i[1])
+        return hasil
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def getRole(dept_id):
+    hasil = []
+    values = {'dept_id': dept_id}
+    try:
+        data = getRole_model(values)
+        for i in data['data']:
+            x = {}
+            x['kodeDept'] = i[0]
+            x['namaDept'] = i[1]
+            hasil.append(x)
+        if dept_id == 'a':
+            return hasil
+        else:
+            return data
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def SimpanRole(txt_nama_apl, idUser, txt_kdDept):
+    try:
+        values = {
+            'namaDept': txt_nama_apl,
+            'nikUser':  idUser,
+            'kdDept':   txt_kdDept,
+        }
+        return SimpanRole_model(values)
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def Get_listMenu(roleId):
+    menu_dict = {}
+    try:
+        values = {'roleId': roleId}
+        data = Get_listMenu_model(values)
+        for i in data['data']:
+            if i[2] is None:
+                menu_dict[i[0]] = {
+                    "kode": str(i[0]),
+                    "name": i[1],
+                    "submenus": []
+                }
+        for i in data['data']:
+            if i[2] is not None and i[2] in menu_dict:
+                menu_dict[i[2]]["submenus"].append({
+                    "kode": i[0],
+                    "name": i[1],
+                    "cek":  i[3],
+                })
+        return list(menu_dict.values())
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def TrxSimpanPageRole(txt_kd_role, idUser, kd_page):
+    try:
+        values = {
+            'kd_role':    txt_kd_role,
+            'pilihanpage': kd_page,
+            'nikUser':    idUser,
+        }
+        return SimpanRolePage_model(values)
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def getUserAkses(user):
+    hasil = []
+    values = {'user': user}
+    try:
+        data = getUserAkses_model(values)
+        for i in data['data']:
+            x = {}
+            x['nikUser']  = i[0]
+            x['namaUser'] = i[1]
+            x['kdRole']   = i[2]
+            x['namaRole'] = i[3]
+            hasil.append(x)
+        if user == 'a':
+            return hasil
+        else:
+            return data
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def TrxSimpanUser(txt_kd_role, idUser, txt_nik):
+    try:
+        values = {
+            'txt_kd_role': txt_kd_role,
+            'nikUser':     idUser,
+            'txt_nik':     txt_nik,
+        }
+        return SimpanUser_model(values)
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def getnamaKar(user):
+    values = {'nik': user}
+    try:
+        return get_nama_user_model(values)
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}

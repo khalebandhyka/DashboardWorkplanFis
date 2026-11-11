@@ -1,0 +1,134 @@
+{% extends "index.html" %}
+{% block content %}
+
+<!-- Welcome Card -->
+<div class="row mt-3">
+  <div class="col-12">
+    <div class="card card-primary card-outline">
+      <div class="card-body">
+        <div class="d-flex align-items-center">
+          <div class="mr-3">
+            <img src="{{ url_for('static', filename='dist/img/Admin.png') }}" 
+                 class="img-circle elevation-2" alt="User" width="60" height="60">
+          </div>
+          <div>
+            <h4 class="mb-0">Selamat Datang, <strong>{{ session.nama }}</strong></h4>
+            <small class="text-muted">
+              {{ session.jabatan }}
+              {% if session.toko_absen and session.toko_absen != '-' %}
+                &nbsp;|&nbsp; {{ session.toko_absen }}
+              {% endif %}
+              {% if session.divisi and session.divisi != '-' %}
+                &nbsp;|&nbsp; {{ session.divisi }}
+              {% endif %}
+            </small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Info Cards -->
+<div class="row">
+  <!-- NIK -->
+  <div class="col-lg-3 col-6">
+    <div class="small-box bg-info">
+      <div class="inner">
+        <h5>{{ session.nik_portal }}</h5>
+        <p>NIK</p>
+      </div>
+      <div class="icon">
+        <i class="fas fa-id-badge"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- Jabatan -->
+  <div class="col-lg-3 col-6">
+    <div class="small-box bg-success">
+      <div class="inner">
+        <h5>{{ session.jabatan }}</h5>
+        <p>Jabatan</p>
+      </div>
+      <div class="icon">
+        <i class="fas fa-user-tie"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabang -->
+  <div class="col-lg-3 col-6">
+    <div class="small-box bg-warning">
+      <div class="inner">
+        <h5>{{ session.toko_absen if session.toko_absen and session.toko_absen != '-' else '-' }}</h5>
+        <p>Toko / Cabang</p>
+      </div>
+      <div class="icon">
+        <i class="fas fa-store"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- Divisi -->
+  <div class="col-lg-3 col-6">
+    <div class="small-box bg-danger">
+      <div class="inner">
+        <h5>{{ session.divisi if session.divisi and session.divisi != '-' else '-' }}</h5>
+        <p>Divisi</p>
+      </div>
+      <div class="icon">
+        <i class="fas fa-sitemap"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Notifikasi BBM jika ada -->
+{% if totalappBBM %}
+<div class="row">
+  <div class="col-12">
+    <div class="card card-warning card-outline">
+      <a href="/">
+        <div class="card-header">
+          <h4 class="card-title w-100">
+            <i class="fas fa-bell mr-2"></i>
+            Ada {{ totalappBBM }} Klaim BBM yang memerlukan Approval Anda
+          </h4>
+        </div>
+      </a>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Menu Shortcuts -->
+<div class="row">
+  <div class="col-12">
+    <div class="card card-secondary card-outline">
+      <div class="card-header">
+        <h3 class="card-title"><i class="fas fa-th mr-2"></i>Menu</h3>
+      </div>
+      <div class="card-body">
+        <div class="row">
+          {% for m in menus %}
+            {% for sm in m.submenus %}
+            <div class="col-lg-2 col-md-3 col-sm-4 col-6 mb-3">
+              <a href="{{ sm.url }}" class="btn btn-outline-secondary btn-block text-left">
+                <i class="fas fa-circle mr-2 text-primary" style="font-size:0.6rem"></i>
+                {{ sm.name }}
+              </a>
+            </div>
+            {% endfor %}
+          {% else %}
+            <div class="col-12">
+              <p class="text-muted mb-0">Tidak ada menu yang tersedia.</p>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock content %}
