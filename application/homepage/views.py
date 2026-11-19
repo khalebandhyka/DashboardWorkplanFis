@@ -35,6 +35,18 @@ def main():
     return render_template('login.html')
 
 
+@dashboard_ap.route('/pengajuan-system/')
+@login_required
+def pengajuanSystem():
+    return render_template('pengajuan-system.html')
+
+
+@dashboard_ap.route('/workplan/')
+@login_required
+def workplan():
+    return render_template('workplan.html')
+
+
 @dashboard_ap.route('/login', methods=['POST', 'GET'])
 def ceklogin():
     if request.method == 'POST':

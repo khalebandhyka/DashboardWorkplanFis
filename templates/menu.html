@@ -43,6 +43,18 @@
             <p>Input Project Baru</p>
           </a>
         </li>
+        <li class="nav-item">
+          <a href="/pengajuan-system/" class="nav-link {% if request.path == '/pengajuan-system/' %}active{% endif %}">
+            <i class="nav-icon fas fa-file-upload"></i>
+            <p>Pengajuan System</p>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="/workplan/" class="nav-link {% if request.path == '/workplan/' %}active{% endif %}">
+            <i class="nav-icon fas fa-tasks"></i>
+            <p>Workplan</p>
+          </a>
+        </li>
         {% for m in menus %}
         <li class="nav-item {% if menu == m.code %} menu-open {% endif %}">
           <a href="#" class="nav-link">

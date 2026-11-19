@@ -1,0 +1,216 @@
+{% extends "index.html" %}
+{% block content %}
+<div class="row mt-3">
+  <div class="col-12">
+    <div class="card card-primary card-outline">
+      <div class="card-header">
+        <h3 class="card-title"><i class="fas fa-tasks mr-2"></i>Workplan</h3>
+      </div>
+      <div class="card-body">
+        <div class="alert alert-info" role="note">
+          Alur ini masih berupa simulasi di browser. Data dari <code>system_requests</code> belum terhubung dan perubahan Workplan tidak disimpan ke server.
+        </div>
+
+        <div class="row mb-4" aria-label="Alur Workplan">
+          <div class="col-xl mb-2">
+            <div class="border rounded p-3 h-100"><strong><span class="badge badge-secondary mr-2">1</span>Pengajuan System</strong></div>
+          </div>
+          <div class="col-xl mb-2">
+            <div class="border rounded p-3 h-100"><strong><span class="badge badge-secondary mr-2">2</span>Klasifikasi</strong></div>
+          </div>
+          <div class="col-xl mb-2">
+            <div class="border rounded p-3 h-100"><strong><span class="badge badge-secondary mr-2">3</span>Detail Workplan</strong></div>
+          </div>
+          <div class="col-xl mb-2">
+            <div class="border rounded p-3 h-100"><strong><span class="badge badge-secondary mr-2">4</span>Summary Workplan</strong></div>
+          </div>
+          <div class="col-xl mb-2">
+            <div class="border rounded p-3 h-100"><strong><span class="badge badge-secondary mr-2">5</span>Report KPI per PIC</strong></div>
+          </div>
+        </div>
+
+        <section class="card card-light">
+          <div class="card-header">
+            <h4 class="card-title">Pengajuan System</h4>
+          </div>
+          <div class="card-body">
+            <p class="mb-0 text-muted">
+              Belum ada daftar pengajuan karena sumber <code>system_requests</code> belum terhubung.
+              Masukkan nama pengajuan secara manual untuk mencoba alur Workplan.
+            </p>
+          </div>
+        </section>
+
+        <section class="card card-light">
+          <div class="card-header">
+            <h4 class="card-title">Input Detail Pengajuan System</h4>
+          </div>
+          <div class="card-body">
+            <form id="workplan-form">
+              <div class="form-row">
+                <div class="form-group col-md-6">
+                  <label for="nama-pengajuan">Nama Pengajuan System</label>
+                  <input type="text" class="form-control" id="nama-pengajuan" maxlength="150"
+                         placeholder="Nama pengajuan" required>
+                </div>
+                <div class="form-group col-md-6">
+                  <label for="klasifikasi">Klasifikasi</label>
+                  <select class="form-control" id="klasifikasi" required>
+                    <option value="">Pilih klasifikasi</option>
+                    <option value="MSM">MSM</option>
+                    <option value="Divisional">Divisional</option>
+                    <option value="Core">Core</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group col-md-6">
+                  <label for="pic">PIC</label>
+                  <input type="text" class="form-control" id="pic" maxlength="100"
+                         placeholder="Nama PIC" required>
+                </div>
+                <div class="form-group col-md-6">
+                  <label for="kpi">KPI / Target</label>
+                  <input type="text" class="form-control" id="kpi" maxlength="200"
+                         placeholder="Indikator atau target yang akan dicapai" required>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="detail-workplan">Detail Workplan</label>
+                <textarea class="form-control" id="detail-workplan" rows="3"
+                          placeholder="Uraikan rencana pekerjaan" required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">
+                <i class="fas fa-plus mr-1"></i>Tambah ke Summary Workplan
+              </button>
+            </form>
+            <div id="workplan-status" class="mt-3" role="status" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section class="card card-light">
+          <div class="card-header">
+            <h4 class="card-title">Summary Workplan</h4>
+            <span class="badge badge-primary float-right" id="total-workplan">0 Workplan</span>
+          </div>
+          <div class="card-body table-responsive">
+            <table class="table table-bordered table-striped">
+              <thead>
+                <tr>
+                  <th>Nama Pengajuan</th>
+                  <th>Klasifikasi</th>
+                  <th>Detail Workplan</th>
+                  <th>PIC</th>
+                  <th>KPI / Target</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="summary-workplan-body"></tbody>
+            </table>
+            <p id="summary-empty" class="text-muted mb-0">Belum ada detail Workplan.</p>
+          </div>
+        </section>
+
+        <section class="card card-light mb-0">
+          <div class="card-header">
+            <h4 class="card-title">Report KPI per PIC</h4>
+          </div>
+          <div class="card-body table-responsive">
+            <table class="table table-bordered">
+              <thead>
+                <tr>
+                  <th>PIC</th>
+                  <th>Jumlah Workplan</th>
+                  <th>KPI / Target</th>
+                </tr>
+              </thead>
+              <tbody id="report-kpi-body"></tbody>
+            </table>
+            <p id="report-empty" class="text-muted mb-0">Report akan muncul setelah detail Workplan ditambahkan.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const form = document.getElementById('workplan-form');
+    const items = [];
+
+    function appendCell(row, value) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.appendChild(cell);
+    }
+
+    function renderSummary() {
+      const summaryBody = document.getElementById('summary-workplan-body');
+      const reportBody = document.getElementById('report-kpi-body');
+      summaryBody.replaceChildren();
+      reportBody.replaceChildren();
+      document.getElementById('summary-empty').hidden = items.length > 0;
+      document.getElementById('report-empty').hidden = items.length > 0;
+      document.getElementById('total-workplan').textContent = items.length + ' Workplan';
+
+      items.forEach(function (item, index) {
+        const row = document.createElement('tr');
+        appendCell(row, item.nama);
+        appendCell(row, item.klasifikasi);
+        appendCell(row, item.detail);
+        appendCell(row, item.pic);
+        appendCell(row, item.kpi);
+
+        const actionCell = document.createElement('td');
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'btn btn-sm btn-outline-danger';
+        removeButton.textContent = 'Hapus';
+        removeButton.addEventListener('click', function () {
+          items.splice(index, 1);
+          renderSummary();
+        });
+        actionCell.appendChild(removeButton);
+        row.appendChild(actionCell);
+        summaryBody.appendChild(row);
+      });
+
+      const byPic = {};
+      items.forEach(function (item) {
+        if (!byPic[item.pic]) {
+          byPic[item.pic] = [];
+        }
+        byPic[item.pic].push(item.kpi);
+      });
+
+      Object.keys(byPic).sort().forEach(function (pic) {
+        const row = document.createElement('tr');
+        appendCell(row, pic);
+        appendCell(row, String(byPic[pic].length));
+        appendCell(row, byPic[pic].join('; '));
+        reportBody.appendChild(row);
+      });
+    }
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (!form.reportValidity()) {
+        return;
+      }
+
+      items.push({
+        nama: document.getElementById('nama-pengajuan').value.trim(),
+        klasifikasi: document.getElementById('klasifikasi').value,
+        pic: document.getElementById('pic').value.trim(),
+        kpi: document.getElementById('kpi').value.trim(),
+        detail: document.getElementById('detail-workplan').value.trim()
+      });
+      form.reset();
+      renderSummary();
+      document.getElementById('workplan-status').textContent =
+        'Detail ditambahkan ke Summary Workplan dan Report KPI (sementara di halaman ini).';
+    });
+  })();
+</script>
+{% endblock content %}
