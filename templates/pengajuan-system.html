@@ -1,5 +1,61 @@
 {% extends "index.html" %}
 {% block content %}
+<style>
+  .submission-steps .col-md-3 {
+    display: flex;
+  }
+
+  .submission-step {
+    align-items: center;
+    background: #fff;
+    border: 1px solid #dce3ec;
+    border-radius: 12px;
+    color: #526071;
+    display: flex;
+    gap: 0.75rem;
+    min-height: 68px;
+    padding: 0.875rem 1rem;
+    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+    width: 100%;
+  }
+
+  .submission-step-number {
+    align-items: center;
+    background: #e9edf3;
+    border-radius: 50%;
+    color: #637083;
+    display: inline-flex;
+    flex: 0 0 2rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    height: 2rem;
+    justify-content: center;
+    width: 2rem;
+  }
+
+  .submission-step-label {
+    font-size: 0.95rem;
+    line-height: 1.3;
+  }
+
+  .submission-step.is-complete {
+    background: linear-gradient(135deg, #fff1f2, #fff);
+    border-color: #ef8a91;
+    box-shadow: 0 4px 12px rgba(220, 53, 69, 0.14);
+    color: #a71d2a;
+  }
+
+  .submission-step.is-complete .submission-step-number {
+    background: #dc3545;
+    color: #fff;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .submission-step {
+      transition: none;
+    }
+  }
+</style>
 <div class="row mt-3">
   <div class="col-12">
     <div class="card card-primary card-outline">
@@ -11,25 +67,29 @@
           Halaman ini menjalankan validasi alur di browser. Data dan dokumen belum disimpan ke server atau dikirim ke approval.
         </div>
 
-        <div class="row mb-4" aria-label="Alur pengajuan">
-          <div class="col-md-3 mb-2">
-            <div class="border rounded p-3 h-100" data-step="1">
-              <strong><span class="badge badge-secondary mr-2">1</span>Input Pengajuan</strong>
+        <div class="row submission-steps mb-4" role="list" aria-label="Alur pengajuan">
+          <div class="col-md-3 mb-2" role="listitem">
+            <div class="submission-step" data-step="1">
+              <span class="submission-step-number" aria-hidden="true">1</span>
+              <strong class="submission-step-label">Input Pengajuan</strong>
             </div>
           </div>
-          <div class="col-md-3 mb-2">
-            <div class="border rounded p-3 h-100" data-step="2">
-              <strong><span class="badge badge-secondary mr-2">2</span>Upload Dokumen</strong>
+          <div class="col-md-3 mb-2" role="listitem">
+            <div class="submission-step" data-step="2">
+              <span class="submission-step-number" aria-hidden="true">2</span>
+              <strong class="submission-step-label">Upload Dokumen</strong>
             </div>
           </div>
-          <div class="col-md-3 mb-2">
-            <div class="border rounded p-3 h-100" data-step="3">
-              <strong><span class="badge badge-secondary mr-2">3</span>Cek Requirement</strong>
+          <div class="col-md-3 mb-2" role="listitem">
+            <div class="submission-step" data-step="3">
+              <span class="submission-step-number" aria-hidden="true">3</span>
+              <strong class="submission-step-label">Cek Requirement</strong>
             </div>
           </div>
-          <div class="col-md-3 mb-2">
-            <div class="border rounded p-3 h-100" data-step="4">
-              <strong><span class="badge badge-secondary mr-2">4</span>Approval</strong>
+          <div class="col-md-3 mb-2" role="listitem">
+            <div class="submission-step" data-step="4">
+              <span class="submission-step-number" aria-hidden="true">4</span>
+              <strong class="submission-step-label">Approval</strong>
             </div>
           </div>
         </div>
@@ -107,6 +167,7 @@
     const missingRequirements = document.getElementById('missing-requirements');
     const descriptionInput = document.getElementById('detail-pengajuan');
     const descriptionWordCount = document.getElementById('description-word-count');
+    let requirementsChecked = false;
 
     function countWords(value) {
       const trimmedValue = value.trim();
@@ -145,6 +206,16 @@
       return missing;
     }
 
+    function inputFieldsComplete() {
+      const priority = document.getElementById('prioritas-pengembangan').valueAsNumber;
+      return document.getElementById('nama-sistem').value.trim() !== ''
+        && descriptionInput.value.trim() !== ''
+        && countWords(descriptionInput.value) <= MAX_DESCRIPTION_WORDS
+        && Number.isInteger(priority)
+        && priority >= 1
+        && priority <= 5;
+    }
+
     function showStatus(message, style, missing) {
       status.className = 'alert alert-' + style + ' mt-4';
       status.textContent = message;
@@ -153,26 +224,49 @@
         : '';
     }
 
-    function updateSteps(currentStep) {
+    function updateSteps() {
+      const fieldsComplete = inputFieldsComplete();
+      const documentsComplete = fieldsComplete && missingDocuments().length === 0;
+      const currentStep = requirementsChecked ? 3 : documentsComplete ? 2 : fieldsComplete ? 1 : 0;
+
       document.querySelectorAll('[data-step]').forEach(function (step) {
-        const active = Number(step.dataset.step) <= currentStep;
-        step.classList.toggle('border-primary', active);
-        step.classList.toggle('bg-light', active);
-        step.querySelector('.badge').className = 'badge mr-2 ' + (active ? 'badge-primary' : 'badge-secondary');
+        const stepNumber = Number(step.dataset.step);
+        const complete = stepNumber === 1 ? fieldsComplete
+          : stepNumber === 2 ? documentsComplete
+          : stepNumber === 3 && requirementsChecked;
+        step.classList.toggle('is-complete', complete);
+        if (stepNumber === currentStep) {
+          step.setAttribute('aria-current', 'step');
+        } else {
+          step.removeAttribute('aria-current');
+        }
       });
     }
+
+    function markFormEdited() {
+      requirementsChecked = false;
+      if (status.classList.contains('alert-warning') || status.classList.contains('alert-success')) {
+        status.className = 'alert alert-secondary mt-4';
+        status.textContent = 'Perubahan formulir belum divalidasi.';
+        missingRequirements.textContent = '';
+      }
+      updateSteps();
+    }
+
+    updateSteps();
 
     document.querySelectorAll('.custom-file-input').forEach(function (input) {
       input.addEventListener('change', function () {
         const label = this.nextElementSibling;
         label.textContent = this.files.length ? this.files[0].name : 'Pilih file';
-        updateSteps(2);
+        markFormEdited();
       });
     });
 
     document.getElementById('simpan-draft').addEventListener('click', function () {
       const missing = missingDocuments();
-      updateSteps(2);
+      requirementsChecked = true;
+      updateSteps();
       showStatus(
         'Status draft ditampilkan. Formulir tetap berada di halaman ini dan belum tersimpan ke server.',
         'warning',
@@ -183,6 +277,7 @@
     document.getElementById('validasi-pengajuan').addEventListener('click', function () {
       const missing = missingDocuments();
       const missingFields = [];
+      requirementsChecked = true;
 
       if (!document.getElementById('nama-sistem').value.trim()) {
         missingFields.push('Nama sistem / pengajuan');
@@ -199,7 +294,7 @@
       }
 
       if (missing.length || missingFields.length) {
-        updateSteps(3);
+        updateSteps();
         const fieldMessage = missingFields.length
           ? ' Lengkapi juga: ' + missingFields.join(', ') + '.'
           : '';
@@ -211,7 +306,7 @@
         return;
       }
 
-      updateSteps(3);
+      updateSteps();
       showStatus(
         'Dokumen lengkap. Pengajuan siap disimpan dan diteruskan ke approval setelah integrasi server.',
         'success',
@@ -219,14 +314,7 @@
       );
     });
 
-    form.addEventListener('input', function () {
-      if (status.classList.contains('alert-warning') || status.classList.contains('alert-success')) {
-        status.className = 'alert alert-secondary mt-4';
-        status.textContent = 'Perubahan formulir belum divalidasi.';
-        missingRequirements.textContent = '';
-        updateSteps(1);
-      }
-    });
+    form.addEventListener('input', markFormEdited);
   })();
 </script>
 {% endblock content %}
