@@ -4,165 +4,210 @@
 <script src="{{ url_for('static', filename='js/sweetalert2.min.js') }}" defer></script>
 
 <style>
-  .rv-stat { cursor: pointer; border: 2px solid transparent; transition: border-color .15s, transform .15s; }
-  .rv-stat:hover { transform: translateY(-1px); }
-  .rv-stat.active { border-color: #007bff; }
-  .rv-stat:focus { outline: 2px solid #80bdff; outline-offset: 2px; }
-  .rv-filters .form-control { font-size: .875rem; }
-  .rv-table thead th { background: #f4f6f9; white-space: nowrap; }
-  .rv-table td { vertical-align: middle; }
-  .rv-app { max-width: 340px; }
-  .rv-app-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; font-weight: 600; }
-  .rv-info { background: #f8f9fa; border: 1px solid #e9ecef; border-radius: .5rem; padding: 1rem; }
-  .rv-info dt { font-size: .75rem; text-transform: uppercase; color: #6c757d; font-weight: 600; }
-  .rv-info dd { margin-bottom: .75rem; }
-  .rv-desc { white-space: pre-line; max-height: 140px; overflow-y: auto; font-weight: 600; }
+  .rv { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; color: var(--text); }
+
+  /* Header */
+  .rv-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
+  .rv-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
+
+  /* Kartu ringkasan status */
+  .rv-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+  @media (max-width: 991.98px) { .rv-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 575.98px) { .rv-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .rv-stat { display: flex; align-items: center; gap: .85rem; width: 100%; padding: .9rem 1rem; text-align: left;
+             background: #fff; border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+             transition: border-color .15s, box-shadow .15s; }
+  .rv-stat:hover { border-color: #c8ced4; }
+  .rv-stat:focus-visible { outline: 2px solid #80bdff; outline-offset: 2px; }
+  .rv-stat.active { border-color: var(--c); box-shadow: inset 0 -3px 0 var(--c); }
+  .rv-stat-icon { flex: 0 0 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+                  background: var(--bg); color: var(--c); font-size: 1rem; }
+  .rv-stat-label { display: block; font-size: .8rem; color: var(--muted); line-height: 1.2; }
+  .rv-stat-num { display: block; font-size: 1.4rem; font-weight: 600; line-height: 1.3; }
+  .rv-c-ALL     { --c: #17a2b8; --bg: #e8f6f8; }
+  .rv-c-PENDING { --c: #6c757d; --bg: #f1f3f5; }
+  .rv-c-APPROVE { --c: #28a745; --bg: #e9f6ec; }
+  .rv-c-HOLD    { --c: #d39e00; --bg: #fff6dc; }
+  .rv-c-REJECT  { --c: #dc3545; --bg: #fcebec; }
+
+  /* Kartu tabel */
+  .rv-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .rv-card-head { display: flex; align-items: center; justify-content: space-between; padding: .9rem 1.25rem;
+                  border-bottom: 1px solid var(--line); }
+  .rv-card-head h2 { font-size: 1rem; font-weight: 600; margin: 0; }
+  .rv-card-head small { color: var(--muted); }
+
+  .rv-filters { display: flex; flex-wrap: wrap; gap: .5rem; padding: .85rem 1.25rem; border-bottom: 1px solid var(--line); background: #fcfcfd; }
+  .rv-filters .form-control { height: 34px; font-size: .85rem; border-color: var(--line); }
+  .rv-search { position: relative; flex: 1 1 260px; }
+  .rv-search .fas { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: #adb5bd; font-size: .8rem; }
+  .rv-search input { padding-left: 2rem; }
+  .rv-filters select { flex: 0 1 190px; }
+  .rv-reset { height: 34px; font-size: .85rem; }
+
+  .rv-table { width: 100%; margin: 0; font-size: .875rem; }
+  .rv-table th { background: var(--soft); color: var(--muted); font-size: .75rem; font-weight: 600; text-transform: uppercase;
+                 letter-spacing: .03em; padding: .65rem .75rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .rv-table td { padding: .7rem .75rem; border-top: 1px solid var(--line-soft); vertical-align: middle; }
+  .rv-table tbody tr:first-child td { border-top: 0; }
+  .rv-table tbody tr:hover { background: #fafbfc; }
+  .rv-table .rv-muted { color: #adb5bd; }
+  .rv-col-no { width: 56px; } .rv-col-id { width: 80px; } .rv-col-prio { width: 96px; }
+  .rv-col-status { width: 110px; } .rv-col-aksi { width: 104px; }
+  .rv-app { min-width: 260px; max-width: 420px; }
+  .rv-app-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+                 white-space: pre-line; font-weight: 500; line-height: 1.35; }
+  .rv-app-sub { display: block; margin-top: .15rem; font-size: .78rem; color: var(--muted); }
+
+  .rv-badge { display: inline-block; min-width: 72px; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem;
+              font-weight: 600; text-align: center; background: var(--bg); color: var(--c); }
+
+  .rv-empty { text-align: center; color: var(--muted); padding: 3rem 1rem !important; }
+
+  .rv-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+             padding: .75rem 1.25rem; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
+  .rv-foot .pagination { margin: 0; }
+  .rv-foot .page-link { color: var(--text); border-color: var(--line); min-width: 34px; text-align: center; }
+  .rv-foot .page-item.active .page-link { background: #007bff; border-color: #007bff; color: #fff; }
+
+  /* Modal */
+  .rv-modal .modal-content { border: 0; border-radius: 8px; }
+  .rv-modal .modal-header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); }
+  .rv-modal .modal-title { font-size: 1.05rem; font-weight: 600; }
+  .rv-modal .modal-body { padding: 1.25rem; }
+  .rv-modal .modal-footer { padding: .85rem 1.25rem; border-top: 1px solid var(--line); }
+  .rv-section { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: .6rem; }
+  .rv-info { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.1rem; }
+  .rv-info .rv-k { font-size: .75rem; color: var(--muted); margin-bottom: .1rem; }
+  .rv-info .rv-v { font-size: .9rem; margin-bottom: .8rem; }
+  .rv-desc { white-space: pre-line; max-height: 120px; overflow-y: auto; font-weight: 600; margin-bottom: .9rem; }
+  .rv-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
   .rv-choice input { position: absolute; opacity: 0; }
-  .rv-choice label { display: block; border: 2px solid #dee2e6; border-radius: .5rem; padding: .6rem .75rem; cursor: pointer; text-align: center; margin: 0; transition: all .15s; }
-  .rv-choice label small { display: block; color: #6c757d; }
-  .rv-choice input:focus-visible + label { box-shadow: 0 0 0 .2rem rgba(0,123,255,.35); }
-  .rv-choice input:checked + label.rv-approve { border-color: #28a745; background: #e9f7ec; color: #1e7e34; }
-  .rv-choice input:checked + label.rv-hold    { border-color: #ffc107; background: #fff8e1; color: #9a7400; }
-  .rv-choice input:checked + label.rv-reject  { border-color: #dc3545; background: #fdecee; color: #bd2130; }
-  .rv-section-title { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: #495057; border-bottom: 1px solid #e9ecef; padding-bottom: .4rem; margin-bottom: .9rem; }
+  .rv-choice label { display: flex; align-items: center; justify-content: center; gap: .45rem; margin: 0; padding: .6rem .5rem;
+                     border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-weight: 600; font-size: .9rem;
+                     color: #495057; transition: background .15s, border-color .15s; }
+  .rv-choice label:hover { background: var(--soft); }
+  .rv-choice label i { color: var(--c); }
+  .rv-choice input:focus-visible + label { box-shadow: 0 0 0 .2rem rgba(0,123,255,.25); }
+  .rv-choice input:checked + label { border-color: var(--c); background: var(--bg); color: var(--c); }
+  .rv-modal .form-group > label { font-size: .85rem; font-weight: 600; margin-bottom: .35rem; }
+  .rv-modal .form-control { font-size: .9rem; border-color: var(--line); }
 </style>
 
-<div class="container-fluid pt-3">
-  <div class="mb-3">
-    <h1 class="h4 mb-0"><i class="fas fa-clipboard-check text-primary mr-2"></i>Review Pengajuan System &amp; Aplikasi</h1>
-    <small class="text-muted">Tinjau pengajuan dari user, lalu tetapkan keputusan Approve, Hold, atau Reject beserta PIC FIS yang menangani.</small>
+<div class="container-fluid pt-3 pb-4 rv">
+  <div class="rv-head mb-3">
+    <h1>Review Pengajuan System &amp; Aplikasi</h1>
+    <p>Tinjau pengajuan dari user, lalu tetapkan keputusan dan PIC FIS yang menangani.</p>
   </div>
 
   <!-- Ringkasan status (sekaligus filter) -->
-  <div class="row" role="group" aria-label="Filter status pengajuan">
-    {% for key, icon, color, label in [
-      ('ALL', 'fa-inbox', 'info', 'Total Pengajuan'),
-      ('PENDING', 'fa-hourglass-half', 'secondary', 'Menunggu Review'),
-      ('APPROVE', 'fa-check-circle', 'success', 'Approve'),
-      ('HOLD', 'fa-pause-circle', 'warning', 'Hold'),
-      ('REJECT', 'fa-times-circle', 'danger', 'Reject')] %}
-    <div class="col-6 col-md-4 col-lg">
-      <div class="info-box rv-stat {% if key == 'ALL' %}active{% endif %}" data-filter="{{ key }}"
-           tabindex="0" role="button" aria-pressed="{{ 'true' if key == 'ALL' else 'false' }}">
-        <span class="info-box-icon bg-{{ color }} elevation-1"><i class="fas {{ icon }}"></i></span>
-        <div class="info-box-content">
-          <span class="info-box-text">{{ label }}</span>
-          <span class="info-box-number h5 mb-0" data-count="{{ key }}">0</span>
-        </div>
-      </div>
-    </div>
+  <div class="rv-stats" role="group" aria-label="Filter status pengajuan">
+    {% for key, icon, label in [
+      ('ALL', 'fa-inbox', 'Total Pengajuan'),
+      ('PENDING', 'fa-hourglass-half', 'Menunggu Review'),
+      ('APPROVE', 'fa-check', 'Approve'),
+      ('HOLD', 'fa-pause', 'Hold'),
+      ('REJECT', 'fa-times', 'Reject')] %}
+    <button type="button" class="rv-stat rv-c-{{ key }} {% if key == 'ALL' %}active{% endif %}" data-filter="{{ key }}"
+            aria-pressed="{{ 'true' if key == 'ALL' else 'false' }}">
+      <span class="rv-stat-icon"><i class="fas {{ icon }}"></i></span>
+      <span>
+        <span class="rv-stat-label">{{ label }}</span>
+        <span class="rv-stat-num" data-count="{{ key }}">0</span>
+      </span>
+    </button>
     {% endfor %}
   </div>
 
-  <div class="card card-primary card-outline">
-    <div class="card-header d-flex flex-wrap align-items-center">
-      <h3 class="card-title mb-2 mb-md-0"><i class="fas fa-list mr-2"></i>Daftar Pengajuan</h3>
-      <div class="ml-auto d-flex align-items-center flex-wrap">
-        <small class="text-muted mr-3" id="rv-shown" aria-live="polite"></small>
-        <div class="input-group input-group-sm" style="width: 280px;">
-          <div class="input-group-prepend"><span class="input-group-text"><i class="fas fa-search"></i></span></div>
-          <input type="search" id="rv-q" class="form-control" placeholder="Cari aplikasi, pengusul, dept, No. SR..."
-                 aria-label="Cari pengajuan">
-        </div>
-      </div>
+  <div class="rv-card">
+    <div class="rv-card-head">
+      <h2>Daftar Pengajuan</h2>
+      <small id="rv-shown" aria-live="polite"></small>
     </div>
 
-    <div class="card-body pb-0 rv-filters">
-      <div class="form-row">
-        <div class="form-group col-6 col-md-3">
-          <select id="rv-f-dept" class="form-control form-control-sm" aria-label="Filter departemen"><option value="">Semua Departemen</option></select>
-        </div>
-        <div class="form-group col-6 col-md-3">
-          <select id="rv-f-jenis" class="form-control form-control-sm" aria-label="Filter jenis aplikasi"><option value="">Semua Jenis Aplikasi</option></select>
-        </div>
-        <div class="form-group col-6 col-md-2">
-          <select id="rv-f-grup" class="form-control form-control-sm" aria-label="Filter kategori">
-            <option value="">Semua Kategori</option>
-            {% for g in listKategoriGrup %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
-            <option value="__none">Belum dikategorikan</option>
-          </select>
-        </div>
-        <div class="form-group col-6 col-md-3">
-          <select id="rv-f-pic" class="form-control form-control-sm" aria-label="Filter PIC FIS"><option value="">Semua PIC</option></select>
-        </div>
-        <div class="form-group col-12 col-md-1">
-          <button type="button" class="btn btn-sm btn-outline-secondary btn-block" id="rv-reset" title="Reset filter">
-            <i class="fas fa-undo mr-1"></i>Reset
-          </button>
-        </div>
+    <div class="rv-filters">
+      <div class="rv-search">
+        <i class="fas fa-search"></i>
+        <input type="search" id="rv-q" class="form-control" placeholder="Cari nama aplikasi, pengusul, No. SR..." aria-label="Cari pengajuan">
       </div>
+      <select id="rv-f-dept" class="form-control" aria-label="Filter departemen"><option value="">Semua Departemen</option></select>
+      <select id="rv-f-jenis" class="form-control" aria-label="Filter jenis aplikasi"><option value="">Semua Jenis Aplikasi</option></select>
+      <select id="rv-f-grup" class="form-control" aria-label="Filter kategori">
+        <option value="">Semua Kategori</option>
+        {% for g in listKategoriGrup %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+        <option value="__none">Belum dikategorikan</option>
+      </select>
+      <select id="rv-f-pic" class="form-control" aria-label="Filter PIC FIS"><option value="">Semua PIC</option></select>
+      <button type="button" class="btn btn-light border rv-reset" id="rv-reset" hidden>Reset</button>
     </div>
 
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover table-sm rv-table mb-0">
-          <thead>
-            <tr>
-              <th class="text-center">No</th>
-              <th>ID</th>
-              <th>Nama Pengusul</th>
-              <th>Departemen</th>
-              <th>Cost Center</th>
-              <th>Nama Aplikasi</th>
-              <th class="text-center">No. Prioritas</th>
-              <th class="text-center">Status</th>
-              <th class="text-center">Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="rv-body"></tbody>
-        </table>
-      </div>
+    <div class="table-responsive">
+      <table class="rv-table">
+        <thead>
+          <tr>
+            <th class="rv-col-no text-center">No</th>
+            <th class="rv-col-id">ID</th>
+            <th>Nama Pengusul</th>
+            <th>Departemen</th>
+            <th>Cost Center</th>
+            <th>Nama Aplikasi</th>
+            <th class="rv-col-prio text-center">Prioritas</th>
+            <th class="rv-col-status text-center">Status</th>
+            <th class="rv-col-aksi text-center">Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="rv-body"></tbody>
+      </table>
     </div>
 
-    <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center">
-      <small class="text-muted mb-2 mb-md-0" id="rv-info"></small>
-      <nav aria-label="Halaman"><ul class="pagination pagination-sm m-0" id="rv-pager"></ul></nav>
+    <div class="rv-foot">
+      <span id="rv-info"></span>
+      <nav aria-label="Halaman"><ul class="pagination pagination-sm" id="rv-pager"></ul></nav>
     </div>
   </div>
 </div>
 
 <!-- Modal Review -->
-<div class="modal fade" id="rv-modal" tabindex="-1" role="dialog" aria-labelledby="rv-modal-title" aria-hidden="true">
+<div class="modal fade rv rv-modal" id="rv-modal" tabindex="-1" role="dialog" aria-labelledby="rv-modal-title" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
     <form class="modal-content" id="rv-form" novalidate>
-      <div class="modal-header bg-light">
+      <div class="modal-header">
         <div>
-          <h5 class="modal-title" id="rv-modal-title"><i class="fas fa-gavel text-primary mr-2"></i>Review Pengajuan</h5>
+          <h5 class="modal-title" id="rv-modal-title">Review Pengajuan</h5>
           <small class="text-muted" id="rv-m-last"></small>
         </div>
         <button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
       </div>
 
       <div class="modal-body">
-        <div class="rv-section-title"><i class="fas fa-file-alt mr-1"></i>Data Pengajuan</div>
+        <div class="rv-section">Data Pengajuan</div>
         <div class="rv-info mb-4">
-          <dl class="row mb-0">
-            <dt class="col-12">Nama Aplikasi</dt>
-            <dd class="col-12 rv-desc" id="rv-m-desc"></dd>
-            <div class="col-6 col-md-4"><dt>ID Pengajuan</dt><dd id="rv-m-id"></dd></div>
-            <div class="col-6 col-md-4"><dt>Nama Pengusul</dt><dd id="rv-m-pengusul"></dd></div>
-            <div class="col-6 col-md-4"><dt>No. Prioritas</dt><dd id="rv-m-prioritas"></dd></div>
-            <div class="col-6 col-md-4"><dt>Departemen</dt><dd id="rv-m-dept" class="mb-0"></dd></div>
-            <div class="col-6 col-md-4"><dt>Cost Center</dt><dd id="rv-m-cc" class="mb-0"></dd></div>
-          </dl>
+          <div class="rv-k">Nama Aplikasi</div>
+          <div class="rv-desc" id="rv-m-desc"></div>
+          <div class="row">
+            <div class="col-6 col-md-4"><div class="rv-k">ID Pengajuan</div><div class="rv-v" id="rv-m-id"></div></div>
+            <div class="col-6 col-md-4"><div class="rv-k">Nama Pengusul</div><div class="rv-v" id="rv-m-pengusul"></div></div>
+            <div class="col-6 col-md-4"><div class="rv-k">No. Prioritas</div><div class="rv-v" id="rv-m-prioritas"></div></div>
+            <div class="col-6 col-md-4"><div class="rv-k">Departemen</div><div class="rv-v mb-0" id="rv-m-dept"></div></div>
+            <div class="col-6 col-md-4"><div class="rv-k">Cost Center</div><div class="rv-v mb-0" id="rv-m-cc"></div></div>
+          </div>
         </div>
 
-        <div class="rv-section-title"><i class="fas fa-user-check mr-1"></i>Keputusan Review</div>
-
+        <div class="rv-section">Keputusan Review</div>
         <div class="form-group">
-          <label class="d-block">Status Keputusan <span class="text-danger">*</span></label>
-          <div class="row" role="radiogroup" aria-label="Status keputusan">
-            <div class="col-4 rv-choice">
+          <label id="rv-status-label">Status <span class="text-danger">*</span></label>
+          <div class="rv-choices" role="radiogroup" aria-labelledby="rv-status-label">
+            <div class="rv-choice rv-c-APPROVE">
               <input type="radio" name="status" id="rv-st-approve" value="APPROVE">
-              <label for="rv-st-approve" class="rv-approve"><i class="fas fa-check-circle"></i> Approve<small>Disetujui</small></label>
+              <label for="rv-st-approve"><i class="fas fa-check-circle"></i>Approve</label>
             </div>
-            <div class="col-4 rv-choice">
+            <div class="rv-choice rv-c-HOLD">
               <input type="radio" name="status" id="rv-st-hold" value="HOLD">
-              <label for="rv-st-hold" class="rv-hold"><i class="fas fa-pause-circle"></i> Hold<small>Ditangguhkan</small></label>
+              <label for="rv-st-hold"><i class="fas fa-pause-circle"></i>Hold</label>
             </div>
-            <div class="col-4 rv-choice">
+            <div class="rv-choice rv-c-REJECT">
               <input type="radio" name="status" id="rv-st-reject" value="REJECT">
-              <label for="rv-st-reject" class="rv-reject"><i class="fas fa-times-circle"></i> Reject<small>Ditolak</small></label>
+              <label for="rv-st-reject"><i class="fas fa-times-circle"></i>Reject</label>
             </div>
           </div>
         </div>
@@ -171,14 +216,14 @@
           <div class="form-group col-md-4">
             <label for="rv-jenis">Jenis Aplikasi <span class="text-danger">*</span></label>
             <select class="form-control" id="rv-jenis">
-              <option value="">-- Pilih Jenis Aplikasi --</option>
+              <option value="">Pilih jenis aplikasi</option>
               {% for j in listJenisAplikasi %}<option value="{{ j }}">{{ j }}</option>{% endfor %}
             </select>
           </div>
           <div class="form-group col-md-4">
             <label for="rv-grup">Kategori <span class="text-danger">*</span></label>
             <select class="form-control" id="rv-grup">
-              <option value="">-- Pilih Kategori --</option>
+              <option value="">Pilih kategori</option>
               {% for g in listKategoriGrup %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
             </select>
             <small class="form-text text-muted" id="rv-grup-hint"></small>
@@ -186,7 +231,7 @@
           <div class="form-group col-md-4">
             <label for="rv-pic">PIC FIS <span class="text-danger">*</span></label>
             <select class="form-control" id="rv-pic">
-              <option value="">-- Pilih PIC FIS --</option>
+              <option value="">Pilih PIC</option>
               {% for pic in listPic %}<option value="{{ pic.nama }}">{{ pic.nama }}</option>{% endfor %}
             </select>
             <small class="form-text text-muted" id="rv-pic-hint"></small>
@@ -194,11 +239,11 @@
         </div>
 
         <div class="form-group mb-0">
-          <label for="rv-catatan">Catatan Review <span class="text-danger" id="rv-catatan-req" hidden>*</span></label>
+          <label for="rv-catatan">Catatan <span class="text-danger" id="rv-catatan-req" hidden>*</span></label>
           <textarea class="form-control" id="rv-catatan" rows="3" maxlength="2000"
-                    placeholder="Alasan keputusan atau instruksi untuk tim/pengusul..."></textarea>
+                    placeholder="Alasan keputusan atau instruksi untuk tim/pengusul"></textarea>
           <div class="d-flex justify-content-between">
-            <small class="form-text text-muted">Opsional untuk Approve, wajib untuk Hold dan Reject.</small>
+            <small class="form-text text-muted">Wajib diisi untuk Hold dan Reject.</small>
             <small class="form-text text-muted"><span id="rv-catatan-count">0</span>/2000</small>
           </div>
         </div>
@@ -207,8 +252,8 @@
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
-        <button type="submit" class="btn btn-primary" id="rv-save"><i class="fas fa-save mr-1"></i>Simpan Keputusan</button>
+        <button type="button" class="btn btn-light border" data-dismiss="modal">Batal</button>
+        <button type="submit" class="btn btn-primary" id="rv-save">Simpan Keputusan</button>
       </div>
     </form>
   </div>
@@ -218,10 +263,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var PAGE_SIZE = 20;
-  var STATUS = {
-    PENDING: ['secondary', 'Pending'], APPROVE: ['success', 'Approve'],
-    HOLD: ['warning', 'Hold'], REJECT: ['danger', 'Reject']
-  };
+  var STATUS_LABEL = { PENDING: 'Pending', APPROVE: 'Approve', HOLD: 'Hold', REJECT: 'Reject' };
   var items = JSON.parse(document.getElementById('rv-data').textContent);
   var byNo = {};
   function searchText(p) {
@@ -234,6 +276,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var el = {
     body: document.getElementById('rv-body'), info: document.getElementById('rv-info'),
     shown: document.getElementById('rv-shown'), pager: document.getElementById('rv-pager'),
+    reset: document.getElementById('rv-reset'),
     q: document.getElementById('rv-q'), dept: document.getElementById('rv-f-dept'),
     jenis: document.getElementById('rv-f-jenis'), grup: document.getElementById('rv-f-grup'),
     pic: document.getElementById('rv-f-pic')
@@ -255,7 +298,13 @@ document.addEventListener('DOMContentLoaded', function () {
     if (text !== undefined) n.textContent = text;
     return n;
   }
-  function orDash(v) { return (v === null || v === undefined || v === '') ? '-' : String(v); }
+  function isEmpty(v) { return v === null || v === undefined || v === ''; }
+  function orDash(v) { return isEmpty(v) ? '-' : String(v); }
+  function cell(cls, val) {
+    var td = node('td', cls);
+    if (isEmpty(val)) td.appendChild(node('span', 'rv-muted', '-')); else td.textContent = val;
+    return td;
+  }
 
   function matches(p, ignoreStatus) {
     return (ignoreStatus || state.status === 'ALL' || p.status === state.status) &&
@@ -285,7 +334,7 @@ document.addEventListener('DOMContentLoaded', function () {
       el.pager.appendChild(li);
     }
     var p = state.page;
-    item('«', p - 1, { disabled: p === 1, aria: 'Sebelumnya' });
+    item('‹', p - 1, { disabled: p === 1, aria: 'Sebelumnya' });
     var pages = [1, p - 1, p, p + 1, totalPages].filter(function (n, i, a) {
       return n >= 1 && n <= totalPages && a.indexOf(n) === i;
     }).sort(function (a, b) { return a - b; });
@@ -293,7 +342,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (i && n - pages[i - 1] > 1) item('…', 0, { disabled: true });
       item(String(n), n, { active: n === p });
     });
-    item('»', p + 1, { disabled: p === totalPages, aria: 'Berikutnya' });
+    item('›', p + 1, { disabled: p === totalPages, aria: 'Berikutnya' });
   }
 
   function render() {
@@ -305,66 +354,55 @@ document.addEventListener('DOMContentLoaded', function () {
 
     el.body.replaceChildren();
     if (!pageItems.length) {
-      var tr0 = node('tr'), td0 = node('td', 'text-center text-muted py-5');
-      td0.colSpan = 9;
-      td0.appendChild(node('i', 'fas fa-folder-open fa-2x mb-2 d-block'));
-      td0.appendChild(document.createTextNode('Tidak ada pengajuan yang sesuai.'));
-      tr0.appendChild(td0); el.body.appendChild(tr0);
+      var tr0 = node('tr'), td0 = node('td', 'rv-empty', 'Tidak ada pengajuan yang sesuai dengan filter.');
+      td0.colSpan = 9; tr0.appendChild(td0); el.body.appendChild(tr0);
     }
     pageItems.forEach(function (p, i) {
       var tr = node('tr');
-      tr.appendChild(node('td', 'text-center text-muted', String(start + i + 1)));
-      tr.appendChild(node('td', 'text-nowrap font-weight-bold', '-'));  // ID pengajuan: diisi dari form Pengajuan System
-      tr.appendChild(node('td', '', orDash(p.namaPengusul)));
-      tr.appendChild(node('td', '', orDash(p.dept)));
-      tr.appendChild(node('td', 'text-nowrap', orDash(p.costCenter)));
+      tr.appendChild(node('td', 'text-center rv-muted', String(start + i + 1)));
+      tr.appendChild(cell('', ''));  // ID pengajuan: diisi dari form Pengajuan System
+      tr.appendChild(cell('', p.namaPengusul));
+      tr.appendChild(cell('', p.dept));
+      tr.appendChild(cell('text-nowrap', p.costCenter));
 
       var app = node('td', 'rv-app');
       var name = node('div', 'rv-app-name', orDash(p.deskripsi));
       name.title = p.deskripsi || '';
       app.appendChild(name);
-      app.appendChild(node('small', 'text-muted',
-        [p.jenisAplikasi || '-', p.kategoriGrup, p.pic ? 'PIC: ' + p.pic : ''].filter(Boolean).join(' · ')));
+      app.appendChild(node('span', 'rv-app-sub',
+        [p.jenisAplikasi || '-', p.kategoriGrup, p.pic].filter(Boolean).join(' · ')));
       tr.appendChild(app);
 
-      var prio = node('td', 'text-center');
-      prio.appendChild(p.prioritas ? node('span', 'badge badge-light border', '#' + p.prioritas) : node('span', 'text-muted', '-'));
-      tr.appendChild(prio);
-
+      tr.appendChild(cell('text-center', p.prioritas));
       var st = node('td', 'text-center');
-      st.appendChild(node('span', 'badge badge-' + STATUS[p.status][0] + ' px-2 py-1', STATUS[p.status][1]));
+      st.appendChild(node('span', 'rv-badge rv-c-' + p.status, STATUS_LABEL[p.status]));
       tr.appendChild(st);
 
       var act = node('td', 'text-center');
-      var btn = node('button', 'btn btn-sm btn-primary');
+      var btn = node('button', 'btn btn-sm btn-outline-primary px-3', p.status === 'PENDING' ? 'Review' : 'Ubah');
       btn.type = 'button'; btn.dataset.no = p.no;
-      btn.appendChild(node('i', 'fas fa-gavel mr-1'));
-      btn.appendChild(document.createTextNode('Review'));
       act.appendChild(btn); tr.appendChild(act);
       el.body.appendChild(tr);
     });
 
-    el.shown.textContent = 'Menampilkan ' + list.length + ' dari ' + items.length + ' pengajuan';
+    el.shown.textContent = list.length + ' dari ' + items.length + ' pengajuan';
     el.info.textContent = list.length
-      ? 'Baris ' + (start + 1) + '–' + (start + pageItems.length) + ' dari ' + list.length + ' · Halaman ' + state.page + ' dari ' + totalPages
+      ? 'Menampilkan ' + (start + 1) + '–' + (start + pageItems.length) + ' dari ' + list.length
       : '';
+    el.reset.hidden = !(state.q || state.dept || state.jenis || state.grup || state.pic);
     renderCounts();
     renderPager(totalPages);
   }
 
   // ---------- Filter & pagination ----------
   document.querySelectorAll('.rv-stat').forEach(function (box) {
-    function pick() {
+    box.addEventListener('click', function () {
       state.status = box.dataset.filter; state.page = 1;
       document.querySelectorAll('.rv-stat').forEach(function (b) {
         b.classList.toggle('active', b === box);
         b.setAttribute('aria-pressed', b === box ? 'true' : 'false');
       });
       render();
-    }
-    box.addEventListener('click', pick);
-    box.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
     });
   });
   var searchTimer;
@@ -375,7 +413,7 @@ document.addEventListener('DOMContentLoaded', function () {
   ['dept', 'jenis', 'grup', 'pic'].forEach(function (k) {
     el[k].addEventListener('change', function () { state[k] = el[k].value; state.page = 1; render(); });
   });
-  document.getElementById('rv-reset').addEventListener('click', function () {
+  el.reset.addEventListener('click', function () {
     ['q', 'dept', 'jenis', 'grup', 'pic'].forEach(function (k) { el[k].value = ''; state[k] = ''; });
     state.page = 1; render();
   });
@@ -410,7 +448,7 @@ document.addEventListener('DOMContentLoaded', function () {
     f.catatan.required = need;
   }
   function setGrupHint(auto) {
-    document.getElementById('rv-grup-hint').textContent = auto && f.grup.value ? 'Disarankan otomatis dari jenis aplikasi.' : '';
+    document.getElementById('rv-grup-hint').textContent = auto && f.grup.value ? 'Terisi otomatis dari jenis aplikasi.' : '';
   }
 
   el.body.addEventListener('click', function (e) {
@@ -423,9 +461,9 @@ document.addEventListener('DOMContentLoaded', function () {
     setText('rv-m-pengusul', current.namaPengusul);
     setText('rv-m-dept', current.dept);
     setText('rv-m-cc', current.costCenter);
-    setText('rv-m-prioritas', current.prioritas ? '#' + current.prioritas : '');
+    setText('rv-m-prioritas', current.prioritas);
     document.getElementById('rv-m-last').textContent = current.tglReview
-      ? 'Terakhir direview oleh ' + (current.uReview || '-') + ' pada ' + current.tglReview
+      ? 'Terakhir direview oleh ' + (current.uReview || '-') + ', ' + current.tglReview
       : 'Belum pernah direview';
 
     form.querySelectorAll('input[name="status"]').forEach(function (r) { r.checked = r.value === current.status; });
@@ -435,7 +473,7 @@ document.addEventListener('DOMContentLoaded', function () {
     setGrupHint(!current.kategoriGrup);
     f.pic.value = hasOption(f.pic, current.pic) ? current.pic : '';
     document.getElementById('rv-pic-hint').textContent =
-      current.pic && !f.pic.value ? 'PIC sebelumnya: ' + current.pic + ' (bukan PIC FIS aktif)' : '';
+      current.pic && !f.pic.value ? 'Sebelumnya: ' + current.pic : '';
     f.catatan.value = current.catatan || '';
     document.getElementById('rv-catatan-count').textContent = f.catatan.value.length;
     updateCatatanRule();
@@ -457,16 +495,16 @@ document.addEventListener('DOMContentLoaded', function () {
     var payload = { no: current.no, status: selectedStatus(), jenisAplikasi: f.jenis.value,
                     kategoriGrup: f.grup.value, pic: f.pic.value, catatan: f.catatan.value.trim() };
     var missing = [];
-    if (!payload.status) missing.push('Status Keputusan');
+    if (!payload.status) missing.push('Status');
     if (!payload.jenisAplikasi) missing.push('Jenis Aplikasi');
     if (!payload.kategoriGrup) missing.push('Kategori');
     if (!payload.pic) missing.push('PIC FIS');
-    if (f.catatan.required && !payload.catatan) missing.push('Catatan (wajib untuk Hold/Reject)');
+    if (f.catatan.required && !payload.catatan) missing.push('Catatan');
     if (missing.length) { showError('Lengkapi dulu: ' + missing.join(', ') + '.'); return; }
 
     showError('');
     saveBtn.disabled = true;
-    saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>Menyimpan...';
+    saveBtn.textContent = 'Menyimpan...';
     fetch('/review-pengajuan/simpan/', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
     })
@@ -489,10 +527,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     showConfirmButton: false, timer: 2500 });
       })
       .catch(function () { showError('Tidak dapat terhubung ke server. Coba lagi.'); })
-      .finally(function () {
-        saveBtn.disabled = false;
-        saveBtn.innerHTML = '<i class="fas fa-save mr-1"></i>Simpan Keputusan';
-      });
+      .finally(function () { saveBtn.disabled = false; saveBtn.textContent = 'Simpan Keputusan'; });
   });
 
   render();
