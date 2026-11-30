@@ -43,7 +43,9 @@
           <div class="form-group">
             <label for="detail-pengajuan">Deskripsi</label>
             <textarea class="form-control" id="detail-pengajuan" rows="4"
-                      placeholder="Jelaskan kebutuhan atau proses yang ingin dikembangkan" required></textarea>
+                      placeholder="Jelaskan kebutuhan atau proses yang ingin dikembangkan"
+                      aria-describedby="description-word-count" required></textarea>
+            <small id="description-word-count" class="form-text text-muted" aria-live="polite"></small>
           </div>
           <div class="form-group">
             <label for="prioritas-pengembangan">Prioritas Pengembangan Sistem</label>
@@ -99,9 +101,27 @@
 
 <script>
   (function () {
+    const MAX_DESCRIPTION_WORDS = 125;
     const form = document.getElementById('pengajuan-system-form');
     const status = document.getElementById('pengajuan-status');
     const missingRequirements = document.getElementById('missing-requirements');
+    const descriptionInput = document.getElementById('detail-pengajuan');
+    const descriptionWordCount = document.getElementById('description-word-count');
+
+    function countWords(value) {
+      const trimmedValue = value.trim();
+      return trimmedValue ? trimmedValue.split(/\s+/).length : 0;
+    }
+
+    function updateDescriptionWordCount() {
+      const wordCount = countWords(descriptionInput.value);
+      descriptionWordCount.textContent = wordCount + ' / ' + MAX_DESCRIPTION_WORDS + ' kata';
+      descriptionWordCount.classList.toggle('text-danger', wordCount > MAX_DESCRIPTION_WORDS);
+      descriptionWordCount.classList.toggle('text-muted', wordCount <= MAX_DESCRIPTION_WORDS);
+    }
+
+    descriptionInput.addEventListener('input', updateDescriptionWordCount);
+    updateDescriptionWordCount();
 
     function selectedFile(inputId, allowedExtensions) {
       const input = document.getElementById(inputId);
@@ -167,8 +187,11 @@
       if (!document.getElementById('nama-sistem').value.trim()) {
         missingFields.push('Nama sistem / pengajuan');
       }
-      if (!document.getElementById('detail-pengajuan').value.trim()) {
+      const descriptionWords = countWords(descriptionInput.value);
+      if (!descriptionInput.value.trim()) {
         missingFields.push('Deskripsi');
+      } else if (descriptionWords > MAX_DESCRIPTION_WORDS) {
+        missingFields.push('Deskripsi (maksimal 125 kata)');
       }
       const priority = document.getElementById('prioritas-pengembangan').valueAsNumber;
       if (!Number.isInteger(priority) || priority < 1 || priority > 5) {
