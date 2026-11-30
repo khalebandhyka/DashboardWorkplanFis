@@ -4,7 +4,7 @@
   <div class="col-12">
     <div class="card card-primary card-outline">
       <div class="card-header">
-        <h3 class="card-title"><i class="fas fa-file-upload mr-2"></i>Pengajuan System</h3>
+        <h2 class="card-title" style="font-size: 1.5rem; font-weight: 600;"><i class="fas fa-file-upload mr-2"></i>Pengajuan System</h2>
       </div>
       <div class="card-body">
         <div class="alert alert-info" role="note">
@@ -41,30 +41,41 @@
                    placeholder="Contoh: Pengembangan sistem monitoring" required>
           </div>
           <div class="form-group">
-            <label for="detail-pengajuan">Latar belakang dan kebutuhan pengajuan</label>
+            <label for="detail-pengajuan">Deskripsi</label>
             <textarea class="form-control" id="detail-pengajuan" rows="4"
                       placeholder="Jelaskan kebutuhan atau proses yang ingin dikembangkan" required></textarea>
+          </div>
+          <div class="form-group">
+            <label for="prioritas-pengembangan">Prioritas Pengembangan Sistem</label>
+            <input type="number" class="form-control" id="prioritas-pengembangan"
+                   min="1" max="5" step="1" inputmode="numeric" required>
           </div>
 
           <h5 class="mt-4">Dokumen pendukung</h5>
           <p class="text-muted">Unggah kedua dokumen untuk melengkapi requirement pengajuan.</p>
-          <div class="form-group">
-            <label for="file-flowchart">Flowchart <span class="text-danger">*</span></label>
-            <div class="custom-file">
-              <input type="file" class="custom-file-input" id="file-flowchart"
-                     accept=".pdf,.png,.jpg,.jpeg" aria-describedby="flowchart-help">
-              <label class="custom-file-label" for="file-flowchart">Pilih file flowchart</label>
+          <div class="row">
+            <div class="col-md-6">
+              <div class="form-group">
+                <label for="file-flowchart">Flowchart <span class="text-danger">*</span></label>
+                <div class="custom-file">
+                  <input type="file" class="custom-file-input" id="file-flowchart"
+                         accept=".pdf,.png,.jpg,.jpeg" aria-describedby="flowchart-help">
+                  <label class="custom-file-label" for="file-flowchart">Pilih file flowchart</label>
+                </div>
+                <small id="flowchart-help" class="form-text text-muted">Format: PDF, PNG, JPG, atau JPEG.</small>
+              </div>
             </div>
-            <small id="flowchart-help" class="form-text text-muted">Format: PDF, PNG, JPG, atau JPEG.</small>
-          </div>
-          <div class="form-group">
-            <label for="file-data-excel">Data Excel <span class="text-danger">*</span></label>
-            <div class="custom-file">
-              <input type="file" class="custom-file-input" id="file-data-excel"
-                     accept=".xls,.xlsx,.csv" aria-describedby="excel-help">
-              <label class="custom-file-label" for="file-data-excel">Pilih file data Excel</label>
+            <div class="col-md-6">
+              <div class="form-group">
+                <label for="file-data-excel">Data Pendukung <span class="text-danger">*</span></label>
+                <div class="custom-file">
+                  <input type="file" class="custom-file-input" id="file-data-excel"
+                         accept=".xls,.xlsx,.csv" aria-describedby="excel-help">
+                  <label class="custom-file-label" for="file-data-excel">Pilih file data pendukung</label>
+                </div>
+                <small id="excel-help" class="form-text text-muted">Format: XLS, XLSX, atau CSV.</small>
+              </div>
             </div>
-            <small id="excel-help" class="form-text text-muted">Format: XLS, XLSX, atau CSV.</small>
           </div>
 
           <div id="pengajuan-status" class="alert alert-secondary mt-4" role="status" aria-live="polite">
@@ -109,7 +120,7 @@
         missing.push('Flowchart (PDF, PNG, JPG, atau JPEG)');
       }
       if (!selectedFile('file-data-excel', ['xls', 'xlsx', 'csv'])) {
-        missing.push('Data Excel (XLS, XLSX, atau CSV)');
+        missing.push('Data Pendukung (XLS, XLSX, atau CSV)');
       }
       return missing;
     }
@@ -157,7 +168,11 @@
         missingFields.push('Nama sistem / pengajuan');
       }
       if (!document.getElementById('detail-pengajuan').value.trim()) {
-        missingFields.push('Latar belakang dan kebutuhan pengajuan');
+        missingFields.push('Deskripsi');
+      }
+      const priority = document.getElementById('prioritas-pengembangan').valueAsNumber;
+      if (!Number.isInteger(priority) || priority < 1 || priority > 5) {
+        missingFields.push('Prioritas Pengembangan Sistem (angka 1-5)');
       }
 
       if (missing.length || missingFields.length) {
