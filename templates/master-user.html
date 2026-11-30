@@ -1,60 +1,136 @@
 {% extends "index.html" %}
 {% block content %}
-<div class="card card-success">
-	<div class="card-header">
-	    <h3 class="card-title">Master user Akses</h3>
-	</div>
-    <meta name="csrf-token" content="{{ csrf_token }}">
-    <div class="card-body">
-        <div class="col-md-12">
-            <div class="form-group row">
-                <div class="col-sm-3">
-                    <a href="#"  class='tambah-record btn btn-success' > Tambah User</a>
-                </div>
+<style>
+    .mr-card { border: 0; border-radius: 10px; box-shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 1px 2px rgba(15, 23, 42, .06);
+        /* Tarik kartu ke atas untuk memangkas ruang kosong di atas header. Sesuaikan angkanya bila perlu. */
+        --mr-pull: 44px; margin-top: calc(var(--mr-pull) * -1); }
+    .mr-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding: 24px 28px; background: radial-gradient(ellipse at 50% 0%, #de3a40 0%, #d3151c 60%);
+        /* Header ikut diam di atas saat halaman di-scroll */
+        position: sticky; top: 0; z-index: 20; border-radius: 10px 10px 0 0; box-shadow: 0 2px 8px rgba(15, 23, 42, .22); }
+    .mr-title { margin: 0; font-size: 26px; font-weight: 600; color: #fff; }
+    .mr-sub { margin: 6px 0 0; font-size: 16px; color: rgba(255, 255, 255, .9); }
+
+    .mr-add { height: 46px; padding: 0 22px; display: inline-flex; align-items: center; gap: 10px; border-radius: 8px; background: #fff; border: 0; color: #d3151c; font-size: 16px; font-weight: 600; }
+    .mr-add:hover, .mr-add:focus { background: #fdecec; color: #b01218; text-decoration: none; }
+
+    .mr-body { padding: 20px 28px 8px; border-radius: 0 0 10px 10px; }
+
+    /* Kontrol bawaan DataTables */
+    .mr-body .dataTables_wrapper { font-size: 15px; color: #475569; }
+    .mr-body .dataTables_filter { float: right; margin-bottom: 16px; }
+    .mr-body .dataTables_filter label { margin: 0; font-weight: 500; }
+    .mr-body .dataTables_filter input { width: 280px; max-width: 100%; height: 46px; margin-left: 0; padding: 0 14px; border: 1px solid #d7dee7; border-radius: 8px; font-size: 16px; color: #1e293b; background: #fff; }
+    .mr-body .dataTables_filter input:focus { outline: 0; border-color: #d3151c; box-shadow: 0 0 0 3px rgba(211, 21, 28, .15); }
+    .mr-body .dataTables_info { padding: 18px 0 14px; font-size: 15px; color: #64748b; }
+    .mr-body .dataTables_paginate { padding: 12px 0 14px; }
+    .mr-body .dataTables_paginate .paginate_button { display: inline-block; min-width: 40px; margin-left: 4px; padding: 8px 14px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; color: #475569 !important; font-size: 15px; text-align: center; cursor: pointer; }
+    .mr-body .dataTables_paginate .paginate_button:hover { background: #f1f5f9; border-color: #cbd5e1; color: #1e293b !important; }
+    .mr-body .dataTables_paginate .paginate_button.current,
+    .mr-body .dataTables_paginate .paginate_button.current:hover { background: #d3151c; border-color: #d3151c; color: #fff !important; }
+    .mr-body .dataTables_paginate .paginate_button.disabled,
+    .mr-body .dataTables_paginate .paginate_button.disabled:hover { background: #fff; border-color: #eef2f6; color: #cbd5e1 !important; cursor: default; }
+
+    .mr-table { width: 100% !important; margin: 0; }
+    .mr-table thead th { padding: 14px 20px; border-top: 0; border-bottom: 1px solid #e9edf2; background: #f8fafc; font-size: 15px; font-weight: 600; color: #64748b; }
+    .mr-table tbody td { padding: 16px 20px; vertical-align: middle; border-top: 1px solid #eef2f6; color: #334155; font-size: 16px; }
+    .mr-table tbody tr:hover { background: #f8fafc; }
+
+    .mr-user { display: flex; align-items: center; gap: 16px; }
+    .mr-avatar { flex: none; width: 46px; height: 46px; border-radius: 50%; background: #fdecec; color: #b01218; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600; }
+    .mr-name { display: block; font-size: 18px; font-weight: 500; color: #1e293b; }
+    .mr-nik { display: block; margin-top: 2px; font-size: 14px; color: #64748b; }
+    .mr-role-pill { display: inline-block; padding: 4px 12px; border-radius: 999px; background: #f1f5f9; color: #334155; font-size: 14px; font-weight: 500; }
+
+    .mr-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+    .mr-btn { height: 40px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; border: 1px solid transparent; background: #fff; font-size: 15px; font-weight: 500; line-height: 1; cursor: pointer; }
+    .mr-btn:hover { text-decoration: none; }
+    .mr-btn-edit { color: #92600a; border-color: #f1d9a6; }
+    .mr-btn-edit:hover { background: #fdf4e0; color: #92600a; }
+    .mr-btn-del { color: #b42318; border-color: #f1c0bb; }
+    .mr-btn-del:hover { background: #fdeceb; color: #b42318; }
+    .mr-btn[disabled] { opacity: .45; cursor: not-allowed; background: #fff; }
+    .mr-btn:focus-visible { outline: 2px solid #d3151c; outline-offset: 2px; }
+    .mr-add:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+    #modal-lg .modal-content { border: 0; border-radius: 12px; overflow: hidden; }
+    #modal-lg .modal-header { padding: 22px 28px; border-bottom: 0; background: radial-gradient(ellipse at 50% 0%, #de3a40 0%, #d3151c 60%); }
+    #modal-lg .modal-title { font-size: 22px; font-weight: 600; color: #fff; }
+    #modal-lg .modal-header .close { color: #fff; opacity: .9; text-shadow: none; }
+    #modal-lg .modal-header .close:hover { opacity: 1; }
+    #modal-lg .modal-body { padding: 28px; }
+
+    @media (max-width: 575px) {
+        .mr-head { padding: 20px 16px; position: static; }
+        .mr-body { padding: 16px 12px 4px; }
+        .mr-title { font-size: 22px; }
+        .mr-body .dataTables_filter { float: none; }
+        .mr-body .dataTables_filter input { width: 100%; }
+    }
+</style>
+
+<meta name="csrf-token" content="{{ csrf_token }}">
+<div class="card mr-card">
+    <div class="mr-head">
+        <div>
+            <h3 class="mr-title">Master User Akses</h3>
+            <p class="mr-sub">Tentukan role untuk setiap akun yang boleh masuk ke aplikasi.</p>
+        </div>
+        <a href="#" class="tambah-record mr-add"><i class="fa fa-plus" aria-hidden="true"></i> Tambah User</a>
+    </div>
+
+    <div class="mr-body">
+        <table class="table mr-table" id="example1">
+            <thead>
+                <tr>
+                    <th>Nama User</th>
+                    <th>Role</th>
+                    <th class="text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for dept in listDept %}
+                <tr>
+                    <td>
+                        <div class="mr-user">
+                            <span class="mr-avatar" aria-hidden="true">{{ (dept.namaUser|string|trim)[:1]|upper }}</span>
+                            <span>
+                                <span class="mr-name">{{dept.namaUser}}</span>
+                                <span class="mr-nik">NIK {{dept.nikUser}}</span>
+                            </span>
+                        </div>
+                    </td>
+                    <td><span class="mr-role-pill">{{dept.namaRole}}</span></td>
+                    <td>
+                        <div class="mr-actions">
+                            <a href="#" class="tambah-record mr-btn mr-btn-edit" data-id="{{dept.nikUser}}"><i class="fa fa-pencil" aria-hidden="true"></i> Edit</a>
+                            <button type="button" class="hapus-user mr-btn mr-btn-del" data-id="{{dept.nikUser}}"
+                                {% if dept.namaRole|trim|lower in ('admin', 'administrator') %}disabled title="Akun dengan role Admin tidak dapat dihapus"{% endif %}><i class="fa fa-trash" aria-hidden="true"></i> Hapus</button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade bs-example-modal-lg" id="modal-lg">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">Input User</h4>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
             </div>
-            <div class="form-group row">
-                <div class="col-md-10">
-                    <table class="table" id="example1">
-                        <thead>
-                            <tr>
-                                <th>Nama User</th>
-                                <th>Role</th>
-                                <th>Update Data</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for dept in listDept %}
-                            <tr>
-                                <td>{{dept.nikUser}} - {{dept.namaUser}}</td>
-                                <td>{{dept.namaRole}}</td>
-                                <td><a href="#"  class='tambah-record btn btn-warning'data-id="{{dept.nikUser}}" > Edit</a>
-                                <!--a href="/msdept-user/input-userdept/?iddept={{dept.nikUser}}"  class="btn btn-primary"  > Detail User</a--></td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+            <div class="modal-body">
+                <div class="col-md-12">
+
                 </div>
             </div>
         </div>
     </div>
 </div>
-      <div class="modal fade bs-example-modal-lg" id="modal-lg">
-        <div class="modal-dialog modal-lg">
-          <div class="modal-content">
-            <div class="modal-header">
-              <h4 class="modal-title">Input User</h4>
-              <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                <span aria-hidden="true">&times;</span>
-              </button>
-            </div>
-            <div class="modal-body">
-				<div class="col-md-12">
-
-				</div>
-            </div>
-          </div>
-        </div>
-      </div> 
 
 <script src="{{ url_for('static', filename='plugins/jquery/jQuery-2.2.0.min.js') }}"></script> 
 <!--sweetalert-->
@@ -73,37 +149,74 @@
           "paging": true,
           "lengthChange": false,
           "searching": true,
-          "ordering": true,
+          "ordering": false,
           "info": true,
           "autoWidth": false,
           "responsive": true,
-          /*dom: 'Bfrtip',
-            buttons: [
-                'copy', 'excel'
-            ],*/
+          "language": {
+              "search": "",
+              "searchPlaceholder": "Cari nama, NIK, atau role",
+              "info": "Menampilkan _START_ sampai _END_ dari _TOTAL_ user",
+              "infoEmpty": "Belum ada user",
+              "infoFiltered": "(disaring dari _MAX_ user)",
+              "emptyTable": "Belum ada user. Klik Tambah User untuk menambahkan.",
+              "zeroRecords": "Tidak ada user yang cocok dengan pencarian.",
+              "paginate": { "previous": "Sebelumnya", "next": "Berikutnya" }
+          }
         });
       });
 $(function () {
     $(document).on('click', '.tambah-record', function (e) {
         e.preventDefault(); // Mencegah default action
 
-
         let id = $(this).attr('data-id');
-        console.log("ID:", id);
         // Tampilkan modal sebelum AJAX selesai
         $("#modal-lg").modal('show');
 
         $.ajax({
-            url: 'input-role/',  // Pastikan endpoint sesuai dengan Flask route
+            url: "{{ url_for('pms_v2.inputUser') }}",
             type: 'POST',
             data: { id_nik: id },
             success: function (response) {
-                $(".modal-body").html(response); // Masukkan HTML hasil response ke modal
+                // Hanya isi modal user ini, bukan semua elemen .modal-body di halaman
+                $("#modal-lg .modal-body").html(response);
             },
             error: function (xhr, status, error) {
                 console.error("Error: " + error);
-                $(".modal-body").html("<p class='text-danger'>Terjadi kesalahan dalam mengambil data.</p>");
+                $("#modal-lg .modal-body").html("<p class='text-danger'>Terjadi kesalahan dalam mengambil data.</p>");
             }
+        });
+    });
+
+    $(document).on('click', '.hapus-user', function () {
+        const nik = $(this).data('id');
+        Swal.fire({
+            title: 'Hapus akun?',
+            text: 'Akun yang dihapus tidak dapat dikembalikan.',
+            type: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: 'Ya, hapus',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (!result.value) return;
+            $.ajax({
+                url: "{{ url_for('pms_v2.hapusUser') }}",
+                type: 'POST',
+                data: { nik: nik },
+                dataType: 'json'
+            }).done(function (response) {
+                Swal.fire({
+                    title: response.title,
+                    text: response.message,
+                    type: response.status
+                }).then(function () {
+                    if (response.status === 'success') location.reload();
+                });
+            }).fail(function (xhr) {
+                const response = xhr.responseJSON || {};
+                Swal.fire('Gagal', response.message || 'Terjadi kesalahan saat menghapus akun.', 'error');
+            });
         });
     });
 });

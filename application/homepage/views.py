@@ -21,7 +21,11 @@ def role_required(f):
             idUser = session["nik_portal"]
             allowed_urls = transaction.getMenuDet(idUser)
             current_path = request.path
-            if current_path not in allowed_urls:
+            permission_path = {
+                '/msrole/hapus/': '/msrole/',
+                '/ms-user/hapus/': '/ms-user/',
+            }.get(current_path, current_path)
+            if permission_path not in allowed_urls:
                 abort(403)
         return f(*args, **kwargs)
     return decorated_function
@@ -122,6 +126,20 @@ def simpanRole():
                 'title': 'Gagal',
             })
     return render_template('master-role.html')
+
+
+@dashboard_ap.route('/msrole/hapus/', methods=['POST'])
+@login_required
+@role_required
+def hapusRole():
+    role_id = request.form.get('role_id')
+    if not role_id:
+        return jsonify({'status': 'error', 'message': 'Role tidak valid.', 'title': 'Gagal'})
+    try:
+        return jsonify(json.loads(transaction.HapusRole(role_id)))
+    except Exception as e:
+        print(e)
+        return jsonify({'status': 'error', 'message': 'Terjadi kesalahan saat menghapus role.', 'title': 'Gagal'})
 
 
 @dashboard_ap.route('/master-role/input-role/', methods=['POST', 'GET'])
@@ -227,6 +245,20 @@ def simpanUser():
                 'title': 'Gagal',
             })
     return render_template('master-user.html')
+
+
+@dashboard_ap.route('/ms-user/hapus/', methods=['POST'])
+@login_required
+@role_required
+def hapusUser():
+    nik = request.form.get('nik')
+    if not nik:
+        return jsonify({'status': 'error', 'message': 'Akun tidak valid.', 'title': 'Gagal'})
+    try:
+        return jsonify(json.loads(transaction.HapusUser(nik)))
+    except Exception as e:
+        print(e)
+        return jsonify({'status': 'error', 'message': 'Terjadi kesalahan saat menghapus akun.', 'title': 'Gagal'})
 
 
 @dashboard_ap.route('/get-nama-user/<nik>', methods=['POST', 'GET'])
