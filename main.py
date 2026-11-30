@@ -10,7 +10,7 @@ app = Flask(__name__)
 app.register_blueprint(dashboard_ap)
 
 app.secret_key = 'M5rpm$v2.25'
-app.permanent_session_lifetime = timedelta(minutes=10)
+app.permanent_session_lifetime = timedelta(hours=1)
 app.context_processor(inject_menus)
 
 if __name__ == "__main__":

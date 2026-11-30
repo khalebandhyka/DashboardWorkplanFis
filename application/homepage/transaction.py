@@ -3,7 +3,7 @@ import requests
 from common.satconnectserver2.satlog import Logger
 from flask import flash, render_template, session
 from .model import (
-    Get_listMenu_model, SimpanRolePage_model, SimpanUser_model,
+    Get_listMenu_model, HapusRole_model, HapusUser_model, SimpanRolePage_model, SimpanUser_model,
     get_nama_user_model, getMenu_model, getRole_model,
     SimpanRole_model, getUserAkses_model,
     getReviewPengajuan_model, getPicFis_model, getJenisAplikasi_model, SimpanReview_model
@@ -153,6 +153,14 @@ def SimpanRole(txt_nama_apl, idUser, txt_kdDept):
         return {'status': False, 'error': ''}
 
 
+def HapusRole(role_id):
+    try:
+        return HapusRole_model({'role_id': role_id})
+    except Exception as e:
+        Log.error(str(e))
+        return json.dumps({'status': 'error', 'message': 'Terjadi kesalahan saat menghapus role.', 'title': 'Gagal'})
+
+
 def Get_listMenu(roleId):
     menu_dict = {}
     try:
@@ -284,6 +292,14 @@ def SimpanReview(form, idUser):
         'no': no, 'status': status, 'catatan': catatan or None,
         'jenis': jenis, 'grup': grup, 'pic': pic, 'nikUser': idUser,
     })
+
+
+def HapusUser(nik):
+    try:
+        return HapusUser_model({'nik': nik})
+    except Exception as e:
+        Log.error(str(e))
+        return json.dumps({'status': 'error', 'message': 'Terjadi kesalahan saat menghapus akun.', 'title': 'Gagal'})
 
 
 def getnamaKar(user):

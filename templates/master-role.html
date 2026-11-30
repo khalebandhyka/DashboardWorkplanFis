@@ -27,8 +27,11 @@
                             <tr>
                                 <!--td>{{dept.kodeDept}}</td-->
                                 <td>{{dept.namaDept}}</td>
-                                <td><a href="#"  class='tambah-record btn btn-warning'data-id="{{dept.kodeDept}}" > Edit</a>
-                                <a href="/master-role/input-role/?idrole={{dept.kodeDept}}"  class="btn btn-primary"  > Detail Role</a></td>
+                                <td><a href="#" class="tambah-record btn btn-warning" data-id="{{dept.kodeDept}}">Edit</a>
+                                <a href="/master-role/input-role/?idrole={{dept.kodeDept}}" class="btn btn-primary">Detail Role</a>
+                                {% if dept.namaDept|trim|lower not in ('admin', 'administrator') %}
+                                <button type="button" class="hapus-role btn btn-danger" data-id="{{dept.kodeDept}}">Hapus</button>
+                                {% endif %}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -68,23 +71,54 @@ $(function () {
     $(document).on('click', '.tambah-record', function (e) {
         e.preventDefault(); // Mencegah default action
 
-
         let id = $(this).attr('data-id');
-        console.log("ID:", id);
         // Tampilkan modal sebelum AJAX selesai
         $("#modal-lg").modal('show');
 
         $.ajax({
-            url: 'input-role/',  // Pastikan endpoint sesuai dengan Flask route
+            url: "{{ url_for('pms_v2.inputRole') }}",
             type: 'POST',
             data: { dept_id: id },
             success: function (response) {
-                $(".modal-body").html(response); // Masukkan HTML hasil response ke modal
+                // Hanya isi modal role ini, bukan semua elemen .modal-body di halaman
+                $("#modal-lg .modal-body").html(response);
             },
             error: function (xhr, status, error) {
                 console.error("Error: " + error);
-                $(".modal-body").html("<p class='text-danger'>Terjadi kesalahan dalam mengambil data.</p>");
+                $("#modal-lg .modal-body").html("<p class='text-danger'>Terjadi kesalahan dalam mengambil data.</p>");
             }
+        });
+    });
+
+    $(document).on('click', '.hapus-role', function () {
+        const roleId = $(this).data('id');
+        Swal.fire({
+            title: 'Hapus role?',
+            text: 'Role yang dihapus tidak dapat dikembalikan.',
+            type: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: 'Ya, hapus',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (!result.value) return;
+            $.ajax({
+                url: "{{ url_for('pms_v2.hapusRole') }}",
+                type: 'POST',
+                data: { role_id: roleId },
+                dataType: 'json'
+            }).done(function (response) {
+                Swal.fire({
+                    title: response.title,
+                    text: response.message,
+                    type: response.status
+                }).then(function () {
+                    if (response.status === 'success') location.reload();
+                });
+            }).fail(function (xhr) {
+                const response = xhr.responseJSON || {};
+                Swal.fire('Gagal', response.message || 'Terjadi kesalahan saat menghapus role.', 'error');
+            });
         });
     });
 });

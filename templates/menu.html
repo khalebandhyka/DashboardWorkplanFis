@@ -62,7 +62,8 @@
           </a>
         </li>
         {% for m in menus %}
-        <li class="nav-item {% if menu == m.code %} menu-open {% endif %}">
+        {% set active_submenus = m.submenus | selectattr('url', 'equalto', request.path) | list %}
+        <li class="nav-item {% if menu == m.code or active_submenus %}menu-open{% endif %}">
           <a href="#" class="nav-link">
             <i class="nav-icon fas {{ m.icon }}"></i>
             <p>{{ m.name }}<i class="right fas fa-angle-left"></i></p>
@@ -70,7 +71,7 @@
           <ul class="nav nav-treeview">
             {% for sm in m.submenus %}
             <li class="nav-item">
-              <a href="{{ sm.url }}" class="nav-link {% if submenu == sm.code %} active {% endif %}">
+              <a href="{{ sm.url }}" class="nav-link {% if submenu == sm.code or request.path == sm.url %}active{% endif %}">
                 <i class="far {{ sm.icon }} nav-icon"></i>
                 <p>{{ sm.name }}</p>
               </a>

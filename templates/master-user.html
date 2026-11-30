@@ -27,8 +27,9 @@
                             <tr>
                                 <td>{{dept.nikUser}} - {{dept.namaUser}}</td>
                                 <td>{{dept.namaRole}}</td>
-                                <td><a href="#"  class='tambah-record btn btn-warning'data-id="{{dept.nikUser}}" > Edit</a>
-                                <!--a href="/msdept-user/input-userdept/?iddept={{dept.nikUser}}"  class="btn btn-primary"  > Detail User</a--></td>
+                                <td><a href="#" class="tambah-record btn btn-warning" data-id="{{dept.nikUser}}">Edit</a>
+                                <button type="button" class="hapus-user btn btn-danger" data-id="{{dept.nikUser}}"
+                                    {% if dept.namaRole|trim|lower in ('admin', 'administrator') %}disabled title="Akun dengan role Admin tidak dapat dihapus"{% endif %}>Hapus</button></td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -104,6 +105,38 @@ $(function () {
                 console.error("Error: " + error);
                 $(".modal-body").html("<p class='text-danger'>Terjadi kesalahan dalam mengambil data.</p>");
             }
+        });
+    });
+
+    $(document).on('click', '.hapus-user', function () {
+        const nik = $(this).data('id');
+        Swal.fire({
+            title: 'Hapus akun?',
+            text: 'Akun yang dihapus tidak dapat dikembalikan.',
+            type: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: 'Ya, hapus',
+            cancelButtonText: 'Batal'
+        }).then(function (result) {
+            if (!result.value) return;
+            $.ajax({
+                url: "{{ url_for('pms_v2.hapusUser') }}",
+                type: 'POST',
+                data: { nik: nik },
+                dataType: 'json'
+            }).done(function (response) {
+                Swal.fire({
+                    title: response.title,
+                    text: response.message,
+                    type: response.status
+                }).then(function () {
+                    if (response.status === 'success') location.reload();
+                });
+            }).fail(function (xhr) {
+                const response = xhr.responseJSON || {};
+                Swal.fire('Gagal', response.message || 'Terjadi kesalahan saat menghapus akun.', 'error');
+            });
         });
     });
 });

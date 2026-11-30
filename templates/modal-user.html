@@ -2,11 +2,12 @@
     <div class="form-group row">
       <label for="inputEmail3" class="col-sm-2 col-form-label">NIK</label>
       <div class="col-sm-2">
-        <input type="text" class="form-control" id="txt_nik" name="txt_nik" value="{{deptUser.kodeDept}}" placeholder="NIK" onblur="cariNamaByNIK(this.value)">
+        <input type="text" class="form-control" id="txt_nik" name="txt_nik" value="{{deptUser.kodeDept}}" placeholder="NIK" autocomplete="off">
       </div>
       <label for="inputEmail3" class="col-sm-2 col-form-label">Nama User</label>
       <div class="col-sm-4">
-        <input type="text" class="form-control" id="txt_nama_dept" name="txt_nama_dept" value="{{deptUser.namaDept}}" readonly oninput="this.value = this.value.toUpperCase();">
+        <input type="text" class="form-control" id="txt_nama_dept" name="txt_nama_dept" value="{{deptUser.namaDept}}" readonly>
+        <div id="nik-feedback" class="alert d-none py-2 mt-2 mb-0" role="status" aria-live="polite"></div>
       </div>
         </div>
       <div class="form-group row">
@@ -71,20 +72,64 @@
           })  
   }
 
-  function cariNamaByNIK(nik) {
-    if (!nik) return;
-    fetch(`/get-nama-user/${nik}`)
-      .then(response => response.json())
-      .then(data => {
-        if (data.status) {
-          document.getElementById("txt_nama_dept").value = data.nama.toUpperCase();
-        } else {
-          alert("Nama tidak ditemukan.");
-        }
-      })
-      .catch(err => {
-        console.error(err);
-        alert("Terjadi kesalahan saat mencari nama.");
-      });
-  }
+  (function () {
+    const nikInput = document.getElementById('txt_nik');
+    const namaInput = document.getElementById('txt_nama_dept');
+    const feedback = document.getElementById('nik-feedback');
+    let lookupTimer;
+
+    function hideFeedback() {
+      feedback.className = 'alert d-none py-2 mt-2 mb-0';
+      feedback.textContent = '';
+    }
+
+    function showFeedback(message, type) {
+      feedback.className = 'alert alert-' + type + ' py-2 mt-2 mb-0';
+      feedback.textContent = message;
+    }
+
+    function cariNamaByNIK(nik) {
+      const nikDicari = nik.trim();
+      if (!nikDicari) return;
+
+      fetch('/get-nama-user/' + encodeURIComponent(nikDicari))
+        .then(function (response) {
+          if (!response.ok) throw new Error('Pencarian nama gagal.');
+          return response.json();
+        })
+        .then(function (data) {
+          if (nikInput.value.trim() !== nikDicari) return;
+
+          if (data.status && data.nama) {
+            namaInput.value = data.nama.toUpperCase();
+            hideFeedback();
+          } else {
+            namaInput.value = '';
+            if (data.message === 'User tidak ditemukan') {
+              showFeedback('NIK tidak ditemukan di database karyawan.', 'warning');
+            } else {
+              showFeedback('Nama user tidak dapat diperiksa. Silakan coba lagi.', 'danger');
+            }
+          }
+        })
+        .catch(function () {
+          if (nikInput.value.trim() !== nikDicari) return;
+          namaInput.value = '';
+          showFeedback('Gagal mencari nama user. Periksa koneksi lalu coba lagi.', 'danger');
+        });
+    }
+
+    nikInput.addEventListener('input', function () {
+      clearTimeout(lookupTimer);
+      namaInput.value = '';
+      hideFeedback();
+
+      const nik = nikInput.value.trim();
+      if (nik) {
+        lookupTimer = setTimeout(function () {
+          cariNamaByNIK(nik);
+        }, 350);
+      }
+    });
+  })();
   </script>

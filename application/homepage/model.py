@@ -73,6 +73,45 @@ def SimpanRole_model(param):
         return json.dumps({'status': 'error', 'message': f'Terjadi kesalahan: {str(db_error)}', 'title': 'Gagal'})
 
 
+def HapusRole_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        delete_pages_sql = """DELETE FROM public.fis_ms_user_page
+                              WHERE nik=%(role_id)s AND kd_apl='D_FIS'"""
+        delete_pages = conn.executeDataNoCommit(delete_pages_sql, param)
+        if not delete_pages['status']:
+            return json.dumps({'status': 'error', 'message': 'Role gagal dihapus.', 'title': 'Gagal'})
+
+        delete_role_sql = """DELETE FROM public.fis_ms_role_apl role
+                             WHERE role.role_id=%(role_id)s AND role.kd_apl='D_FIS'
+                               AND lower(btrim(role.role_name)) NOT IN ('admin', 'administrator')
+                               AND NOT EXISTS (
+                                   SELECT 1
+                                   FROM public.fis_ms_user user_role
+                                   WHERE user_role.role_id=role.role_id
+                                     AND user_role.kd_apl=role.kd_apl
+                               )"""
+        delete_role = conn.executeDataNoCommit(delete_role_sql, param)
+        if not delete_role['status']:
+            return json.dumps({'status': 'error', 'message': 'Role gagal dihapus.', 'title': 'Gagal'})
+        if int(delete_role.get('rowcount') or 0) == 0:
+            return json.dumps({
+                'status': 'error',
+                'message': 'Role tidak ditemukan, role Admin tidak dapat dihapus, atau role masih digunakan akun.',
+                'title': 'Gagal',
+            })
+
+        committed = conn.forCommit()
+        if not committed['status']:
+            return json.dumps({'status': 'error', 'message': 'Role gagal dihapus.', 'title': 'Gagal'})
+        return json.dumps({"status": "success", "message": "Role berhasil dihapus.", "title": "Berhasil"})
+    except Exception as db_error:
+        Log.error(message="hapus Master Role: " + str(db_error))
+        return json.dumps({'status': 'error', 'message': 'Terjadi kesalahan saat menghapus role.', 'title': 'Gagal'})
+    finally:
+        conn.close()
+
+
 def Get_listMenu_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     sql = """select distinct mp.kd_page, desc_page, parent, mup.kd_page
@@ -229,6 +268,38 @@ def SimpanReview_model(param):
     except Exception as e:
         Log.error(message="Simpan Review Pengajuan: " + str(e))
         return {'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'}
+
+
+def HapusUser_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        sql = """DELETE FROM public.fis_ms_user mu
+                 WHERE mu.nik=%(nik)s AND mu.kd_apl='D_FIS'
+                   AND NOT EXISTS (
+                       SELECT 1
+                       FROM public.fis_ms_role_apl role
+                       WHERE role.role_id=mu.role_id
+                         AND role.kd_apl=mu.kd_apl
+                         AND lower(btrim(role.role_name)) IN ('admin', 'administrator')
+                   )"""
+        result = conn.executeDataNoCommit(sql, param)
+        if not result['status']:
+            return json.dumps({'status': 'error', 'message': 'Akun gagal dihapus.', 'title': 'Gagal'})
+        if int(result.get('rowcount') or 0) == 0:
+            return json.dumps({
+                'status': 'error',
+                'message': 'Akun tidak ditemukan atau akun dengan role Admin tidak dapat dihapus.',
+                'title': 'Gagal',
+            })
+        committed = conn.forCommit()
+        if not committed['status']:
+            return json.dumps({'status': 'error', 'message': 'Akun gagal dihapus.', 'title': 'Gagal'})
+        return json.dumps({"status": "success", "message": "Akun berhasil dihapus.", "title": "Berhasil"})
+    except Exception as db_error:
+        Log.error(message="hapus Master User: " + str(db_error))
+        return json.dumps({'status': 'error', 'message': 'Terjadi kesalahan saat menghapus akun.', 'title': 'Gagal'})
+    finally:
+        conn.close()
 
 
 def getUserAkses_model(param):
