@@ -1,87 +1,75 @@
-<style>
-    .mr-form-field { margin-bottom: 20px; }
-    .mr-form-label { display: block; margin-bottom: 8px; font-size: 17px; font-weight: 600; color: #1e293b; }
-    .mr-form-input { display: block; width: 100%; height: 50px; padding: 0 16px; border: 1px solid #d7dee7; border-radius: 8px; font-size: 18px; color: #1e293b; background: #fff; }
-    select.mr-form-input { padding-right: 12px; }
-    .mr-form-input:focus { outline: 0; border-color: #d3151c; box-shadow: 0 0 0 3px rgba(211, 21, 28, .15); }
-    .mr-form-input[readonly] { background: #f1f5f9; color: #475569; }
-    #nik-feedback { font-size: 15px; }
-    .mr-form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 28px; }
-    .mr-form-actions .btn { height: 48px; padding: 0 26px; border-radius: 8px; font-size: 17px; font-weight: 500; }
-    .mr-form-save { background: #d3151c; border-color: #d3151c; color: #fff; }
-    .mr-form-save:hover, .mr-form-save:focus { background: #b01218; border-color: #b01218; color: #fff; }
-    .mr-form-cancel { background: #fff; border: 1px solid #d7dee7; color: #475569; }
-    .mr-form-cancel:hover { background: #f1f5f9; color: #334155; }
-</style>
-<form method="post" id="myForm" action="{{ url_for('pms_v2.simpanUser') }}" onsubmit="simpan(); return false;">
-    <div class="mr-form-field">
-      <label for="txt_nik" class="mr-form-label">NIK</label>
-      <input type="text" class="mr-form-input" id="txt_nik" name="txt_nik" value="{{deptUser.kodeDept}}" placeholder="Masukkan NIK" autocomplete="off">
-    </div>
-    <div class="mr-form-field">
-      <label for="txt_nama_dept" class="mr-form-label">Nama User</label>
-      <input type="text" class="mr-form-input" id="txt_nama_dept" name="txt_nama_dept" value="{{deptUser.namaDept}}" placeholder="Terisi otomatis dari NIK" readonly>
-      <div id="nik-feedback" class="alert d-none py-2 mt-2 mb-0" role="status" aria-live="polite"></div>
-    </div>
-    <div class="mr-form-field">
-      <label for="txt_kd_role" class="mr-form-label">Pilih Role</label>
-      <select id="txt_kd_role" name="txt_kd_role" class="mr-form-input" required>
-          <option value="">pilih Role</option>
-          {% for dept in listRole %}
-          <option value="{{dept.kodeDept}}" {% if deptUser.kdRole == dept.kodeDept %}selected{% endif %}>{{dept.namaDept}}</option>
-          {% endfor %}
-      </select>
-    </div>
-    <div class="mr-form-actions">
-      <button type="button" class="btn mr-form-cancel" data-dismiss="modal">Batal</button>
-      <button type="button" class="btn mr-form-save" onclick="simpan()">Simpan</button>
-    </div>
-</form>
-<script>
-  function simpan(){
+<form method="post" id="myForm" method="post" action="simpan/" class="form-horizontal">
+    <div class="form-group row">
+      <label for="inputEmail3" class="col-sm-2 col-form-label">NIK</label>
+      <div class="col-sm-2">
+        <input type="text" class="form-control" id="txt_nik" name="txt_nik" value="{{deptUser.kodeDept}}" placeholder="NIK" autocomplete="off">
+      </div>
+      <label for="inputEmail3" class="col-sm-2 col-form-label">Nama User</label>
+      <div class="col-sm-4">
+        <input type="text" class="form-control" id="txt_nama_dept" name="txt_nama_dept" value="{{deptUser.namaDept}}" readonly>
+        <div id="nik-feedback" class="alert d-none py-2 mt-2 mb-0" role="status" aria-live="polite"></div>
+      </div>
+        </div>
+      <div class="form-group row">
+      <label for="inputEmail3" class="col-sm-2 col-form-label">Pilih Role</label>
+                <div class="col-md-3">
+                    <select id="txt_kd_role" name="txt_kd_role" class="form-control" required>
+                        <option value="">pilih Role</option>
+                        {% for dept in listRole %}
+                        <option value="{{dept.kodeDept}}" {% if deptUser.kdRole == dept.kodeDept %}selected{% endif %}>{{dept.namaDept}}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+      </div>
+      <button type="button" class="btn btn-success" onclick="simpan()">Simpan</button>
+  </form>
+  <script>
+      function simpan(){
     Swal.fire({
-        title: 'Apa Anda Yakin ? ',
-        type: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#3085d6',
-        cancelButtonColor: '#d33',
-        confirmButtonText: 'Ya',
-        cancelButtonText: 'Batal'
-    }).then((result) => {
-        if (result.value) {
-            var formdata = new FormData(document.getElementById('myForm'));
-            $.ajax({
-                url: "{{ url_for('pms_v2.simpanUser') }}",
-                type: 'POST',
-                data: formdata,
-                processData: false,
-                contentType: false,
-                headers: {
-                    'X-CSRFToken': $('meta[name="csrf-token"]').attr('content')
-                },
-                success: function(response) {
-                    if (typeof response === 'string') {
-                        response = JSON.parse(response);
-                    }
-                    Swal.fire({
-                        title: response.title,
-                        text: response.message,
-                        type: response.status
-                    }).then(() => {
-                        if (response.status === "success") {
-                            location.reload();
-                        }
-                    });
-                },
-                error: function(xhr, status, error) {
-                    console.error(error);
-                    console.error("Error Status:", status);
-                    console.error("Error Message:", error);
-                    console.error("Response Text:", xhr.responseText);
-                }
-            });
-        }
-    })
+            title: 'Apa Anda Yakin ? ',
+            type: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Ya',
+            cancelButtonText: 'Batal'
+          }).then((result) => {
+            if (result.value) {
+              //document.getElementById("myForm").submit();
+          var formdata = new FormData(document.getElementById('myForm'));
+          $.ajax({
+              url: 'simpan/',  // Endpoint API untuk menyisipkan data tercentang
+              type: 'POST',  // Jenis request
+              data: formdata,  // Data yang dikirimkan
+              processData: false,  // Jangan proses data form (karena pakai FormData)
+              contentType: false,
+              headers: {
+                  'X-CSRFToken': $('meta[name="csrf-token"]').attr('content')  // Pastikan CSRF Token ada di header
+              },
+              success: function(response) {
+                  //console.log(response);  // Menampilkan respons dari server
+              if (typeof response === 'string') {
+                      response = JSON.parse(response);
+                  }
+                  Swal.fire({
+              title: response.title,
+              text: response.message,
+              type: response.status 
+              }).then(() => {
+                  if (response.status === "success") {
+                      location.reload();
+                  }
+              });
+              },
+              error: function(xhr, status, error) {
+                  console.error(error);  // Menangani kesalahan
+                  console.error("Error Status:", status);
+                  console.error("Error Message:", error);
+                  console.error("Response Text:", xhr.responseText);
+              }
+          });
+            }
+          })  
   }
 
   (function () {
@@ -144,4 +132,4 @@
       }
     });
   })();
-</script>
+  </script>
