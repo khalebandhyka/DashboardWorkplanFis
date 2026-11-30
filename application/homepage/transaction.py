@@ -5,8 +5,12 @@ from flask import flash, render_template, session
 from .model import (
     Get_listMenu_model, SimpanRolePage_model, SimpanUser_model,
     get_nama_user_model, getMenu_model, getRole_model,
-    SimpanRole_model, getUserAkses_model
+    SimpanRole_model, getUserAkses_model,
+    getReviewPengajuan_model, getPicFis_model, getJenisAplikasi_model, SimpanReview_model
 )
+
+STATUS_REVIEW = ('APPROVE', 'HOLD', 'REJECT')
+KATEGORI_GRUP = ('MSM', 'DIVISIONAL', 'Aplikasi Core')
 
 Log = Logger()
 
@@ -219,6 +223,67 @@ def TrxSimpanUser(txt_kd_role, idUser, txt_nik):
     except Exception as e:
         Log.error(str(e))
         return {'status': False, 'error': ''}
+
+
+def getReviewPengajuan():
+    data = getReviewPengajuan_model()
+    if not data.get('status'):
+        Log.error("getReviewPengajuan: " + str(data.get('msg') or data.get('message')))
+        return []
+    keys = ('no', 'deskripsi', 'nikPengusul', 'namaPengusul', 'dept', 'costCenter',
+            'jenisAplikasi', 'kategoriGrup', 'prioritas', 'status', 'catatan',
+            'pic', 'noSr', 'jenisProject', 'keterangan', 'uReview', 'tglReview')
+    hasil = []
+    for row in data['data']:
+        x = dict(zip(keys, row))
+        x['no'] = int(x['no'])
+        x['status'] = x['status'] or 'PENDING'
+        hasil.append(x)
+    return hasil
+
+
+def getPicFis():
+    data = getPicFis_model()
+    return [{'nik': r[0], 'nama': r[1]} for r in data['data']] if data.get('status') else []
+
+
+def getJenisAplikasi():
+    data = getJenisAplikasi_model()
+    return [r[0] for r in data['data']] if data.get('status') else []
+
+
+def SimpanReview(form, idUser):
+    try:
+        no = int(form.get('no', ''))
+    except (TypeError, ValueError):
+        return {'status': 'error', 'message': 'ID pengajuan tidak valid.', 'title': 'Gagal'}
+
+    status  = (form.get('status') or '').strip()
+    catatan = (form.get('catatan') or '').strip()
+    jenis   = (form.get('jenisAplikasi') or '').strip()
+    grup    = (form.get('kategoriGrup') or '').strip()
+    pic     = (form.get('pic') or '').strip()
+
+    errors = []
+    if status not in STATUS_REVIEW:
+        errors.append('Status keputusan wajib dipilih.')
+    if grup not in KATEGORI_GRUP:
+        errors.append('Kategori wajib dipilih.')
+    if jenis not in getJenisAplikasi():
+        errors.append('Jenis aplikasi tidak valid.')
+    if pic not in [p['nama'] for p in getPicFis()]:
+        errors.append('PIC FIS tidak valid.')
+    if status in ('HOLD', 'REJECT') and not catatan:
+        errors.append('Catatan wajib diisi untuk keputusan Hold atau Reject.')
+    if len(catatan) > 2000:
+        errors.append('Catatan maksimal 2000 karakter.')
+    if errors:
+        return {'status': 'error', 'message': ' '.join(errors), 'title': 'Data belum lengkap'}
+
+    return SimpanReview_model({
+        'no': no, 'status': status, 'catatan': catatan or None,
+        'jenis': jenis, 'grup': grup, 'pic': pic, 'nikUser': idUser,
+    })
 
 
 def getnamaKar(user):

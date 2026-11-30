@@ -161,6 +161,76 @@ def SimpanUser_model(param):
         return json.dumps({'status': 'error', 'message': f'Terjadi kesalahan: {str(db_error)}', 'title': 'Gagal'})
 
 
+def getReviewPengajuan_model():
+    conn = DatabasePG(globalVar.DB_APL)
+    sql = """select no, deskripsi, nik_pengusul, nama_pengusul, dept_pengaju, cost_centre,
+                    kategori, kategori_grup, prioritas_user, status_review, catatan_review,
+                    pic_fis, no_sr, jenis_project, keterangan, u_review,
+                    to_char(tgl_review, 'DD Mon YYYY HH24:MI')
+             from fis_workplan_dtl
+             order by (status_review is not null), prioritas_user nulls last, no desc"""
+    try:
+        data = conn.selectData(sql, {})
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="Error Data Review Pengajuan : " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
+def getPicFis_model():
+    conn = DatabasePG(globalVar.DB_APL)
+    # HIKMATULOH (intern, jabatan INTERNSHIP) ikut dihitung PIC FIS sesuai data workplan
+    sql = """select nik, nama from karyawan_all
+             where (jabatan = 'Fis Specialist' and status_aktif = 'Y') or nik = '0210090341'
+             order by nama"""
+    try:
+        data = conn.selectData(sql, {})
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="Error Data PIC FIS : " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
+def getJenisAplikasi_model():
+    conn = DatabasePG(globalVar.DB_APL)
+    sql = """select nama_ktg from fis_katagori
+             union select kategori from fis_workplan_dtl where coalesce(kategori, '') <> ''
+             order by 1"""
+    try:
+        data = conn.selectData(sql, {})
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="Error Data Jenis Aplikasi : " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
+def SimpanReview_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        sql = """UPDATE public.fis_workplan_dtl
+                 SET status_review=%(status)s, catatan_review=%(catatan)s, kategori=%(jenis)s,
+                     kategori_grup=%(grup)s, pic_fis=%(pic)s, u_review=%(nikUser)s, tgl_review=now()
+                 WHERE no=%(no)s
+                 RETURNING no, to_char(tgl_review, 'DD Mon YYYY HH24:MI')"""
+        upd = conn.selectData(sql, param)
+        if not upd['status']:
+            conn.close()
+            return {'status': 'error', 'message': 'Simpan Gagal!', 'title': 'Gagal'}
+        if not upd['data']:
+            conn.close()
+            return {'status': 'error', 'message': 'Pengajuan tidak ditemukan.', 'title': 'Gagal'}
+        conn.forCommit()
+        conn.close()
+        return {'status': 'success', 'message': 'Keputusan review berhasil disimpan!',
+                'title': 'Berhasil', 'tglReview': upd['data'][0][1]}
+    except Exception as e:
+        Log.error(message="Simpan Review Pengajuan: " + str(e))
+        return {'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'}
+
+
 def getUserAkses_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     user = param.get('user')

@@ -41,6 +41,25 @@ def pengajuanSystem():
     return render_template('pengajuan-system.html')
 
 
+@dashboard_ap.route('/review-pengajuan/')
+@login_required
+def reviewPengajuan():
+    context = {
+        'listPengajuan':     transaction.getReviewPengajuan(),
+        'listPic':           transaction.getPicFis(),
+        'listJenisAplikasi': transaction.getJenisAplikasi(),
+        'listKategoriGrup':  transaction.KATEGORI_GRUP,
+    }
+    return render_template('review-pengajuan.html', **context)
+
+
+@dashboard_ap.route('/review-pengajuan/simpan/', methods=['POST'])
+@login_required
+def simpanReviewPengajuan():
+    result = transaction.SimpanReview(request.get_json(silent=True) or {}, session['nik_portal'])
+    return jsonify(result), (200 if result['status'] == 'success' else 400)
+
+
 @dashboard_ap.route('/workplan/')
 @login_required
 def workplan():
