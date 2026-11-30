@@ -36,19 +36,19 @@
 
         <form id="pengajuan-system-form" novalidate>
           <div class="form-group">
-            <label for="nama-sistem">Nama sistem / pengajuan</label>
+            <label for="nama-sistem">Nama sistem / pengajuan <span class="text-danger" aria-hidden="true">*</span></label>
             <input type="text" class="form-control" id="nama-sistem" maxlength="150"
                    placeholder="Contoh: Pengembangan sistem monitoring" required>
           </div>
           <div class="form-group">
-            <label for="detail-pengajuan">Deskripsi</label>
+            <label for="detail-pengajuan">Deskripsi <span class="text-danger" aria-hidden="true">*</span></label>
             <textarea class="form-control" id="detail-pengajuan" rows="4"
                       placeholder="Jelaskan kebutuhan atau proses yang ingin dikembangkan"
                       aria-describedby="description-word-count" required></textarea>
             <small id="description-word-count" class="form-text text-muted" aria-live="polite"></small>
           </div>
           <div class="form-group">
-            <label for="prioritas-pengembangan">Prioritas Pengembangan Sistem</label>
+            <label for="prioritas-pengembangan">Prioritas Pengembangan Sistem <span class="text-danger" aria-hidden="true">*</span></label>
             <input type="number" class="form-control" id="prioritas-pengembangan"
                    min="1" max="5" step="1" inputmode="numeric" required>
           </div>
