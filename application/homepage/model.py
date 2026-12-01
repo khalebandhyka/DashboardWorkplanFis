@@ -202,7 +202,8 @@ def getDraftPengajuan_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
         sql = """select no, deskripsi, nama_pengusul, cost_centre,
-                            prioritas_user, tgl_input, nm_file_upload, nik_pengusul, dept_pengaju, keterangan
+                        prioritas_user, tgl_input, nik_pengusul, dept_pengaju,
+                        keterangan, nm_file_upload
                  from fis_workplan_dtl
                  where status_review='DRAFT' and nik_pengusul=%(nik)s
                  order by no desc"""
@@ -214,6 +215,24 @@ def getDraftPengajuan_model(param):
         return {'status': False, 'message': 'Failed to retrieve data'}
 
 
+def getDraftFiles_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        sql = """select pengajuan_id, kategori, nama_file
+                 from file_workplan
+                 where pengajuan_id in (
+                     select no from fis_workplan_dtl
+                     where status_review='DRAFT' and nik_pengusul=%(nik)s
+                 )
+                 order by pengajuan_id, kategori"""
+        data = conn.selectData(sql, param)
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="getDraftFiles_model: " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve draft files'}
+
+
 def simpanDraftPengajuan_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
@@ -223,24 +242,77 @@ def simpanDraftPengajuan_model(param):
                      set deskripsi=%(namaSystem)s, keterangan=%(deskripsi)s, prioritas_user=%(prioritas)s,
                          nama_pengusul=%(nama)s, nik_pengusul=%(nik)s,
                          dept_pengaju=%(dept)s, cost_centre=%(costCenter)s,
-                         nm_file_upload=%(dokumen)s, status_review='DRAFT',
+                         status_review='DRAFT',
                          tgl_input=coalesce(tgl_input, now())
-                     where no=%(no)s and nik_pengusul=%(nik)s"""
+                     where no=%(no)s and nik_pengusul=%(nik)s
+                     returning no"""
         else:
             sql = """insert into fis_workplan_dtl
                      (no, deskripsi, keterangan, prioritas_user, nama_pengusul, nik_pengusul,
-                      dept_pengaju, cost_centre, nm_file_upload, status_review, tgl_input)
+                      dept_pengaju, cost_centre, status_review, tgl_input)
                      values ((select coalesce(max(no), 0) + 1 from fis_workplan_dtl),
-                              %(namaSystem)s, %(deskripsi)s, %(prioritas)s, %(nama)s, %(nik)s,
-                             %(dept)s, %(costCenter)s, %(dokumen)s, 'DRAFT', now())
+                             %(namaSystem)s, %(deskripsi)s, %(prioritas)s, %(nama)s, %(nik)s,
+                             %(dept)s, %(costCenter)s, 'DRAFT', now())
                      returning no"""
         data = conn.selectData(sql, param)
-        if not data.get('status') or (no and not data.get('rowcount')):
+        if not data.get('status') or not data.get('data'):
             conn.close()
             return {'status': 'error', 'message': 'Draft gagal disimpan.', 'title': 'Gagal'}
-        conn.forCommit()
+        pengajuan_id = data['data'][0][0]
+
+        for category, uploaded_file in (param.get('files') or {}).items():
+            file_param = {
+                'pengajuanId': pengajuan_id,
+                'kategori': category,
+                'namaFile': uploaded_file['nama'],
+                'isi': uploaded_file['isi'],
+                'ukuran': uploaded_file['ukuran'],
+                'uploadedBy': param['nik'],
+            }
+            saved_file = conn.executeDataNoCommit(
+                """insert into file_workplan
+                   (pengajuan_id, nama_file, kategori, isi, ukuran, uploaded_by, uploaded_at)
+                   values (%(pengajuanId)s, %(namaFile)s, %(kategori)s, %(isi)s,
+                           %(ukuran)s, %(uploadedBy)s, now())
+                   on conflict (pengajuan_id, kategori)
+                   do update set nama_file=excluded.nama_file, isi=excluded.isi,
+                                 ukuran=excluded.ukuran, uploaded_by=excluded.uploaded_by,
+                                 uploaded_at=now()""",
+                file_param,
+            )
+            if not saved_file.get('status'):
+                conn.close()
+                return {'status': 'error', 'message': 'File gagal disimpan ke database.', 'title': 'Gagal'}
+
+        if param.get('files'):
+            file_names = conn.selectData(
+                """select coalesce(string_agg(nama_file, '; ' order by kategori), '')
+                   from file_workplan where pengajuan_id=%(pengajuanId)s""",
+                {'pengajuanId': pengajuan_id},
+            )
+            if not file_names.get('status'):
+                conn.close()
+                return {'status': 'error', 'message': 'Data nama file gagal diperbarui.', 'title': 'Gagal'}
+            metadata_updated = conn.executeDataNoCommit(
+                """update fis_workplan_dtl set nm_file_upload=%(dokumen)s
+                   where no=%(pengajuanId)s""",
+                {'pengajuanId': pengajuan_id, 'dokumen': file_names['data'][0][0] or None},
+            )
+            if not metadata_updated.get('status'):
+                conn.close()
+                return {'status': 'error', 'message': 'Data dokumen pengajuan gagal diperbarui.', 'title': 'Gagal'}
+
+        committed = conn.forCommit()
+        if not committed.get('status'):
+            conn.close()
+            return {'status': 'error', 'message': 'Draft gagal disimpan ke database.', 'title': 'Gagal'}
         conn.close()
-        return {'status': 'success', 'message': 'Draft berhasil disimpan.', 'title': 'Berhasil'}
+        return {
+            'status': 'success',
+            'message': 'Draft berhasil disimpan.',
+            'title': 'Berhasil',
+            'no': int(pengajuan_id),
+        }
     except Exception as e:
         Log.error(message="simpanDraftPengajuan_model: " + str(e))
         return {'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'}

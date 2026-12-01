@@ -8,8 +8,8 @@ from .model import (
     get_nama_user_model, getMenu_model, getRole_model,
     SimpanRole_model, getUserAkses_model, get_pengusul_profile_model,
     getReviewPengajuan_model, getPicFis_model, getJenisAplikasi_model, SimpanReview_model,
-    getDraftPengajuan_model, simpanDraftPengajuan_model, kirimDraftPengajuan_model,
-    hapusDraftPengajuan_model, getDataMaster_model
+    getDraftPengajuan_model, getDraftFiles_model, simpanDraftPengajuan_model,
+    kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model
 )
 
 STATUS_REVIEW = ('APPROVE', 'HOLD', 'REJECT')
@@ -400,14 +400,35 @@ def getDraftPengajuan(nik):
         Log.error("getDraftPengajuan: " + str(data.get('msg') or data.get('message')))
         return []
     keys = ('no', 'namaSystem', 'namaPengusul', 'costCenter', 'prioritas',
-            'tglInput', 'dokumen', 'nikPengusul', 'departemen', 'deskripsi')
+            'tglInput', 'nikPengusul', 'departemen', 'deskripsi', 'legacyDokumen')
     hasil = []
     for row in data['data']:
         item = dict(zip(keys, row))
         item['no'] = int(item['no'])
         item['prioritas'] = int(item['prioritas']) if item['prioritas'] is not None else None
         item['tglInput'] = str(item['tglInput']) if item['tglInput'] else ''
+        item['flowchartName'] = ''
+        item['dataExcelName'] = ''
+        item['dokumen'] = ''
         hasil.append(item)
+
+    files = getDraftFiles_model({'nik': nik})
+    if not files.get('status'):
+        Log.error("getDraftPengajuan files: " + str(files.get('msg') or files.get('message')))
+        return []
+    drafts_by_id = {item['no']: item for item in hasil}
+    for pengajuan_id, kategori, nama_file in files['data']:
+        item = drafts_by_id.get(int(pengajuan_id))
+        if not item:
+            continue
+        if kategori == 'FLOWCHART':
+            item['flowchartName'] = nama_file
+        elif kategori == 'DATA_PENDUKUNG':
+            item['dataExcelName'] = nama_file
+    for item in hasil:
+        item['dokumen'] = '; '.join(
+            name for name in (item['flowchartName'], item['dataExcelName']) if name
+        )
     return hasil
 
 
@@ -422,7 +443,7 @@ def simpanDraftPengajuan(form, nik):
     prioritas = form.get('prioritas')
     costCenter = (form.get('costCenter') or '').strip()
     departemen = (form.get('departemen') or '').strip()
-    dokumen = (form.get('dokumen') or '').strip()
+    files = form.get('files') or {}
     no = form.get('no')
 
     if len(nama) == 0:
@@ -446,7 +467,7 @@ def simpanDraftPengajuan(form, nik):
     return simpanDraftPengajuan_model({
         'no': no, 'namaSystem': namaSystem, 'deskripsi': deskripsi or None, 'prioritas': prioritas,
         'nama': nama, 'nik': nik, 'dept': departemen or None,
-        'costCenter': costCenter or None, 'dokumen': dokumen or None,
+        'costCenter': costCenter or None, 'files': files,
     })
 
 
@@ -465,8 +486,10 @@ def kirimDraftPengajuan(no, nik):
         missing.append('Deskripsi')
     if draft.get('prioritas') not in (1, 2, 3, 4, 5):
         missing.append('Prioritas 1-5')
-    if not draft.get('dokumen'):
-        missing.append('Dokumen pendukung')
+    if not draft.get('flowchartName'):
+        missing.append('Flowchart')
+    if not draft.get('dataExcelName'):
+        missing.append('Data Pendukung')
     if missing:
         return {
             'status': 'error',

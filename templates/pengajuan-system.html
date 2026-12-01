@@ -1,5 +1,7 @@
 {% extends "index.html" %}
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/sweetalert2.min.css') }}">
+<script src="{{ url_for('static', filename='js/sweetalert2.min.js') }}" defer></script>
 <style>
   .draft-toolbar {
     align-items: center;
@@ -127,6 +129,10 @@
             </div>
           </div>
         </div>
+        <div id="legacy-file-warning" class="alert alert-warning" hidden>
+          File Draft lama belum tersimpan di database. Unggah ulang file berikut agar ikut tersimpan:
+          <span id="legacy-file-names"></span>
+        </div>
 
         <div id="pengajuan-status" class="alert alert-secondary mt-3" role="status" aria-live="polite"></div>
       </div>
@@ -223,7 +229,7 @@
         deleteButton.className = 'btn btn-sm btn-outline-danger';
         deleteButton.innerHTML = '<i class="fas fa-trash"></i>';
         deleteButton.title = 'Hapus';
-        deleteButton.addEventListener('click', function () { deleteDraft(draft.no); });
+        deleteButton.addEventListener('click', function () { deleteDraft(draft); });
 
         actionCell.appendChild(editButton);
         actionCell.appendChild(sendButton);
@@ -240,8 +246,12 @@
       document.getElementById('nama-pengusul').value = {{ namaPengusul|tojson }};
       document.getElementById('cost-center').value = {{ costCenter|tojson }};
       document.querySelectorAll('.custom-file-label').forEach(function (label) {
-        label.textContent = label.htmlFor === 'file-flowchart' ? 'Pilih file flowchart' : 'Pilih file data pendukung';
+        label.textContent = label.htmlFor === 'file-flowchart'
+          ? 'Pilih file flowchart'
+          : 'Pilih file data pendukung';
       });
+      document.getElementById('legacy-file-warning').hidden = true;
+      document.getElementById('legacy-file-names').textContent = '';
       status.className = 'alert alert-secondary mt-3';
       status.textContent = 'Draft dapat disimpan meskipun dokumen atau seluruh field belum lengkap.';
       document.getElementById('pengajuan-modal-title').textContent = 'Tambah Pengajuan System';
@@ -256,6 +266,14 @@
         systemNameInput.value = draft.namaSystem || '';
         descriptionInput.value = draft.deskripsi || '';
         priorityInput.value = draft.prioritas == null ? '' : draft.prioritas;
+        const flowchartLabel = document.querySelector('label[for="file-flowchart"]');
+        const excelLabel = document.querySelector('label[for="file-data-excel"]');
+        flowchartLabel.textContent = draft.flowchartName || 'Pilih file flowchart';
+        excelLabel.textContent = draft.dataExcelName || 'Pilih file data pendukung';
+        if (draft.legacyDokumen && !draft.dokumen) {
+          document.getElementById('legacy-file-warning').hidden = false;
+          document.getElementById('legacy-file-names').textContent = draft.legacyDokumen;
+        }
         document.getElementById('pengajuan-modal-title').textContent = 'Edit Pengajuan Draft';
         status.className = 'alert alert-info mt-3';
         status.textContent = 'Edit data Draft, lalu simpan perubahan atau kirim untuk review.';
@@ -266,6 +284,10 @@
 
     function payload() {
       const documentNames = selectedDocumentNames();
+      const existingDocumentNames = document.getElementById('draft-dokumen').value;
+      const combinedDocumentNames = [existingDocumentNames, documentNames]
+        .filter(function (value) { return value && value.trim(); })
+        .join('; ');
       return {
         no: draftNoInput.value || null,
         namaSystem: systemNameInput.value.trim(),
@@ -274,7 +296,7 @@
         nama: document.getElementById('nama-pengusul').value.trim(),
         costCenter: document.getElementById('cost-center').value.trim(),
         departemen: document.getElementById('departemen-pengusul').value.trim(),
-        dokumen: documentNames || document.getElementById('draft-dokumen').value
+        dokumen: combinedDocumentNames
       };
     }
 
@@ -292,14 +314,29 @@
       if (countWords(data.namaSystem) > MAX_SYSTEM_NAME_WORDS) {
         status.className = 'alert alert-danger mt-3';
         status.textContent = 'Nama sistem / pengajuan maksimal 75 kata.';
-        return;
+        return { response: { ok: false } };
       }
       if (countWords(data.deskripsi) > MAX_DESCRIPTION_WORDS) {
         status.className = 'alert alert-danger mt-3';
         status.textContent = 'Deskripsi maksimal 255 kata.';
-        return;
+        return { response: { ok: false } };
       }
-      const { response, result } = await postJson('/pengajuan-system/draft/simpan/', data);
+      const formData = new FormData();
+      Object.keys(data).forEach(function (key) {
+        if (data[key] !== null && data[key] !== undefined) {
+          formData.append(key, data[key]);
+        }
+      });
+      const flowchartFile = document.getElementById('file-flowchart').files[0];
+      const excelFile = document.getElementById('file-data-excel').files[0];
+      if (flowchartFile) formData.append('flowchart', flowchartFile);
+      if (excelFile) formData.append('data_excel', excelFile);
+
+      const response = await fetch('/pengajuan-system/draft/simpan/', {
+        method: 'POST',
+        body: formData
+      });
+      const result = await response.json();
       status.className = 'alert ' + (response.ok ? 'alert-success' : 'alert-danger') + ' mt-3';
       status.textContent = result.message;
       if (response.ok && reloadAfterSuccess) {
@@ -317,13 +354,34 @@
       }
     }
 
-    async function deleteDraft(no) {
-      if (!confirm('Hapus draft ini?')) return;
-      const { response, result } = await postJson('/pengajuan-system/draft/hapus/', { no: no });
+    async function deleteDraft(draft) {
+      const confirmation = await Swal.fire({
+        title: 'Hapus Draft?',
+        text: 'Draft "' + draft.namaSystem + '" akan dihapus permanen.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Ya, hapus',
+        cancelButtonText: 'Batal',
+        confirmButtonColor: '#dc3545',
+        reverseButtons: true
+      });
+      if (!confirmation.isConfirmed) return;
+
+      const { response, result } = await postJson(
+        '/pengajuan-system/draft/hapus/',
+        { no: draft.no }
+      );
       if (response.ok) {
+        await Swal.fire({
+          title: 'Draft Dihapus',
+          text: result.message,
+          icon: 'success',
+          timer: 1200,
+          showConfirmButton: false
+        });
         window.location.reload();
       } else {
-        alert(result.message);
+        await Swal.fire('Gagal Menghapus Draft', result.message, 'error');
       }
     }
 

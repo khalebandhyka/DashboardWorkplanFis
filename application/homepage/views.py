@@ -1,5 +1,6 @@
 from functools import wraps
 from flask import abort, flash, json, render_template, request, Blueprint, session, jsonify
+from werkzeug.utils import secure_filename
 from . import transaction
 
 dashboard_ap = Blueprint("pms_v2", __name__, template_folder="templates", static_folder="/static")
@@ -67,10 +68,47 @@ def pengajuanSystem():
 @dashboard_ap.route('/pengajuan-system/draft/simpan/', methods=['POST'])
 @login_required
 def simpanDraftPengajuan():
-    result = transaction.simpanDraftPengajuan(
-        request.get_json(silent=True) or {},
-        session['nik_portal'],
-    )
+    nik = session['nik_portal']
+    if request.content_type and request.content_type.startswith('multipart/form-data'):
+        form = request.form.to_dict(flat=True)
+        file_fields = {
+            'flowchart': ('FLOWCHART', {'pdf', 'png', 'jpg', 'jpeg'}),
+            'data_excel': ('DATA_PENDUKUNG', {'xls', 'xlsx', 'csv'}),
+        }
+        form['files'] = {}
+        for field_name, (category, allowed_extensions) in file_fields.items():
+            uploaded = request.files.get(field_name)
+            if uploaded and uploaded.filename:
+                original_name = secure_filename(uploaded.filename)
+                if not original_name:
+                    return jsonify({
+                        'status': 'error',
+                        'message': 'Nama file tidak valid.',
+                        'title': 'Gagal',
+                    }), 400
+                extension = original_name.rsplit('.', 1)[-1].lower() if '.' in original_name else ''
+                if extension not in allowed_extensions:
+                    return jsonify({
+                        'status': 'error',
+                        'message': 'Format file {} tidak didukung.'.format(original_name),
+                        'title': 'Format file tidak valid',
+                    }), 400
+                if len(original_name) > 255:
+                    return jsonify({
+                        'status': 'error',
+                        'message': 'Nama file maksimal 255 karakter.',
+                        'title': 'Gagal',
+                    }), 400
+                contents = uploaded.read()
+                form['files'][category] = {
+                    'nama': original_name,
+                    'isi': contents,
+                    'ukuran': len(contents),
+                }
+    else:
+        form = request.get_json(silent=True) or {}
+
+    result = transaction.simpanDraftPengajuan(form, nik)
     return jsonify(result), (200 if result['status'] == 'success' else 400)
 
 
