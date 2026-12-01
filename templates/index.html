@@ -13,13 +13,36 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='plugins/overlayScrollbars/css/OverlayScrollbars.min.css') }}">
   <!-- Theme style -->
   <link rel="stylesheet" href="{{ url_for('static', filename='dist/css/adminlte.min.css') }}">
+  <style>
+    /* Preloader: latar hitam transparan, hanya logo yang berwarna */
+    .preloader { background-color: rgba(0, 0, 0, .4) !important; }
+    .alfa-loader { width: 260px; max-width: 60vw; height: auto; overflow: visible; }
+    .alfa-loader-base { filter: grayscale(1) brightness(3); opacity: .3; }
+    /* Warna masuk dari kiri, diam saat penuh, lalu keluar ke kanan: putaran menyambung tanpa lompatan */
+    .alfa-loader-fill { transform-box: fill-box;
+                        animation: alfa-loader-fill 2s cubic-bezier(.65, 0, .35, 1) infinite; }
+    @keyframes alfa-loader-fill {
+      0%   { transform: translateX(-100%); }
+      45%  { transform: translateX(0); }
+      70%  { transform: translateX(0); }
+      100% { transform: translateX(100%); }
+    }
+    @media (prefers-reduced-motion: reduce) { .alfa-loader-fill { animation: none; } }
+  </style>
 </head>
 <body class="hold-transition  sidebar-mini layout-fixed layout-navbar-fixed layout-footer-fixed">
 <div class="wrapper">
 
   <!-- Preloader -->
   <div class="preloader flex-column justify-content-center align-items-center">
-    <img class="animation__wobble" src="{{ url_for('static', filename='dist/img/Admin.png') }}" alt="AdminLTELogo" height="60" width="60">
+    <!-- Logo Alfamidi terisi warna dari kiri ke kanan; lapisan bawah = logo pucat -->
+    <svg class="alfa-loader" viewBox="0 0 1000 216" role="img" aria-label="Memuat halaman">
+      <defs>
+        <clipPath id="alfa-loader-clip"><rect class="alfa-loader-fill" width="1000" height="216"/></clipPath>
+      </defs>
+      <image class="alfa-loader-base" href="{{ url_for('static', filename='dist/img/logo-alfamidi-full.png') }}" width="1000" height="216"/>
+      <image href="{{ url_for('static', filename='dist/img/logo-alfamidi-full.png') }}" width="1000" height="216" clip-path="url(#alfa-loader-clip)"/>
+    </svg>
   </div>
 
 	<!--include navbar.php-->
