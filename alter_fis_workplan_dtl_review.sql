@@ -16,7 +16,7 @@ ALTER TABLE public.fis_workplan_dtl
 ALTER TABLE public.fis_workplan_dtl
     DROP CONSTRAINT IF EXISTS ck_fis_workplan_dtl_status_review,
     ADD CONSTRAINT ck_fis_workplan_dtl_status_review
-        CHECK (status_review IN ('APPROVE', 'HOLD', 'REJECT')),
+        CHECK (status_review IN ('DRAFT', 'APPROVE', 'HOLD', 'REJECT')),
     DROP CONSTRAINT IF EXISTS ck_fis_workplan_dtl_kategori_grup,
     ADD CONSTRAINT ck_fis_workplan_dtl_kategori_grup
         CHECK (kategori_grup IN ('MSM', 'DIVISIONAL', 'Aplikasi Core'));

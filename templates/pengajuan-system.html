@@ -1,320 +1,355 @@
 {% extends "index.html" %}
 {% block content %}
 <style>
-  .submission-steps .col-md-3 {
-    display: flex;
-  }
-
-  .submission-step {
+  .draft-toolbar {
     align-items: center;
-    background: #fff;
-    border: 1px solid #dce3ec;
-    border-radius: 12px;
-    color: #526071;
     display: flex;
-    gap: 0.75rem;
-    min-height: 68px;
-    padding: 0.875rem 1rem;
-    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
-    width: 100%;
+    justify-content: space-between;
   }
-
-  .submission-step-number {
-    align-items: center;
-    background: #e9edf3;
-    border-radius: 50%;
-    color: #637083;
-    display: inline-flex;
-    flex: 0 0 2rem;
-    font-size: 0.875rem;
-    font-weight: 700;
-    height: 2rem;
-    justify-content: center;
-    width: 2rem;
+  .draft-description {
+    max-width: 360px;
   }
-
-  .submission-step-label {
-    font-size: 0.95rem;
-    line-height: 1.3;
-  }
-
-  .submission-step.is-complete {
-    background: linear-gradient(135deg, #fff1f2, #fff);
-    border-color: #ef8a91;
-    box-shadow: 0 4px 12px rgba(220, 53, 69, 0.14);
-    color: #a71d2a;
-  }
-
-  .submission-step.is-complete .submission-step-number {
-    background: #dc3545;
-    color: #fff;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .submission-step {
-      transition: none;
-    }
+  .draft-modal .modal-dialog {
+    max-width: 920px;
   }
 </style>
+
 <div class="row mt-3">
   <div class="col-12">
     <div class="card card-primary card-outline">
-      <div class="card-header">
-        <h2 class="card-title" style="font-size: 1.5rem; font-weight: 600;"><i class="fas fa-file-upload mr-2"></i>Pengajuan System</h2>
+      <div class="card-header draft-toolbar">
+        <h2 class="card-title mb-0" style="font-size: 1.5rem; font-weight: 600;">
+          <i class="fas fa-file-upload mr-2"></i>Pengajuan System
+        </h2>
+        <button type="button" class="btn btn-primary" id="open-add-pengajuan">
+          <i class="fas fa-plus mr-1"></i>Tambah Pengajuan System
+        </button>
       </div>
       <div class="card-body">
-        <div class="alert alert-info" role="note">
-          Halaman ini menjalankan validasi alur di browser. Data dan dokumen belum disimpan ke server atau dikirim ke approval.
+        <div class="alert alert-secondary mb-3">
+          Tabel ini hanya menampilkan pengajuan berstatus <strong>Draft</strong>. Pengajuan yang dikirim akan berpindah ke halaman Review Pengajuan.
         </div>
 
-        <div class="row submission-steps mb-4" role="list" aria-label="Alur pengajuan">
-          <div class="col-md-3 mb-2" role="listitem">
-            <div class="submission-step" data-step="1">
-              <span class="submission-step-number" aria-hidden="true">1</span>
-              <strong class="submission-step-label">Input Pengajuan</strong>
-            </div>
-          </div>
-          <div class="col-md-3 mb-2" role="listitem">
-            <div class="submission-step" data-step="2">
-              <span class="submission-step-number" aria-hidden="true">2</span>
-              <strong class="submission-step-label">Upload Dokumen</strong>
-            </div>
-          </div>
-          <div class="col-md-3 mb-2" role="listitem">
-            <div class="submission-step" data-step="3">
-              <span class="submission-step-number" aria-hidden="true">3</span>
-              <strong class="submission-step-label">Cek Requirement</strong>
-            </div>
-          </div>
-          <div class="col-md-3 mb-2" role="listitem">
-            <div class="submission-step" data-step="4">
-              <span class="submission-step-number" aria-hidden="true">4</span>
-              <strong class="submission-step-label">Approval</strong>
-            </div>
-          </div>
+        <div class="table-responsive">
+          <table class="table table-bordered table-striped">
+            <thead>
+              <tr>
+                <th style="width: 55px;" class="text-center">No</th>
+                <th>Nama Pengajuan</th>
+                <th>Nama Pengusul</th>
+                <th style="width: 120px;">Cost Center</th>
+                <th style="width: 90px;" class="text-center">Prioritas</th>
+                <th style="width: 170px;">Status</th>
+                <th style="width: 210px;" class="text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="draft-table-body"></tbody>
+          </table>
+          <p id="draft-empty" class="text-muted text-center mb-0">Belum ada pengajuan Draft.</p>
         </div>
-
-        <form id="pengajuan-system-form" novalidate>
-          <div class="form-group">
-            <label for="nama-sistem">Nama sistem / pengajuan <span class="text-danger" aria-hidden="true">*</span></label>
-            <input type="text" class="form-control" id="nama-sistem" maxlength="150"
-                   placeholder="Contoh: Pengembangan sistem monitoring" required>
-          </div>
-          <div class="form-group">
-            <label for="detail-pengajuan">Deskripsi <span class="text-danger" aria-hidden="true">*</span></label>
-            <textarea class="form-control" id="detail-pengajuan" rows="4"
-                      placeholder="Jelaskan kebutuhan atau proses yang ingin dikembangkan"
-                      aria-describedby="description-word-count" required></textarea>
-            <small id="description-word-count" class="form-text text-muted" aria-live="polite"></small>
-          </div>
-          <div class="form-group">
-            <label for="prioritas-pengembangan">Prioritas Pengembangan Sistem <span class="text-danger" aria-hidden="true">*</span></label>
-            <input type="number" class="form-control" id="prioritas-pengembangan"
-                   min="1" max="5" step="1" inputmode="numeric" required>
-          </div>
-
-          <h5 class="mt-4">Dokumen pendukung</h5>
-          <p class="text-muted">Unggah kedua dokumen untuk melengkapi requirement pengajuan.</p>
-          <div class="row">
-            <div class="col-md-6">
-              <div class="form-group">
-                <label for="file-flowchart">Flowchart <span class="text-danger">*</span></label>
-                <div class="custom-file">
-                  <input type="file" class="custom-file-input" id="file-flowchart"
-                         accept=".pdf,.png,.jpg,.jpeg" aria-describedby="flowchart-help">
-                  <label class="custom-file-label" for="file-flowchart">Pilih file flowchart</label>
-                </div>
-                <small id="flowchart-help" class="form-text text-muted">Format: PDF, PNG, JPG, atau JPEG.</small>
-              </div>
-            </div>
-            <div class="col-md-6">
-              <div class="form-group">
-                <label for="file-data-excel">Data Pendukung <span class="text-danger">*</span></label>
-                <div class="custom-file">
-                  <input type="file" class="custom-file-input" id="file-data-excel"
-                         accept=".xls,.xlsx,.csv" aria-describedby="excel-help">
-                  <label class="custom-file-label" for="file-data-excel">Pilih file data pendukung</label>
-                </div>
-                <small id="excel-help" class="form-text text-muted">Format: XLS, XLSX, atau CSV.</small>
-              </div>
-            </div>
-          </div>
-
-          <div id="pengajuan-status" class="alert alert-secondary mt-4" role="status" aria-live="polite">
-            Lengkapi data pengajuan dan unggah dokumen pendukung untuk memulai pengecekan.
-          </div>
-          <div id="missing-requirements" class="text-danger" role="alert"></div>
-
-          <div class="d-flex flex-wrap">
-            <button type="button" class="btn btn-outline-secondary mr-2 mb-2" id="simpan-draft">
-              <i class="fas fa-save mr-1"></i>Simpan Draft
-            </button>
-            <button type="button" class="btn btn-primary mb-2" id="validasi-pengajuan">
-              <i class="fas fa-check-circle mr-1"></i>Validasi Pengajuan
-            </button>
-          </div>
-        </form>
       </div>
     </div>
   </div>
 </div>
 
+<div class="modal fade draft-modal" id="pengajuan-modal" tabindex="-1" role="dialog"
+     aria-labelledby="pengajuan-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable" role="document">
+    <form class="modal-content" id="pengajuan-system-form" novalidate>
+      <div class="modal-header">
+        <h5 class="modal-title" id="pengajuan-modal-title">Tambah Pengajuan System</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Tutup">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="draft-no">
+        <input type="hidden" id="draft-dokumen">
+        <input type="hidden" id="nik-pengusul" value="{{ nikPengusul }}">
+        <input type="hidden" id="departemen-pengusul" value="{{ departemen }}">
+
+        <div class="form-row">
+          <div class="form-group col-md-6">
+            <label for="nama-pengusul">Nama Pengusul</label>
+            <input type="text" class="form-control" id="nama-pengusul"
+                   value="{{ namaPengusul }}" readonly>
+          </div>
+          <div class="form-group col-md-6">
+            <label for="cost-center">Cost Center</label>
+            <input type="text" class="form-control" id="cost-center"
+                   value="{{ costCenter }}" readonly>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="nama-sistem">Nama Sistem / Pengajuan <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="nama-sistem"
+                 placeholder="Contoh: Pengembangan sistem monitoring" required>
+          <small id="system-name-word-count" class="form-text text-muted" aria-live="polite"></small>
+        </div>
+
+        <div class="form-group">
+          <label for="detail-pengajuan">Deskripsi <span class="text-danger">*</span></label>
+          <textarea class="form-control" id="detail-pengajuan" rows="4"
+                    placeholder="Jelaskan kebutuhan atau proses yang ingin dikembangkan"
+                    aria-describedby="description-word-count" required></textarea>
+          <small id="description-word-count" class="form-text text-muted" aria-live="polite"></small>
+        </div>
+
+        <div class="form-group">
+          <label for="prioritas-pengembangan">Prioritas Pengembangan Sistem <span class="text-danger">*</span></label>
+          <input type="number" class="form-control" id="prioritas-pengembangan"
+                 min="1" max="5" step="1" inputmode="numeric" required>
+        </div>
+
+        <h5 class="mt-4">Dokumen Pendukung</h5>
+        <div class="row">
+          <div class="col-md-6">
+            <div class="form-group">
+              <label for="file-flowchart">Flowchart</label>
+              <div class="custom-file">
+                <input type="file" class="custom-file-input" id="file-flowchart"
+                       accept=".pdf,.png,.jpg,.jpeg">
+                <label class="custom-file-label" for="file-flowchart">Pilih file flowchart</label>
+              </div>
+              <small class="form-text text-muted">PDF, PNG, JPG, atau JPEG.</small>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-group">
+              <label for="file-data-excel">Data Pendukung</label>
+              <div class="custom-file">
+                <input type="file" class="custom-file-input" id="file-data-excel"
+                       accept=".xls,.xlsx,.csv">
+                <label class="custom-file-label" for="file-data-excel">Pilih file data pendukung</label>
+              </div>
+              <small class="form-text text-muted">XLS, XLSX, atau CSV.</small>
+            </div>
+          </div>
+        </div>
+
+        <div id="pengajuan-status" class="alert alert-secondary mt-3" role="status" aria-live="polite"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button>
+        <button type="button" class="btn btn-secondary" id="simpan-draft">
+          <i class="fas fa-save mr-1"></i>Simpan Draft
+        </button>
+        <button type="button" class="btn btn-primary" id="kirim-pengajuan">
+          <i class="fas fa-paper-plane mr-1"></i>Validasi &amp; Kirim
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script type="application/json" id="draft-data">{{ listDraft|tojson }}</script>
 <script>
   (function () {
-    const MAX_DESCRIPTION_WORDS = 125;
+    const MAX_SYSTEM_NAME_WORDS = 75;
+    const MAX_DESCRIPTION_WORDS = 255;
     const form = document.getElementById('pengajuan-system-form');
     const status = document.getElementById('pengajuan-status');
-    const missingRequirements = document.getElementById('missing-requirements');
+    const systemNameInput = document.getElementById('nama-sistem');
     const descriptionInput = document.getElementById('detail-pengajuan');
-    const descriptionWordCount = document.getElementById('description-word-count');
-    let requirementsChecked = false;
+    const priorityInput = document.getElementById('prioritas-pengembangan');
+    const draftNoInput = document.getElementById('draft-no');
+    let drafts = JSON.parse(document.getElementById('draft-data').textContent);
 
     function countWords(value) {
-      const trimmedValue = value.trim();
-      return trimmedValue ? trimmedValue.split(/\s+/).length : 0;
+      const trimmed = (value || '').trim();
+      return trimmed ? trimmed.split(/\s+/).length : 0;
     }
 
-    function updateDescriptionWordCount() {
-      const wordCount = countWords(descriptionInput.value);
-      descriptionWordCount.textContent = wordCount + ' / ' + MAX_DESCRIPTION_WORDS + ' kata';
-      descriptionWordCount.classList.toggle('text-danger', wordCount > MAX_DESCRIPTION_WORDS);
-      descriptionWordCount.classList.toggle('text-muted', wordCount <= MAX_DESCRIPTION_WORDS);
+    function updateWordCounts() {
+      const nameCount = countWords(systemNameInput.value);
+      const descriptionCount = countWords(descriptionInput.value);
+      const nameCountElement = document.getElementById('system-name-word-count');
+      const descriptionCountElement = document.getElementById('description-word-count');
+      nameCountElement.textContent = nameCount + ' / ' + MAX_SYSTEM_NAME_WORDS + ' kata';
+      descriptionCountElement.textContent = descriptionCount + ' / ' + MAX_DESCRIPTION_WORDS + ' kata';
+      nameCountElement.className = 'form-text ' + (nameCount > MAX_SYSTEM_NAME_WORDS ? 'text-danger' : 'text-muted');
+      descriptionCountElement.className = 'form-text ' + (descriptionCount > MAX_DESCRIPTION_WORDS ? 'text-danger' : 'text-muted');
     }
 
-    descriptionInput.addEventListener('input', updateDescriptionWordCount);
-    updateDescriptionWordCount();
-
-    function selectedFile(inputId, allowedExtensions) {
-      const input = document.getElementById(inputId);
-      const file = input.files[0];
-      if (!file) {
-        return false;
-      }
-
-      const extension = file.name.split('.').pop().toLowerCase();
-      return allowedExtensions.indexOf(extension) !== -1;
+    function selectedDocumentNames() {
+      const names = [];
+      ['file-flowchart', 'file-data-excel'].forEach(function (id) {
+        const input = document.getElementById(id);
+        if (input.files.length) names.push(input.files[0].name);
+      });
+      return names.join('; ');
     }
 
-    function missingDocuments() {
-      const missing = [];
-      if (!selectedFile('file-flowchart', ['pdf', 'png', 'jpg', 'jpeg'])) {
-        missing.push('Flowchart (PDF, PNG, JPG, atau JPEG)');
-      }
-      if (!selectedFile('file-data-excel', ['xls', 'xlsx', 'csv'])) {
-        missing.push('Data Pendukung (XLS, XLSX, atau CSV)');
-      }
-      return missing;
+    function appendCell(row, value, className) {
+      const cell = document.createElement('td');
+      if (className) cell.className = className;
+      cell.textContent = value || '-';
+      row.appendChild(cell);
     }
 
-    function inputFieldsComplete() {
-      const priority = document.getElementById('prioritas-pengembangan').valueAsNumber;
-      return document.getElementById('nama-sistem').value.trim() !== ''
-        && descriptionInput.value.trim() !== ''
-        && countWords(descriptionInput.value) <= MAX_DESCRIPTION_WORDS
-        && Number.isInteger(priority)
-        && priority >= 1
-        && priority <= 5;
-    }
+    function renderDrafts() {
+      const body = document.getElementById('draft-table-body');
+      body.replaceChildren();
+      document.getElementById('draft-empty').hidden = drafts.length > 0;
 
-    function showStatus(message, style, missing) {
-      status.className = 'alert alert-' + style + ' mt-4';
-      status.textContent = message;
-      missingRequirements.textContent = missing.length
-        ? 'Requirement belum terpenuhi: ' + missing.join(', ')
-        : '';
-    }
+      drafts.forEach(function (draft, index) {
+        const row = document.createElement('tr');
+        appendCell(row, String(index + 1), 'text-center');
+        appendCell(row, draft.namaSystem);
+        appendCell(row, draft.namaPengusul);
+        appendCell(row, draft.costCenter);
+        appendCell(row, draft.prioritas == null ? '-' : String(draft.prioritas), 'text-center');
+        appendCell(row, 'Draft');
 
-    function updateSteps() {
-      const fieldsComplete = inputFieldsComplete();
-      const documentsComplete = fieldsComplete && missingDocuments().length === 0;
-      const currentStep = requirementsChecked ? 3 : documentsComplete ? 2 : fieldsComplete ? 1 : 0;
+        const actionCell = document.createElement('td');
+        actionCell.className = 'text-center';
 
-      document.querySelectorAll('[data-step]').forEach(function (step) {
-        const stepNumber = Number(step.dataset.step);
-        const complete = stepNumber === 1 ? fieldsComplete
-          : stepNumber === 2 ? documentsComplete
-          : stepNumber === 3 && requirementsChecked;
-        step.classList.toggle('is-complete', complete);
-        if (stepNumber === currentStep) {
-          step.setAttribute('aria-current', 'step');
-        } else {
-          step.removeAttribute('aria-current');
-        }
+        const editButton = document.createElement('button');
+        editButton.type = 'button';
+        editButton.className = 'btn btn-sm btn-outline-primary mr-1';
+        editButton.innerHTML = '<i class="fas fa-edit"></i> Edit';
+        editButton.addEventListener('click', function () { openModal(draft); });
+
+        const sendButton = document.createElement('button');
+        sendButton.type = 'button';
+        sendButton.className = 'btn btn-sm btn-success mr-1';
+        sendButton.innerHTML = '<i class="fas fa-paper-plane"></i>';
+        sendButton.title = 'Kirim';
+        sendButton.addEventListener('click', function () { sendDraft(draft.no); });
+
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'btn btn-sm btn-outline-danger';
+        deleteButton.innerHTML = '<i class="fas fa-trash"></i>';
+        deleteButton.title = 'Hapus';
+        deleteButton.addEventListener('click', function () { deleteDraft(draft.no); });
+
+        actionCell.appendChild(editButton);
+        actionCell.appendChild(sendButton);
+        actionCell.appendChild(deleteButton);
+        row.appendChild(actionCell);
+        body.appendChild(row);
       });
     }
 
-    function markFormEdited() {
-      requirementsChecked = false;
-      if (status.classList.contains('alert-warning') || status.classList.contains('alert-success')) {
-        status.className = 'alert alert-secondary mt-4';
-        status.textContent = 'Perubahan formulir belum divalidasi.';
-        missingRequirements.textContent = '';
-      }
-      updateSteps();
+    function resetModal() {
+      draftNoInput.value = '';
+      document.getElementById('draft-dokumen').value = '';
+      form.reset();
+      document.getElementById('nama-pengusul').value = {{ namaPengusul|tojson }};
+      document.getElementById('cost-center').value = {{ costCenter|tojson }};
+      document.querySelectorAll('.custom-file-label').forEach(function (label) {
+        label.textContent = label.htmlFor === 'file-flowchart' ? 'Pilih file flowchart' : 'Pilih file data pendukung';
+      });
+      status.className = 'alert alert-secondary mt-3';
+      status.textContent = 'Draft dapat disimpan meskipun dokumen atau seluruh field belum lengkap.';
+      document.getElementById('pengajuan-modal-title').textContent = 'Tambah Pengajuan System';
+      updateWordCounts();
     }
 
-    updateSteps();
+    function openModal(draft) {
+      resetModal();
+      if (draft) {
+        draftNoInput.value = draft.no;
+        document.getElementById('draft-dokumen').value = draft.dokumen || '';
+        systemNameInput.value = draft.namaSystem || '';
+        descriptionInput.value = draft.deskripsi || '';
+        priorityInput.value = draft.prioritas == null ? '' : draft.prioritas;
+        document.getElementById('pengajuan-modal-title').textContent = 'Edit Pengajuan Draft';
+        status.className = 'alert alert-info mt-3';
+        status.textContent = 'Edit data Draft, lalu simpan perubahan atau kirim untuk review.';
+      }
+      $('#pengajuan-modal').modal('show');
+      updateWordCounts();
+    }
 
-    document.querySelectorAll('.custom-file-input').forEach(function (input) {
-      input.addEventListener('change', function () {
-        const label = this.nextElementSibling;
-        label.textContent = this.files.length ? this.files[0].name : 'Pilih file';
-        markFormEdited();
+    function payload() {
+      const documentNames = selectedDocumentNames();
+      return {
+        no: draftNoInput.value || null,
+        namaSystem: systemNameInput.value.trim(),
+        deskripsi: descriptionInput.value.trim(),
+        prioritas: priorityInput.value,
+        nama: document.getElementById('nama-pengusul').value.trim(),
+        costCenter: document.getElementById('cost-center').value.trim(),
+        departemen: document.getElementById('departemen-pengusul').value.trim(),
+        dokumen: documentNames || document.getElementById('draft-dokumen').value
+      };
+    }
+
+    async function postJson(url, body) {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
       });
-    });
+      return { response: response, result: await response.json() };
+    }
 
-    document.getElementById('simpan-draft').addEventListener('click', function () {
-      const missing = missingDocuments();
-      requirementsChecked = true;
-      updateSteps();
-      showStatus(
-        'Status draft ditampilkan. Formulir tetap berada di halaman ini dan belum tersimpan ke server.',
-        'warning',
-        missing
-      );
-    });
-
-    document.getElementById('validasi-pengajuan').addEventListener('click', function () {
-      const missing = missingDocuments();
-      const missingFields = [];
-      requirementsChecked = true;
-
-      if (!document.getElementById('nama-sistem').value.trim()) {
-        missingFields.push('Nama sistem / pengajuan');
-      }
-      const descriptionWords = countWords(descriptionInput.value);
-      if (!descriptionInput.value.trim()) {
-        missingFields.push('Deskripsi');
-      } else if (descriptionWords > MAX_DESCRIPTION_WORDS) {
-        missingFields.push('Deskripsi (maksimal 125 kata)');
-      }
-      const priority = document.getElementById('prioritas-pengembangan').valueAsNumber;
-      if (!Number.isInteger(priority) || priority < 1 || priority > 5) {
-        missingFields.push('Prioritas Pengembangan Sistem (angka 1-5)');
-      }
-
-      if (missing.length || missingFields.length) {
-        updateSteps();
-        const fieldMessage = missingFields.length
-          ? ' Lengkapi juga: ' + missingFields.join(', ') + '.'
-          : '';
-        showStatus(
-          'Terdapat requirement yang belum lengkap. Pengajuan belum siap untuk approval.' + fieldMessage,
-          'warning',
-          missing
-        );
+    async function saveDraft(reloadAfterSuccess = true) {
+      const data = payload();
+      if (countWords(data.namaSystem) > MAX_SYSTEM_NAME_WORDS) {
+        status.className = 'alert alert-danger mt-3';
+        status.textContent = 'Nama sistem / pengajuan maksimal 75 kata.';
         return;
       }
+      if (countWords(data.deskripsi) > MAX_DESCRIPTION_WORDS) {
+        status.className = 'alert alert-danger mt-3';
+        status.textContent = 'Deskripsi maksimal 255 kata.';
+        return;
+      }
+      const { response, result } = await postJson('/pengajuan-system/draft/simpan/', data);
+      status.className = 'alert ' + (response.ok ? 'alert-success' : 'alert-danger') + ' mt-3';
+      status.textContent = result.message;
+      if (response.ok && reloadAfterSuccess) {
+        setTimeout(function () { window.location.reload(); }, 500);
+      }
+      return { response: response, result: result };
+    }
 
-      updateSteps();
-      showStatus(
-        'Dokumen lengkap. Pengajuan siap disimpan dan diteruskan ke approval setelah integrasi server.',
-        'success',
-        []
-      );
+    async function sendDraft(no) {
+      const { response, result } = await postJson('/pengajuan-system/draft/kirim/', { no: no });
+      if (response.ok) {
+        window.location.reload();
+      } else {
+        alert(result.message);
+      }
+    }
+
+    async function deleteDraft(no) {
+      if (!confirm('Hapus draft ini?')) return;
+      const { response, result } = await postJson('/pengajuan-system/draft/hapus/', { no: no });
+      if (response.ok) {
+        window.location.reload();
+      } else {
+        alert(result.message);
+      }
+    }
+
+    document.getElementById('open-add-pengajuan').addEventListener('click', function () { openModal(null); });
+    document.getElementById('simpan-draft').addEventListener('click', saveDraft);
+    document.getElementById('kirim-pengajuan').addEventListener('click', function () {
+      const no = draftNoInput.value;
+      if (no) {
+        saveDraft(false).then(function (saved) {
+          if (saved.response.ok) sendDraft(Number(no));
+        });
+      } else {
+        status.className = 'alert alert-warning mt-3';
+        status.textContent = 'Simpan sebagai Draft terlebih dahulu, lalu gunakan tombol Kirim pada tabel.';
+      }
     });
 
-    form.addEventListener('input', markFormEdited);
+    systemNameInput.addEventListener('input', updateWordCounts);
+    descriptionInput.addEventListener('input', updateWordCounts);
+    document.querySelectorAll('.custom-file-input').forEach(function (input) {
+      input.addEventListener('change', function () {
+        this.nextElementSibling.textContent = this.files.length ? this.files[0].name : 'Pilih file';
+      });
+    });
+
+    renderDrafts();
   })();
 </script>
 {% endblock content %}

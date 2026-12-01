@@ -42,7 +42,42 @@ def main():
 @dashboard_ap.route('/pengajuan-system/')
 @login_required
 def pengajuanSystem():
-    return render_template('pengajuan-system.html')
+    nik = session['nik_portal']
+    profile = transaction.getPengusulProfile(nik)
+    context = {
+        'nikPengusul': nik,
+        'namaPengusul': profile.get('nama') or session.get('nama') or '',
+        'costCenter': profile.get('costCenter') or '',
+        'departemen': profile.get('divisi') or session.get('divisi') or '',
+        'listDraft': transaction.getDraftPengajuan(nik),
+    }
+    return render_template('pengajuan-system.html', **context)
+
+
+@dashboard_ap.route('/pengajuan-system/draft/simpan/', methods=['POST'])
+@login_required
+def simpanDraftPengajuan():
+    result = transaction.simpanDraftPengajuan(
+        request.get_json(silent=True) or {},
+        session['nik_portal'],
+    )
+    return jsonify(result), (200 if result['status'] == 'success' else 400)
+
+
+@dashboard_ap.route('/pengajuan-system/draft/kirim/', methods=['POST'])
+@login_required
+def kirimDraftPengajuan():
+    form = request.get_json(silent=True) or {}
+    result = transaction.kirimDraftPengajuan(form.get('no'), session['nik_portal'])
+    return jsonify(result), (200 if result['status'] == 'success' else 400)
+
+
+@dashboard_ap.route('/pengajuan-system/draft/hapus/', methods=['POST'])
+@login_required
+def hapusDraftPengajuan():
+    form = request.get_json(silent=True) or {}
+    result = transaction.hapusDraftPengajuan(form.get('no'), session['nik_portal'])
+    return jsonify(result), (200 if result['status'] == 'success' else 400)
 
 
 @dashboard_ap.route('/review-pengajuan/')

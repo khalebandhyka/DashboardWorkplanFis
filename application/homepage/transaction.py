@@ -5,8 +5,10 @@ from flask import flash, render_template, session
 from .model import (
     Get_listMenu_model, HapusRole_model, HapusUser_model, SimpanRolePage_model, SimpanUser_model,
     get_nama_user_model, getMenu_model, getRole_model,
-    SimpanRole_model, getUserAkses_model,
-    getReviewPengajuan_model, getPicFis_model, getJenisAplikasi_model, SimpanReview_model
+    SimpanRole_model, getUserAkses_model, get_pengusul_profile_model,
+    getReviewPengajuan_model, getPicFis_model, getJenisAplikasi_model, SimpanReview_model,
+    getDraftPengajuan_model, simpanDraftPengajuan_model, kirimDraftPengajuan_model,
+    hapusDraftPengajuan_model
 )
 
 STATUS_REVIEW = ('APPROVE', 'HOLD', 'REJECT')
@@ -309,3 +311,101 @@ def getnamaKar(user):
     except Exception as e:
         Log.error(str(e))
         return {'status': False, 'error': ''}
+
+
+def getPengusulProfile(nik):
+    try:
+        return get_pengusul_profile_model({'nik': nik})
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
+def getDraftPengajuan(nik):
+    data = getDraftPengajuan_model({'nik': nik})
+    if not data.get('status'):
+        Log.error("getDraftPengajuan: " + str(data.get('msg') or data.get('message')))
+        return []
+    keys = ('no', 'namaSystem', 'namaPengusul', 'costCenter', 'prioritas',
+            'tglInput', 'dokumen', 'nikPengusul', 'departemen', 'deskripsi')
+    hasil = []
+    for row in data['data']:
+        item = dict(zip(keys, row))
+        item['no'] = int(item['no'])
+        item['prioritas'] = int(item['prioritas']) if item['prioritas'] is not None else None
+        item['tglInput'] = str(item['tglInput']) if item['tglInput'] else ''
+        hasil.append(item)
+    return hasil
+
+
+def countWords(value):
+    return len((value or '').strip().split()) if (value or '').strip() else 0
+
+
+def simpanDraftPengajuan(form, nik):
+    namaSystem = (form.get('namaSystem') or '').strip()
+    deskripsi = (form.get('deskripsi') or '').strip()
+    nama = (form.get('nama') or '').strip()
+    prioritas = form.get('prioritas')
+    costCenter = (form.get('costCenter') or '').strip()
+    departemen = (form.get('departemen') or '').strip()
+    dokumen = (form.get('dokumen') or '').strip()
+    no = form.get('no')
+
+    if len(nama) == 0:
+        return {'status': 'error', 'message': 'Nama pengusul tidak tersedia.', 'title': 'Gagal'}
+    if not namaSystem:
+        return {'status': 'error', 'message': 'Nama sistem / pengajuan wajib diisi.', 'title': 'Gagal'}
+    if countWords(namaSystem) > 75:
+        return {'status': 'error', 'message': 'Nama sistem / pengajuan maksimal 75 kata.', 'title': 'Gagal'}
+    if countWords(deskripsi) > 255:
+        return {'status': 'error', 'message': 'Deskripsi maksimal 255 kata.', 'title': 'Gagal'}
+    try:
+        prioritas = int(prioritas) if prioritas not in (None, '') else None
+    except (TypeError, ValueError):
+        prioritas = None
+
+    try:
+        no = int(no) if no not in (None, '') else None
+    except (TypeError, ValueError):
+        no = None
+
+    return simpanDraftPengajuan_model({
+        'no': no, 'namaSystem': namaSystem, 'deskripsi': deskripsi or None, 'prioritas': prioritas,
+        'nama': nama, 'nik': nik, 'dept': departemen or None,
+        'costCenter': costCenter or None, 'dokumen': dokumen or None,
+    })
+
+
+def kirimDraftPengajuan(no, nik):
+    try:
+        no = int(no)
+    except (TypeError, ValueError):
+        return {'status': 'error', 'message': 'ID draft tidak valid.', 'title': 'Gagal'}
+    draft = next((item for item in getDraftPengajuan(nik) if item['no'] == no), None)
+    if not draft:
+        return {'status': 'error', 'message': 'Draft tidak ditemukan.', 'title': 'Gagal'}
+    missing = []
+    if not draft.get('namaSystem'):
+        missing.append('Nama sistem')
+    if not draft.get('deskripsi'):
+        missing.append('Deskripsi')
+    if draft.get('prioritas') not in (1, 2, 3, 4, 5):
+        missing.append('Prioritas 1-5')
+    if not draft.get('dokumen'):
+        missing.append('Dokumen pendukung')
+    if missing:
+        return {
+            'status': 'error',
+            'message': 'Draft belum lengkap: ' + ', '.join(missing) + '.',
+            'title': 'Belum siap dikirim',
+        }
+    return kirimDraftPengajuan_model({'no': no, 'nik': nik})
+
+
+def hapusDraftPengajuan(no, nik):
+    try:
+        no = int(no)
+    except (TypeError, ValueError):
+        return {'status': 'error', 'message': 'ID draft tidak valid.', 'title': 'Gagal'}
+    return hapusDraftPengajuan_model({'no': no, 'nik': nik})

@@ -177,6 +177,109 @@ def get_nama_user_model(param):
         return {'status': False, 'message': 'Failed to retrieve data'}
 
 
+def get_pengusul_profile_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        sql = """select nama, coalesce(cost_center, ''), coalesce(divisi, '')
+                 from karyawan_all
+                 where nik=%(nik)s"""
+        data = conn.selectData(sql, param)
+        conn.close()
+        if data and data.get('status') and data.get('data'):
+            return {
+                'status': True,
+                'nama': data['data'][0][0],
+                'costCenter': data['data'][0][1],
+                'divisi': data['data'][0][2],
+            }
+        return {'status': False, 'message': 'User tidak ditemukan'}
+    except Exception as e:
+        Log.error(message="get_pengusul_profile_model: " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
+def getDraftPengajuan_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        sql = """select no, deskripsi, nama_pengusul, cost_centre,
+                            prioritas_user, tgl_input, nm_file_upload, nik_pengusul, dept_pengaju, keterangan
+                 from fis_workplan_dtl
+                 where status_review='DRAFT' and nik_pengusul=%(nik)s
+                 order by no desc"""
+        data = conn.selectData(sql, param)
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="getDraftPengajuan_model: " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
+def simpanDraftPengajuan_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        no = param.get('no')
+        if no:
+            sql = """update fis_workplan_dtl
+                     set deskripsi=%(namaSystem)s, keterangan=%(deskripsi)s, prioritas_user=%(prioritas)s,
+                         nama_pengusul=%(nama)s, nik_pengusul=%(nik)s,
+                         dept_pengaju=%(dept)s, cost_centre=%(costCenter)s,
+                         nm_file_upload=%(dokumen)s, status_review='DRAFT',
+                         tgl_input=coalesce(tgl_input, now())
+                     where no=%(no)s and nik_pengusul=%(nik)s"""
+        else:
+            sql = """insert into fis_workplan_dtl
+                     (no, deskripsi, keterangan, prioritas_user, nama_pengusul, nik_pengusul,
+                      dept_pengaju, cost_centre, nm_file_upload, status_review, tgl_input)
+                     values ((select coalesce(max(no), 0) + 1 from fis_workplan_dtl),
+                              %(namaSystem)s, %(deskripsi)s, %(prioritas)s, %(nama)s, %(nik)s,
+                             %(dept)s, %(costCenter)s, %(dokumen)s, 'DRAFT', now())
+                     returning no"""
+        data = conn.selectData(sql, param)
+        if not data.get('status') or (no and not data.get('rowcount')):
+            conn.close()
+            return {'status': 'error', 'message': 'Draft gagal disimpan.', 'title': 'Gagal'}
+        conn.forCommit()
+        conn.close()
+        return {'status': 'success', 'message': 'Draft berhasil disimpan.', 'title': 'Berhasil'}
+    except Exception as e:
+        Log.error(message="simpanDraftPengajuan_model: " + str(e))
+        return {'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'}
+
+
+def kirimDraftPengajuan_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        sql = """update fis_workplan_dtl
+                 set status_review=NULL
+                 where no=%(no)s and nik_pengusul=%(nik)s and status_review='DRAFT'
+                 returning no"""
+        data = conn.selectData(sql, param)
+        if not data.get('status') or not data.get('data'):
+            conn.close()
+            return {'status': 'error', 'message': 'Draft tidak ditemukan.', 'title': 'Gagal'}
+        conn.forCommit()
+        conn.close()
+        return {'status': 'success', 'message': 'Pengajuan dikirim untuk review.', 'title': 'Berhasil'}
+    except Exception as e:
+        Log.error(message="kirimDraftPengajuan_model: " + str(e))
+        return {'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'}
+
+
+def hapusDraftPengajuan_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        sql = """delete from fis_workplan_dtl
+                 where no=%(no)s and nik_pengusul=%(nik)s and status_review='DRAFT'"""
+        data = conn.executeData(sql, param)
+        conn.close()
+        if not data.get('status') or int(data.get('rowcount') or 0) == 0:
+            return {'status': 'error', 'message': 'Draft tidak ditemukan.', 'title': 'Gagal'}
+        return {'status': 'success', 'message': 'Draft berhasil dihapus.', 'title': 'Berhasil'}
+    except Exception as e:
+        Log.error(message="hapusDraftPengajuan_model: " + str(e))
+        return {'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'}
+
+
 def SimpanUser_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     error = 0
@@ -207,6 +310,7 @@ def getReviewPengajuan_model():
                     pic_fis, no_sr, jenis_project, keterangan, u_review,
                     to_char(tgl_review, 'DD Mon YYYY HH24:MI')
              from fis_workplan_dtl
+             where coalesce(status_review, '') <> 'DRAFT'
              order by (status_review is not null), prioritas_user nulls last, no desc"""
     try:
         data = conn.selectData(sql, {})
