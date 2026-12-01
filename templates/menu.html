@@ -55,12 +55,14 @@
             <p>Review Pengajuan</p>
           </a>
         </li>
+        {# Disembunyikan sementara. Hapus tag komentar ini untuk menampilkan menu Workplan lagi.
         <li class="nav-item">
           <a href="/workplan/" class="nav-link {% if request.path == '/workplan/' %}active{% endif %}">
             <i class="nav-icon fas fa-tasks"></i>
             <p>Workplan</p>
           </a>
         </li>
+        #}
         {% for m in menus %}
         {% set active_submenus = m.submenus | selectattr('url', 'equalto', request.path) | list %}
         <li class="nav-item {% if menu == m.code or active_submenus %}menu-open{% endif %}">
