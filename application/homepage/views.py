@@ -61,7 +61,7 @@ def pengajuanSystem():
         'nikPengusul': nik,
         'namaPengusul': profile.get('nama') or session.get('nama') or '',
         'costCenter': profile.get('costCenter') or '',
-        'departemen': profile.get('divisi') or session.get('divisi') or '',
+        'departemen': profile.get('jabatan') or '',
         'listDraft': transaction.getDraftPengajuan(nik),
     }
     return render_template('pengajuan-system.html', **context)
@@ -111,6 +111,18 @@ def simpanDraftPengajuan():
         form = request.get_json(silent=True) or {}
 
     result = transaction.simpanDraftPengajuan(form, nik)
+    return jsonify(result), (200 if result['status'] == 'success' else 400)
+
+
+@dashboard_ap.route('/pengajuan-system/prioritas/cek/', methods=['POST'])
+@login_required
+def cekPrioritasPengajuan():
+    form = request.get_json(silent=True) or {}
+    result = transaction.cekPrioritasPengajuan(
+        form.get('prioritas'),
+        form.get('no'),
+        session['nik_portal'],
+    )
     return jsonify(result), (200 if result['status'] == 'success' else 400)
 
 

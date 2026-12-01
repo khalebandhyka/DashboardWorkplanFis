@@ -8,12 +8,14 @@ from .model import (
     get_nama_user_model, getMenu_model, getRole_model,
     SimpanRole_model, getUserAkses_model, get_pengusul_profile_model,
     getReviewPengajuan_model, getPicFis_model, getJenisAplikasi_model, SimpanReview_model,
-    getDraftPengajuan_model, getDraftFiles_model, getWorkplanFile_model, simpanDraftPengajuan_model,
+    getDraftPengajuan_model, getDraftFiles_model, getWorkplanFile_model,
+    cekPrioritasPengajuan_model, simpanDraftPengajuan_model,
     kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model
 )
 
 STATUS_REVIEW = ('APPROVE', 'HOLD', 'REJECT')
 KATEGORI_GRUP = ('MSM', 'DIVISIONAL', 'Aplikasi Core')
+MAX_PRIORITY = 2147483647
 
 Log = Logger()
 
@@ -241,7 +243,7 @@ def getReviewPengajuan():
     if not data.get('status'):
         Log.error("getReviewPengajuan: " + str(data.get('msg') or data.get('message')))
         return []
-    keys = ('no', 'deskripsi', 'nikPengusul', 'namaPengusul', 'dept', 'costCenter',
+    keys = ('no', 'noFaktur', 'deskripsi', 'nikPengusul', 'namaPengusul', 'dept', 'costCenter',
             'jenisAplikasi', 'kategoriGrup', 'prioritas', 'status', 'catatan',
             'pic', 'noSr', 'jenisProject', 'keterangan', 'uReview', 'tglReview', 'picIt', 'programmer',
             'kapasitas', 'devMulai', 'devSelesai')
@@ -399,7 +401,7 @@ def getDraftPengajuan(nik):
     if not data.get('status'):
         Log.error("getDraftPengajuan: " + str(data.get('msg') or data.get('message')))
         return []
-    keys = ('no', 'namaSystem', 'namaPengusul', 'costCenter', 'prioritas',
+    keys = ('no', 'noFaktur', 'namaSystem', 'namaPengusul', 'costCenter', 'prioritas',
             'tglInput', 'nikPengusul', 'departemen', 'deskripsi', 'legacyDokumen')
     hasil = []
     for row in data['data']:
@@ -453,6 +455,52 @@ def getWorkplanFile(file_id, nik):
     }
 
 
+def cekPrioritasPengajuan(prioritas, no, nik):
+    if isinstance(prioritas, bool) or (
+        isinstance(prioritas, float) and not prioritas.is_integer()
+    ):
+        return {'status': 'error', 'message': 'Prioritas harus berupa bilangan bulat positif.'}
+    try:
+        prioritas = int(prioritas)
+    except (TypeError, ValueError):
+        return {'status': 'error', 'message': 'Prioritas harus berupa bilangan bulat positif.'}
+    if prioritas < 1 or prioritas > MAX_PRIORITY:
+        return {'status': 'error', 'message': 'Prioritas harus berupa bilangan bulat positif.'}
+
+    try:
+        no = int(no) if no not in (None, '') else None
+    except (TypeError, ValueError):
+        return {'status': 'error', 'message': 'Draft tidak valid.'}
+
+    profile = getPengusulProfile(nik)
+    if not profile.get('status'):
+        return {'status': 'error', 'message': 'Data Cost Center tidak ditemukan.'}
+    cost_center = (profile.get('costCenter') or '').strip()
+    if not cost_center:
+        return {'status': 'error', 'message': 'Cost Center belum tersedia pada data karyawan.'}
+
+    data = cekPrioritasPengajuan_model({
+        'costCenter': cost_center,
+        'prioritas': prioritas,
+        'no': no,
+        'nik': nik,
+    })
+    if not data.get('status') or not data.get('data'):
+        Log.error("cekPrioritasPengajuan: " + str(data.get('msg') or data.get('message')))
+        return {'status': 'error', 'message': 'Gagal memeriksa prioritas.'}
+
+    available = not data['data'][0][0]
+    return {
+        'status': 'success',
+        'available': available,
+        'message': (
+            'Prioritas tersedia untuk Cost Center {}.'.format(cost_center)
+            if available else
+            'Prioritas {} sudah digunakan pada Cost Center {}.'.format(prioritas, cost_center)
+        ),
+    }
+
+
 def countWords(value):
     return len((value or '').strip().split()) if (value or '').strip() else 0
 
@@ -475,20 +523,47 @@ def simpanDraftPengajuan(form, nik):
         return {'status': 'error', 'message': 'Nama sistem / pengajuan maksimal 75 kata.', 'title': 'Gagal'}
     if countWords(deskripsi) > 255:
         return {'status': 'error', 'message': 'Deskripsi maksimal 255 kata.', 'title': 'Gagal'}
+    if isinstance(prioritas, bool) or (
+        isinstance(prioritas, float) and not prioritas.is_integer()
+    ):
+        return {
+            'status': 'error',
+            'message': 'Prioritas harus berupa bilangan bulat positif.',
+            'title': 'Gagal',
+        }
     try:
         prioritas = int(prioritas) if prioritas not in (None, '') else None
     except (TypeError, ValueError):
-        prioritas = None
+        return {
+            'status': 'error',
+            'message': 'Prioritas harus berupa bilangan bulat positif.',
+            'title': 'Gagal',
+        }
+    if prioritas is not None and (prioritas < 1 or prioritas > MAX_PRIORITY):
+        return {
+            'status': 'error',
+            'message': 'Prioritas harus berupa bilangan bulat positif.',
+            'title': 'Gagal',
+        }
 
     try:
         no = int(no) if no not in (None, '') else None
     except (TypeError, ValueError):
         no = None
 
+    profile = getPengusulProfile(nik)
+    if not profile.get('status'):
+        return {'status': 'error', 'message': 'Data pengusul tidak ditemukan.', 'title': 'Gagal'}
+    costCenter = (profile.get('costCenter') or '').strip()
+    departemen = (profile.get('jabatan') or '').strip()
+    if not costCenter:
+        return {'status': 'error', 'message': 'Cost Center belum tersedia pada data karyawan.', 'title': 'Gagal'}
+
     return simpanDraftPengajuan_model({
         'no': no, 'namaSystem': namaSystem, 'deskripsi': deskripsi or None, 'prioritas': prioritas,
         'nama': nama, 'nik': nik, 'dept': departemen or None,
         'costCenter': costCenter or None, 'files': files,
+        'tahunFaktur': datetime.now().year,
     })
 
 
@@ -500,13 +575,23 @@ def kirimDraftPengajuan(no, nik):
     draft = next((item for item in getDraftPengajuan(nik) if item['no'] == no), None)
     if not draft:
         return {'status': 'error', 'message': 'Draft tidak ditemukan.', 'title': 'Gagal'}
+    if draft.get('prioritas') is not None and draft['prioritas'] > 0:
+        priority_check = cekPrioritasPengajuan(draft.get('prioritas'), no, nik)
+        if priority_check.get('status') != 'success':
+            return {'status': 'error', 'message': priority_check['message'], 'title': 'Gagal'}
+        if not priority_check['available']:
+            return {
+                'status': 'error',
+                'message': priority_check['message'],
+                'title': 'Prioritas sudah digunakan',
+            }
     missing = []
     if not draft.get('namaSystem'):
         missing.append('Nama sistem')
     if not draft.get('deskripsi'):
         missing.append('Deskripsi')
-    if draft.get('prioritas') not in (1, 2, 3, 4, 5):
-        missing.append('Prioritas 1-5')
+    if draft.get('prioritas') is None or draft['prioritas'] < 1:
+        missing.append('Prioritas berupa bilangan bulat positif')
     if not draft.get('flowchartName'):
         missing.append('Flowchart')
     if not draft.get('dataExcelName'):

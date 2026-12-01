@@ -5,6 +5,20 @@ from common.satconnectserver2.satlog import Logger
 
 Log = Logger()
 
+PRIORITY_CONFLICT_SQL = """select exists (
+    select 1
+    from public.fis_workplan_dtl
+    where upper(btrim(cost_centre))=upper(btrim(%(costCenter)s))
+      and prioritas_user=%(prioritas)s
+      and status_review is distinct from 'REJECT'
+      and not (
+          %(no)s::numeric is not null
+          and no=%(no)s::numeric
+          and nik_pengusul=%(nik)s
+          and status_review='DRAFT'
+      )
+)"""
+
 
 def getMenu_model(param):
     conn = DatabasePG(globalVar.DB_APL)
@@ -180,7 +194,7 @@ def get_nama_user_model(param):
 def get_pengusul_profile_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
-        sql = """select nama, coalesce(cost_center, ''), coalesce(divisi, '')
+        sql = """select nama, coalesce(cost_center, ''), coalesce(jabatan, '')
                  from karyawan_all
                  where nik=%(nik)s"""
         data = conn.selectData(sql, param)
@@ -190,7 +204,7 @@ def get_pengusul_profile_model(param):
                 'status': True,
                 'nama': data['data'][0][0],
                 'costCenter': data['data'][0][1],
-                'divisi': data['data'][0][2],
+                'jabatan': data['data'][0][2],
             }
         return {'status': False, 'message': 'User tidak ditemukan'}
     except Exception as e:
@@ -198,10 +212,21 @@ def get_pengusul_profile_model(param):
         return {'status': False, 'message': 'Failed to retrieve data'}
 
 
+def cekPrioritasPengajuan_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        data = conn.selectData(PRIORITY_CONFLICT_SQL, param)
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="cekPrioritasPengajuan_model: " + str(e))
+        return {'status': False, 'message': 'Failed to check priority'}
+
+
 def getDraftPengajuan_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
-        sql = """select no, deskripsi, nama_pengusul, cost_centre,
+        sql = """select no, no_faktur, deskripsi, nama_pengusul, cost_centre,
                         prioritas_user, tgl_input, nik_pengusul, dept_pengaju,
                         keterangan, nm_file_upload
                  from fis_workplan_dtl
@@ -251,28 +276,90 @@ def simpanDraftPengajuan_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
         no = param.get('no')
+        prioritas = param.get('prioritas')
+        if prioritas is not None:
+            # Serialize saves for the same Cost Center and priority before checking duplicates.
+            lock_data = conn.selectData(
+                """select pg_advisory_xact_lock(
+                       hashtext(upper(btrim(%(costCenter)s))), %(prioritas)s
+                   )""",
+                param,
+            )
+            if not lock_data.get('status'):
+                conn.close()
+                return {
+                    'status': 'error',
+                    'message': 'Gagal memeriksa prioritas untuk Cost Center ini.',
+                    'title': 'Gagal',
+                }
+
+            conflict = conn.selectData(PRIORITY_CONFLICT_SQL, param)
+            if not conflict.get('status') or not conflict.get('data'):
+                conn.close()
+                return {
+                    'status': 'error',
+                    'message': 'Gagal memeriksa prioritas untuk Cost Center ini.',
+                    'title': 'Gagal',
+                }
+            if conflict['data'][0][0]:
+                conn.close()
+                return {
+                    'status': 'error',
+                    'message': 'Prioritas {} sudah digunakan pada Cost Center {}.'.format(
+                        prioritas, param.get('costCenter')
+                    ),
+                    'title': 'Prioritas sudah digunakan',
+                }
+
         if no:
-            sql = """update fis_workplan_dtl
+            sql = """with next_faktur as (
+                         insert into public.fis_workplan_faktur_seq (tahun, nomor_terakhir)
+                         select %(tahunFaktur)s, 1
+                         where exists (
+                             select 1 from public.fis_workplan_dtl
+                             where no=%(no)s and nik_pengusul=%(nik)s and no_faktur is null
+                         )
+                         on conflict (tahun)
+                         do update set nomor_terakhir=public.fis_workplan_faktur_seq.nomor_terakhir + 1
+                         returning tahun, nomor_terakhir
+                     )
+                     update public.fis_workplan_dtl
                      set deskripsi=%(namaSystem)s, keterangan=%(deskripsi)s, prioritas_user=%(prioritas)s,
                          nama_pengusul=%(nama)s, nik_pengusul=%(nik)s,
                          dept_pengaju=%(dept)s, cost_centre=%(costCenter)s,
+                         no_faktur=coalesce(
+                             public.fis_workplan_dtl.no_faktur,
+                             (select lpad(nomor_terakhir::text, 4, '0') ||
+                                     '/SD/MUI-FIS/SZ01/' || tahun::text
+                              from next_faktur)
+                         ),
                          status_review='DRAFT',
                          tgl_input=coalesce(tgl_input, now())
                      where no=%(no)s and nik_pengusul=%(nik)s
-                     returning no"""
+                     returning no, no_faktur"""
         else:
-            sql = """insert into fis_workplan_dtl
-                     (no, deskripsi, keterangan, prioritas_user, nama_pengusul, nik_pengusul,
-                      dept_pengaju, cost_centre, status_review, tgl_input)
-                     values ((select coalesce(max(no), 0) + 1 from fis_workplan_dtl),
-                             %(namaSystem)s, %(deskripsi)s, %(prioritas)s, %(nama)s, %(nik)s,
-                             %(dept)s, %(costCenter)s, 'DRAFT', now())
-                     returning no"""
+            sql = """with next_faktur as (
+                         insert into public.fis_workplan_faktur_seq (tahun, nomor_terakhir)
+                         values (%(tahunFaktur)s, 1)
+                         on conflict (tahun)
+                         do update set nomor_terakhir=public.fis_workplan_faktur_seq.nomor_terakhir + 1
+                         returning tahun, nomor_terakhir
+                     )
+                     insert into public.fis_workplan_dtl
+                     (deskripsi, keterangan, prioritas_user, nama_pengusul, nik_pengusul,
+                      dept_pengaju, cost_centre, no_faktur, status_review, tgl_input)
+                     select %(namaSystem)s, %(deskripsi)s, %(prioritas)s, %(nama)s, %(nik)s,
+                            %(dept)s, %(costCenter)s,
+                            lpad(nomor_terakhir::text, 4, '0') || '/SD/MUI-FIS/SZ01/' || tahun::text,
+                            'DRAFT', now()
+                     from next_faktur
+                     returning no, no_faktur"""
         data = conn.selectData(sql, param)
         if not data.get('status') or not data.get('data'):
             conn.close()
             return {'status': 'error', 'message': 'Draft gagal disimpan.', 'title': 'Gagal'}
         pengajuan_id = data['data'][0][0]
+        no_faktur = data['data'][0][1]
 
         for category, uploaded_file in (param.get('files') or {}).items():
             file_param = {
@@ -326,6 +413,7 @@ def simpanDraftPengajuan_model(param):
             'message': 'Draft berhasil disimpan.',
             'title': 'Berhasil',
             'no': int(pengajuan_id),
+            'noFaktur': no_faktur,
         }
     except Exception as e:
         Log.error(message="simpanDraftPengajuan_model: " + str(e))
@@ -400,7 +488,7 @@ def SimpanUser_model(param):
 
 def getReviewPengajuan_model():
     conn = DatabasePG(globalVar.DB_APL)
-    sql = """select no, deskripsi, nik_pengusul, nama_pengusul, dept_pengaju, cost_centre,
+    sql = """select no, no_faktur, deskripsi, nik_pengusul, nama_pengusul, dept_pengaju, cost_centre,
                     kategori, kategori_grup, prioritas_user, status_review, catatan_review,
                     pic_fis, no_sr, jenis_project, keterangan, u_review,
                     to_char(tgl_review, 'DD Mon YYYY HH24:MI'), pic_it, programmer,

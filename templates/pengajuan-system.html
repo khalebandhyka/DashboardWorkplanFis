@@ -37,6 +37,7 @@
             <thead>
               <tr>
                 <th style="width: 55px;" class="text-center">No</th>
+                <th style="width: 250px;">Nomor Faktur</th>
                 <th>Nama Pengajuan</th>
                 <th>Nama Pengusul</th>
                 <th style="width: 120px;">Cost Center</th>
@@ -68,15 +69,28 @@
         <input type="hidden" id="draft-no">
         <input type="hidden" id="draft-dokumen">
         <input type="hidden" id="nik-pengusul" value="{{ nikPengusul }}">
-        <input type="hidden" id="departemen-pengusul" value="{{ departemen }}">
+
+        <div class="form-group">
+          <label for="no-faktur">Nomor Faktur</label>
+          <input type="text" class="form-control" id="no-faktur" readonly
+                 placeholder="Dibuat saat Draft pertama kali disimpan">
+          <small id="no-faktur-help" class="form-text text-muted">
+            Nomor faktur akan dibuat saat Draft pertama kali disimpan.
+          </small>
+        </div>
 
         <div class="form-row">
-          <div class="form-group col-md-6">
+          <div class="form-group col-md-4">
             <label for="nama-pengusul">Nama Pengusul</label>
             <input type="text" class="form-control" id="nama-pengusul"
                    value="{{ namaPengusul }}" readonly>
           </div>
-          <div class="form-group col-md-6">
+          <div class="form-group col-md-4">
+            <label for="departemen-pengusul">Departemen</label>
+            <input type="text" class="form-control" id="departemen-pengusul"
+                   value="{{ departemen }}" readonly>
+          </div>
+          <div class="form-group col-md-4">
             <label for="cost-center">Cost Center</label>
             <input type="text" class="form-control" id="cost-center"
                    value="{{ costCenter }}" readonly>
@@ -101,7 +115,10 @@
         <div class="form-group">
           <label for="prioritas-pengembangan">Prioritas Pengembangan Sistem <span class="text-danger">*</span></label>
           <input type="number" class="form-control" id="prioritas-pengembangan"
-                 min="1" max="5" step="1" inputmode="numeric" required>
+                 min="1" step="1" inputmode="numeric" required
+                 aria-describedby="priority-check-message">
+          <small id="priority-check-message" class="form-text text-muted"
+                 role="status" aria-live="polite"></small>
         </div>
 
         <h5 class="mt-4">Dokumen Pendukung</h5>
@@ -156,12 +173,18 @@
   (function () {
     const MAX_SYSTEM_NAME_WORDS = 75;
     const MAX_DESCRIPTION_WORDS = 255;
+    const MAX_PRIORITY = 2147483647;
     const form = document.getElementById('pengajuan-system-form');
     const status = document.getElementById('pengajuan-status');
     const systemNameInput = document.getElementById('nama-sistem');
     const descriptionInput = document.getElementById('detail-pengajuan');
     const priorityInput = document.getElementById('prioritas-pengembangan');
     const draftNoInput = document.getElementById('draft-no');
+    const invoiceNumberInput = document.getElementById('no-faktur');
+    const invoiceNumberHelp = document.getElementById('no-faktur-help');
+    const priorityCheckMessage = document.getElementById('priority-check-message');
+    let priorityCheckTimer = null;
+    let priorityCheckVersion = 0;
     let drafts = JSON.parse(document.getElementById('draft-data').textContent);
 
     function countWords(value) {
@@ -204,6 +227,7 @@
       drafts.forEach(function (draft, index) {
         const row = document.createElement('tr');
         appendCell(row, String(index + 1), 'text-center');
+        appendCell(row, draft.noFaktur, 'text-nowrap');
         appendCell(row, draft.namaSystem);
         appendCell(row, draft.namaPengusul);
         appendCell(row, draft.costCenter);
@@ -242,7 +266,15 @@
     }
 
     function resetModal() {
+      priorityCheckVersion += 1;
+      if (priorityCheckTimer) clearTimeout(priorityCheckTimer);
+      priorityCheckTimer = null;
+      priorityCheckMessage.textContent = '';
+      priorityCheckMessage.className = 'form-text text-muted';
+      priorityInput.removeAttribute('aria-invalid');
       draftNoInput.value = '';
+      invoiceNumberInput.value = '';
+      invoiceNumberHelp.textContent = 'Nomor faktur akan dibuat saat Draft pertama kali disimpan.';
       document.getElementById('draft-dokumen').value = '';
       form.reset();
       document.getElementById('nama-pengusul').value = {{ namaPengusul|tojson }};
@@ -270,6 +302,10 @@
       resetModal();
       if (draft) {
         draftNoInput.value = draft.no;
+        invoiceNumberInput.value = draft.noFaktur || '';
+        invoiceNumberHelp.textContent = draft.noFaktur
+          ? 'Nomor faktur tetap untuk Draft ini.'
+          : 'Nomor faktur akan dibuat saat Draft pertama kali disimpan.';
         document.getElementById('draft-dokumen').value = draft.dokumen || '';
         systemNameInput.value = draft.namaSystem || '';
         descriptionInput.value = draft.deskripsi || '';
@@ -290,6 +326,7 @@
       }
       $('#pengajuan-modal').modal('show');
       updateWordCounts();
+      checkPriorityAvailability();
     }
 
     function setFilePreview(elementId, fileName, fileId) {
@@ -327,6 +364,71 @@
       return { response: response, result: await response.json() };
     }
 
+    async function checkPriorityAvailability() {
+      if (priorityCheckTimer) clearTimeout(priorityCheckTimer);
+      priorityCheckTimer = null;
+      const requestVersion = ++priorityCheckVersion;
+      const rawPriority = priorityInput.value;
+      if (!rawPriority) {
+        priorityCheckMessage.textContent = '';
+        priorityCheckMessage.className = 'form-text text-muted';
+        priorityInput.removeAttribute('aria-invalid');
+        return null;
+      }
+
+      const priority = Number(rawPriority);
+      if (!Number.isInteger(priority) || priority < 1 || priority > MAX_PRIORITY) {
+        priorityCheckMessage.textContent = 'Prioritas harus berupa bilangan bulat positif.';
+        priorityCheckMessage.className = 'form-text text-danger';
+        priorityInput.setAttribute('aria-invalid', 'true');
+        return false;
+      }
+
+      priorityCheckMessage.textContent = 'Memeriksa prioritas untuk Cost Center...';
+      priorityCheckMessage.className = 'form-text text-muted';
+      try {
+        const { response, result } = await postJson(
+          '/pengajuan-system/prioritas/cek/',
+          { prioritas: priority, no: draftNoInput.value || null }
+        );
+        if (requestVersion !== priorityCheckVersion) return null;
+        if (!response.ok || result.status !== 'success') {
+          throw new Error(result.message || 'Pengecekan prioritas gagal.');
+        }
+
+        priorityCheckMessage.textContent = result.message;
+        priorityCheckMessage.className = result.available
+          ? 'form-text text-success'
+          : 'form-text text-danger';
+        if (result.available) {
+          priorityInput.removeAttribute('aria-invalid');
+        } else {
+          priorityInput.setAttribute('aria-invalid', 'true');
+        }
+        return result.available;
+      } catch (error) {
+        if (requestVersion !== priorityCheckVersion) return null;
+        priorityCheckMessage.textContent = 'Gagal memeriksa prioritas. Silakan coba lagi.';
+        priorityCheckMessage.className = 'form-text text-danger';
+        priorityInput.setAttribute('aria-invalid', 'true');
+        return null;
+      }
+    }
+
+    function schedulePriorityAvailabilityCheck() {
+      if (priorityCheckTimer) clearTimeout(priorityCheckTimer);
+      priorityCheckVersion += 1;
+      priorityInput.removeAttribute('aria-invalid');
+      if (!priorityInput.value) {
+        priorityCheckMessage.textContent = '';
+        priorityCheckMessage.className = 'form-text text-muted';
+        return;
+      }
+      priorityCheckMessage.textContent = 'Memeriksa prioritas untuk Cost Center...';
+      priorityCheckMessage.className = 'form-text text-muted';
+      priorityCheckTimer = setTimeout(checkPriorityAvailability, 300);
+    }
+
     async function saveDraft(reloadAfterSuccess = true) {
       const data = payload();
       if (countWords(data.namaSystem) > MAX_SYSTEM_NAME_WORDS) {
@@ -338,6 +440,16 @@
         status.className = 'alert alert-danger mt-3';
         status.textContent = 'Deskripsi maksimal 255 kata.';
         return { response: { ok: false } };
+      }
+      if (data.prioritas) {
+        const priorityAvailable = await checkPriorityAvailability();
+        if (priorityAvailable !== true) {
+          status.className = 'alert alert-danger mt-3';
+          status.textContent = priorityAvailable === false
+            ? priorityCheckMessage.textContent
+            : 'Prioritas belum dapat diverifikasi. Silakan coba lagi.';
+          return { response: { ok: false } };
+        }
       }
       const formData = new FormData();
       Object.keys(data).forEach(function (key) {
@@ -357,6 +469,11 @@
       const result = await response.json();
       status.className = 'alert ' + (response.ok ? 'alert-success' : 'alert-danger') + ' mt-3';
       status.textContent = result.message;
+      if (response.ok && result.noFaktur) {
+        draftNoInput.value = result.no;
+        invoiceNumberInput.value = result.noFaktur;
+        invoiceNumberHelp.textContent = 'Nomor faktur tetap untuk Draft ini.';
+      }
       if (response.ok && reloadAfterSuccess) {
         setTimeout(function () { window.location.reload(); }, 500);
       }
@@ -430,6 +547,7 @@
 
     systemNameInput.addEventListener('input', updateWordCounts);
     descriptionInput.addEventListener('input', updateWordCounts);
+    priorityInput.addEventListener('input', schedulePriorityAvailabilityCheck);
     document.querySelectorAll('.custom-file-input').forEach(function (input) {
       input.addEventListener('change', function () {
         this.nextElementSibling.textContent = this.files.length ? this.files[0].name : 'Pilih file';

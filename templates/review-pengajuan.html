@@ -94,6 +94,10 @@
 
   /* Ringkasan pengajuan: nama + prioritas di atas, 4 data pendukung di bawah */
   .rv-info { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; }
+  .rv-faktur-card { background: var(--soft); border: 1px solid var(--line); border-radius: 8px;
+                    padding: .7rem 1.15rem; margin-bottom: .65rem; }
+  .rv-faktur-no { font-size: 1.05rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere;
+                  font-variant-numeric: tabular-nums; }
   .rv-info-main { display: flex; align-items: flex-start; gap: 1.5rem; padding: 1rem 1.15rem; }
   .rv-info-name { flex: 1; min-width: 0; }
   .rv-k { font-size: .75rem; color: var(--muted); margin-bottom: .15rem; }
@@ -221,6 +225,10 @@
       <div class="modal-body">
         <section class="rv-block">
           <h6 class="rv-section">Data Pengajuan</h6>
+          <div class="rv-faktur-card">
+            <div class="rv-k">Nomor Faktur</div>
+            <div class="rv-faktur-no" id="rv-m-faktur"></div>
+          </div>
           <div class="rv-info">
             <div class="rv-info-main">
               <div class="rv-info-name">
@@ -607,6 +615,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var detailEl = document.getElementById('rv-m-detail');
     detailEl.textContent = detail;
     detailEl.hidden = !detail;
+    setText('rv-m-faktur', current.noFaktur);
     setText('rv-m-id', current.noSr);
     setText('rv-m-pengusul', current.namaPengusul);
     setText('rv-m-dept', current.dept);
