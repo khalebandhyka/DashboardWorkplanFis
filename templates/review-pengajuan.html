@@ -144,9 +144,9 @@
     {% for key, label in [
       ('ALL', 'Total Pengajuan'),
       ('PENDING', 'Menunggu Review'),
-      ('APPROVE', 'Approve'),
+      ('APPROVE', 'Disetujui'),
       ('HOLD', 'Hold'),
-      ('REJECT', 'Reject')] %}
+      ('REJECT', 'Ditolak')] %}
     <button type="button" class="rv-stat rv-c-{{ key }} {% if key == 'ALL' %}active{% endif %}" data-filter="{{ key }}"
             aria-pressed="{{ 'true' if key == 'ALL' else 'false' }}">
       <span class="rv-stat-label">{% if key != 'ALL' %}<span class="rv-dot" aria-hidden="true"></span>{% endif %}{{ label }}</span>
@@ -353,7 +353,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var PAGE_SIZE = 20;
-  var STATUS_LABEL = { PENDING: 'Pending', APPROVE: 'Approve', HOLD: 'Hold', REJECT: 'Reject' };
+  var STATUS_LABEL = { PENDING: 'Pending', APPROVE: 'Disetujui', HOLD: 'Hold', REJECT: 'Ditolak' };
   var items = JSON.parse(document.getElementById('rv-data').textContent);
   var byNo = {};
   function searchText(p) {
