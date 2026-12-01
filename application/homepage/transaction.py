@@ -8,7 +8,7 @@ from .model import (
     get_nama_user_model, getMenu_model, getRole_model,
     SimpanRole_model, getUserAkses_model, get_pengusul_profile_model,
     getReviewPengajuan_model, getPicFis_model, getJenisAplikasi_model, SimpanReview_model,
-    getDraftPengajuan_model, getDraftFiles_model, simpanDraftPengajuan_model,
+    getDraftPengajuan_model, getDraftFiles_model, getWorkplanFile_model, simpanDraftPengajuan_model,
     kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model
 )
 
@@ -417,19 +417,40 @@ def getDraftPengajuan(nik):
         Log.error("getDraftPengajuan files: " + str(files.get('msg') or files.get('message')))
         return []
     drafts_by_id = {item['no']: item for item in hasil}
-    for pengajuan_id, kategori, nama_file in files['data']:
+    for file_id, pengajuan_id, kategori, nama_file in files['data']:
         item = drafts_by_id.get(int(pengajuan_id))
         if not item:
             continue
         if kategori == 'FLOWCHART':
             item['flowchartName'] = nama_file
+            item['flowchartFileId'] = int(file_id)
         elif kategori == 'DATA_PENDUKUNG':
             item['dataExcelName'] = nama_file
+            item['dataExcelFileId'] = int(file_id)
     for item in hasil:
         item['dokumen'] = '; '.join(
             name for name in (item['flowchartName'], item['dataExcelName']) if name
         )
     return hasil
+
+
+def getWorkplanFile(file_id, nik):
+    try:
+        file_id = int(file_id)
+    except (TypeError, ValueError):
+        return {'status': 'not_found'}
+
+    data = getWorkplanFile_model({'id': file_id, 'nik': nik})
+    if not data.get('status'):
+        Log.error("getWorkplanFile: " + str(data.get('msg') or data.get('message')))
+        return {'status': 'error', 'message': 'Gagal mengambil file dari database.'}
+    if not data.get('data'):
+        return {'status': 'not_found'}
+    return {
+        'status': 'success',
+        'nama': data['data'][0][0],
+        'isi': data['data'][0][1],
+    }
 
 
 def countWords(value):

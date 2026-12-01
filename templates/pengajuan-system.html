@@ -114,6 +114,7 @@
                        accept=".pdf,.png,.jpg,.jpeg">
                 <label class="custom-file-label" for="file-flowchart">Pilih file flowchart</label>
               </div>
+              <a id="flowchart-preview" class="d-block mt-1" target="_blank" rel="noopener" hidden></a>
               <small class="form-text text-muted">PDF, PNG, JPG, atau JPEG.</small>
             </div>
           </div>
@@ -125,6 +126,7 @@
                        accept=".xls,.xlsx,.csv">
                 <label class="custom-file-label" for="file-data-excel">Pilih file data pendukung</label>
               </div>
+              <a id="data-excel-preview" class="d-block mt-1" target="_blank" rel="noopener" hidden></a>
               <small class="form-text text-muted">XLS, XLSX, atau CSV.</small>
             </div>
           </div>
@@ -250,6 +252,12 @@
           ? 'Pilih file flowchart'
           : 'Pilih file data pendukung';
       });
+      ['flowchart-preview', 'data-excel-preview'].forEach(function (id) {
+        const preview = document.getElementById(id);
+        preview.hidden = true;
+        preview.removeAttribute('href');
+        preview.textContent = '';
+      });
       document.getElementById('legacy-file-warning').hidden = true;
       document.getElementById('legacy-file-names').textContent = '';
       status.className = 'alert alert-secondary mt-3';
@@ -270,6 +278,8 @@
         const excelLabel = document.querySelector('label[for="file-data-excel"]');
         flowchartLabel.textContent = draft.flowchartName || 'Pilih file flowchart';
         excelLabel.textContent = draft.dataExcelName || 'Pilih file data pendukung';
+        setFilePreview('flowchart-preview', draft.flowchartName, draft.flowchartFileId);
+        setFilePreview('data-excel-preview', draft.dataExcelName, draft.dataExcelFileId);
         if (draft.legacyDokumen && !draft.dokumen) {
           document.getElementById('legacy-file-warning').hidden = false;
           document.getElementById('legacy-file-names').textContent = draft.legacyDokumen;
@@ -280,6 +290,14 @@
       }
       $('#pengajuan-modal').modal('show');
       updateWordCounts();
+    }
+
+    function setFilePreview(elementId, fileName, fileId) {
+      if (!fileName || !fileId) return;
+      const link = document.getElementById(elementId);
+      link.href = '/pengajuan-system/file/' + encodeURIComponent(fileId) + '/';
+      link.textContent = 'Buka ' + fileName;
+      link.hidden = false;
     }
 
     function payload() {
@@ -358,30 +376,41 @@
       const confirmation = await Swal.fire({
         title: 'Hapus Draft?',
         text: 'Draft "' + draft.namaSystem + '" akan dihapus permanen.',
-        icon: 'warning',
+        type: 'warning',
         showCancelButton: true,
         confirmButtonText: 'Ya, hapus',
         cancelButtonText: 'Batal',
         confirmButtonColor: '#dc3545',
         reverseButtons: true
       });
-      if (!confirmation.isConfirmed) return;
+      const confirmed = confirmation.isConfirmed !== undefined
+        ? confirmation.isConfirmed
+        : confirmation.value;
+      if (!confirmed) return;
 
-      const { response, result } = await postJson(
-        '/pengajuan-system/draft/hapus/',
-        { no: draft.no }
-      );
-      if (response.ok) {
-        await Swal.fire({
-          title: 'Draft Dihapus',
-          text: result.message,
-          icon: 'success',
-          timer: 1200,
-          showConfirmButton: false
-        });
-        window.location.reload();
-      } else {
-        await Swal.fire('Gagal Menghapus Draft', result.message, 'error');
+      try {
+        const { response, result } = await postJson(
+          '/pengajuan-system/draft/hapus/',
+          { no: draft.no }
+        );
+        if (response.ok) {
+          await Swal.fire({
+            title: 'Draft Dihapus',
+            text: result.message,
+            type: 'success',
+            timer: 1200,
+            showConfirmButton: false
+          });
+          window.location.reload();
+        } else {
+          await Swal.fire('Gagal Menghapus Draft', result.message, 'error');
+        }
+      } catch (error) {
+        await Swal.fire(
+          'Gagal Menghapus Draft',
+          'Tidak dapat terhubung ke server. Silakan coba lagi.',
+          'error'
+        );
       }
     }
 

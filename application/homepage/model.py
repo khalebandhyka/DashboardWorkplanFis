@@ -218,7 +218,7 @@ def getDraftPengajuan_model(param):
 def getDraftFiles_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
-        sql = """select pengajuan_id, kategori, nama_file
+        sql = """select id, pengajuan_id, kategori, nama_file
                  from file_workplan
                  where pengajuan_id in (
                      select no from fis_workplan_dtl
@@ -231,6 +231,20 @@ def getDraftFiles_model(param):
     except Exception as e:
         Log.error(message="getDraftFiles_model: " + str(e))
         return {'status': False, 'message': 'Failed to retrieve draft files'}
+
+
+def getWorkplanFile_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        sql = """select nama_file, isi
+                 from file_workplan
+                 where id=%(id)s and uploaded_by=%(nik)s"""
+        data = conn.selectData(sql, param)
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="getWorkplanFile_model: " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve file'}
 
 
 def simpanDraftPengajuan_model(param):
@@ -341,11 +355,20 @@ def hapusDraftPengajuan_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
         sql = """delete from fis_workplan_dtl
-                 where no=%(no)s and nik_pengusul=%(nik)s and status_review='DRAFT'"""
-        data = conn.executeData(sql, param)
-        conn.close()
-        if not data.get('status') or int(data.get('rowcount') or 0) == 0:
+                 where no=%(no)s and nik_pengusul=%(nik)s and status_review='DRAFT'
+                 returning no"""
+        data = conn.selectData(sql, param)
+        if not data.get('status'):
+            conn.close()
+            return {'status': 'error', 'message': 'Draft gagal dihapus.', 'title': 'Gagal'}
+        if not data.get('data'):
+            conn.close()
             return {'status': 'error', 'message': 'Draft tidak ditemukan.', 'title': 'Gagal'}
+        committed = conn.forCommit()
+        if not committed.get('status'):
+            conn.close()
+            return {'status': 'error', 'message': 'Perubahan gagal disimpan ke database.', 'title': 'Gagal'}
+        conn.close()
         return {'status': 'success', 'message': 'Draft berhasil dihapus.', 'title': 'Berhasil'}
     except Exception as e:
         Log.error(message="hapusDraftPengajuan_model: " + str(e))

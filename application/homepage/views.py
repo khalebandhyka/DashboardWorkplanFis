@@ -1,5 +1,7 @@
 from functools import wraps
-from flask import abort, flash, json, render_template, request, Blueprint, session, jsonify
+import io
+import mimetypes
+from flask import abort, flash, json, render_template, request, Blueprint, session, jsonify, send_file
 from werkzeug.utils import secure_filename
 from . import transaction
 
@@ -126,6 +128,26 @@ def hapusDraftPengajuan():
     form = request.get_json(silent=True) or {}
     result = transaction.hapusDraftPengajuan(form.get('no'), session['nik_portal'])
     return jsonify(result), (200 if result['status'] == 'success' else 400)
+
+
+@dashboard_ap.route('/pengajuan-system/file/<int:file_id>/')
+@login_required
+def bukaFilePengajuan(file_id):
+    file_data = transaction.getWorkplanFile(file_id, session['nik_portal'])
+    if file_data['status'] == 'not_found':
+        abort(404)
+    if file_data['status'] != 'success':
+        abort(500)
+
+    mimetype = mimetypes.guess_type(file_data['nama'])[0] or 'application/octet-stream'
+    response = send_file(
+        io.BytesIO(bytes(file_data['isi'])),
+        mimetype=mimetype,
+        as_attachment=False,
+        download_name=file_data['nama'],
+    )
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @dashboard_ap.route('/review-pengajuan/')
