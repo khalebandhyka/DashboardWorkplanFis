@@ -9,7 +9,7 @@ from .model import (
     SimpanRole_model, getUserAkses_model, get_pengusul_profile_model,
     getReviewPengajuan_model, getPicFis_model, getJenisAplikasi_model, SimpanReview_model,
     getDraftPengajuan_model, simpanDraftPengajuan_model, kirimDraftPengajuan_model,
-    hapusDraftPengajuan_model
+    hapusDraftPengajuan_model, getDataMaster_model
 )
 
 STATUS_REVIEW = ('APPROVE', 'HOLD', 'REJECT')
@@ -253,6 +253,44 @@ def getReviewPengajuan():
             k = float(x['kapasitas'])
             x['kapasitas'] = int(k) if k.is_integer() else k
         x['status'] = x['status'] or 'PENDING'
+        hasil.append(x)
+    return hasil
+
+
+DOK_KEYS = ('formFmb', 'prosedur', 'package', 'uat', 'toDok', 'production', 'dummy', 'userManual')
+BULAN_KEYS = ('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec')
+
+
+def _flag(v):
+    return str(v).strip().upper() in ('Y', 'T', '1', 'TRUE', 'DONE', 'OK')
+
+
+def _int(v):
+    try:
+        return int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def getDataMaster():
+    data = getDataMaster_model()
+    if not data.get('status'):
+        Log.error("getDataMaster: " + str(data.get('msg') or data.get('message')))
+        return []
+    keys = (
+        'no', 'deskripsi', 'dept', 'kategoriGrup', 'pic', 'jenisProject',
+        'noSr', 'approvalIt', 'statusSr', 'keterangan',
+        'jadwal', 'statusDev', 'targetModul', 'modulDisetujui', 'totalRealisasi'
+    ) + DOK_KEYS + BULAN_KEYS
+
+    hasil = []
+    for row in data['data']:
+        x = dict(zip(keys, row))
+        for k in ('targetModul', 'modulDisetujui') + BULAN_KEYS:
+            x[k] = _int(x[k])
+        x['totalRealisasi'] = sum(x[b] for b in BULAN_KEYS)
+        for k in DOK_KEYS:
+            x[k] = _flag(x[k])
         hasil.append(x)
     return hasil
 

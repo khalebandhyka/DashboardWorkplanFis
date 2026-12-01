@@ -39,6 +39,16 @@ def main():
     return render_template('login.html')
 
 
+@dashboard_ap.route('/data-master/')
+@login_required
+def dataMaster():
+    context = {
+        'listData': transaction.getDataMaster(),
+        'listPic':  transaction.getPicFis(),
+    }
+    return render_template('data-master.html', **context)
+
+
 @dashboard_ap.route('/pengajuan-system/')
 @login_required
 def pengajuanSystem():

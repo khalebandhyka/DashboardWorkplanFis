@@ -322,6 +322,56 @@ def getReviewPengajuan_model():
         return {'status': False, 'message': 'Failed to retrieve data'}
 
 
+def getDataMaster_model():
+    conn = DatabasePG(globalVar.DB_APL)
+    sql = """
+        SELECT
+            no,
+            deskripsi,
+            dept_pengaju,
+            kategori_grup,
+            pic_fis,
+            jenis_project,
+            no_sr,
+            app_it,
+            status_review,
+            noted,
+            CASE
+                WHEN jadwal_develove IS NOT NULL AND jadwal_develove2 IS NOT NULL
+                THEN to_char(jadwal_develove, 'Mon-YY') || ' s/d ' || to_char(jadwal_develove2, 'Mon-YY')
+            END AS jadwal,
+            status_project,
+            COALESCE(kapasitas_modul, 0) AS target_modul,
+            COALESCE(kapasitas_modul, 0) AS modul_disetujui,
+            (
+                COALESCE(kap_1, 0) + COALESCE(kap_2, 0) + COALESCE(kap_3, 0) +
+                COALESCE(kap_4, 0) + COALESCE(kap_5, 0) + COALESCE(kap_6, 0) +
+                COALESCE(kap_7, 0) + COALESCE(kap_8, 0) + COALESCE(kap_9, 0) +
+                COALESCE(kap_10, 0) + COALESCE(kap_11, 0) + COALESCE(kap_12, 0)
+            ) AS total_realisasi,
+            form_fmb,
+            prosedur,
+            p_package,
+            uat,
+            p_to,
+            production,
+            dummy,
+            user_manual,
+            kap_1, kap_2, kap_3, kap_4,
+            kap_5, kap_6, kap_7, kap_8,
+            kap_9, kap_10, kap_11, kap_12
+        FROM fis_workplan_dtl
+        ORDER BY no
+    """
+    try:
+        return conn.selectData(sql, {})
+    except Exception as e:
+        Log.error(message=f"Error Data Master : {e}")
+        return {"status": False, "message": "Failed to retrieve data"}
+    finally:
+        conn.close()
+
+
 def getPicFis_model():
     conn = DatabasePG(globalVar.DB_APL)
     # HIKMATULOH (intern, jabatan INTERNSHIP) ikut dihitung PIC FIS sesuai data workplan
