@@ -53,20 +53,29 @@
   .rv-reset { height: 34px; font-size: .85rem; }
 
   .rv-table { width: 100%; margin: 0; font-size: .875rem; font-variant-numeric: tabular-nums; }
-  .rv-table th { color: var(--muted); font-size: .8rem; font-weight: 600; padding: .65rem .75rem;
+  /* Lebar kolom tetap (lihat <colgroup>): kolom tidak bergeser saat isi halaman/filter berganti.
+     Nama Aplikasi mengisi sisa ruang; di layar sempit tabel digeser ke samping, bukan kolomnya menyempit. */
+  .rv-table { table-layout: fixed; min-width: 1600px; }
+  .rv-table td { overflow-wrap: anywhere; }
+  .rv-one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Header sama dengan tabel Workplan (data-master.html): huruf biasa, latar abu-abu muda */
+  .rv-table th { background: var(--soft); color: var(--muted); font-size: .8rem; font-weight: 600; padding: .65rem .75rem;
                  border-bottom: 1px solid var(--line); white-space: nowrap; }
-  .rv-table .btn-outline-primary { color: #0056b3; border-color: #0056b3; }
-  .rv-table .btn-outline-primary:hover { color: #fff; background: #0056b3; }
+  /* Aksi = link teks, bukan tombol bergaris berulang tiap baris. "Review" (perlu dikerjakan) biru,
+     "Ubah" (sudah direview) abu-abu agar baris yang masih perlu tindakan menonjol */
+  .rv-act { padding: .25rem 0; border: 0; background: none; font-size: .875rem; font-weight: 600; color: #0056b3; }
+  .rv-act.is-done { font-weight: 500; color: var(--muted); }
+  .rv-act:hover, .rv-act.is-done:hover { color: #003d80; text-decoration: underline; }
+  .rv-act:focus-visible { outline: 2px solid #80bdff; outline-offset: 2px; border-radius: 2px; }
   .rv-table td { padding: .7rem .75rem; border-top: 1px solid var(--line-soft); vertical-align: middle; }
   .rv-table tbody tr:first-child td { border-top: 0; }
   .rv-table tbody tr:hover { background: #fafbfc; }
   .rv-table .rv-muted { color: #adb5bd; }
-  .rv-col-no { width: 56px; } .rv-col-prio { width: 96px; }
-  .rv-col-status { width: 110px; } .rv-col-aksi { width: 104px; }
   /* Nomor SR standar ±24 karakter muat utuh; catatan non-nomor dipotong satu baris */
   .rv-sr { display: block; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rv-sr-note { color: var(--muted); }
-  .rv-app { min-width: 260px; max-width: 420px; }
+  /* Departemen utuh, cost center tipis di bawahnya */
+  .rv-cc { display: block; margin-top: .1rem; font-size: .8rem; color: var(--muted); }
   .rv-app-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
                  white-space: pre-line; font-weight: 500; line-height: 1.35; }
 
@@ -79,8 +88,9 @@
              padding: .75rem 1.25rem; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
   .rv-foot .pagination { margin: 0; }
   .rv-foot-left { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; }
-  .rv-size { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
-  .rv-size select { width: auto; border-color: var(--line); }
+  /* label.rv-size menimpa label:not(...){font-weight:700} bawaan AdminLTE */
+  .rv-foot label.rv-size { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+  .rv-size select { width: auto; height: 30px; padding: .15rem .5rem; font-size: .85rem; border-color: var(--line); }
   .rv-foot .page-link { color: var(--text); border-color: var(--line); min-width: 34px; text-align: center; }
   .rv-foot .page-item.active .page-link { background: #007bff; border-color: #007bff; color: #fff; }
 
@@ -205,13 +215,26 @@
 
     <div class="table-responsive">
       <table class="rv-table">
+        <colgroup>
+          <col style="width: 44px">   <!-- No -->
+          <col style="width: 200px">  <!-- No. Faktur: format tetap, muat utuh -->
+          <col style="width: 140px">  <!-- Nama Pengusul -->
+          <col style="width: 210px">  <!-- Departemen + Cost Center -->
+          <col>                       <!-- Nama Aplikasi: sisa ruang -->
+          <col style="width: 190px">  <!-- No. SR -->
+          <col style="width: 110px">  <!-- Jenis Aplikasi -->
+          <col style="width: 110px">  <!-- Kategori -->
+          <col style="width: 150px">  <!-- PIC FIS -->
+          <col style="width: 80px">   <!-- Prioritas -->
+          <col style="width: 104px">  <!-- Status -->
+          <col style="width: 76px">   <!-- Aksi -->
+        </colgroup>
         <thead>
           <tr>
             <th class="rv-col-no text-center">No</th>
             <th>No. Faktur</th>
             <th>Nama Pengusul</th>
             <th>Departemen</th>
-            <th>Cost Center</th>
             <th>Nama Aplikasi</th>
             <th>No. SR</th>
             <th>Jenis Aplikasi</th>
@@ -230,7 +253,7 @@
       <div class="rv-foot-left">
         <span id="rv-info"></span>
         <label class="rv-size mb-0">Baris per halaman
-          <select id="rv-size" class="custom-select custom-select-sm">
+          <select id="rv-size" class="form-control">
             <option value="10">10</option><option value="25">25</option><option value="50">50</option>
           </select>
         </label>
@@ -330,7 +353,7 @@
             <div class="form-group">
               <label for="rv-grup">Kategori</label>
               <select class="form-control" id="rv-grup">
-                <option value="">Pilih kategori</option>
+                <option value="">Belum dipilih</option>
                 {% for g in listKategoriGrup %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
               </select>
             </div>
@@ -456,6 +479,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function cell(cls, val) {
     var td = node('td', cls);
     if (isEmpty(val)) td.appendChild(node('span', 'rv-muted', '-')); else td.textContent = val;
+    if (/\brv-one\b/.test(cls) && !isEmpty(val)) td.title = val; // teks terpotong "…": lengkapnya di tooltip
     return td;
   }
 
@@ -512,15 +536,16 @@ document.addEventListener('DOMContentLoaded', function () {
     el.body.replaceChildren();
     if (!pageItems.length) {
       var tr0 = node('tr'), td0 = node('td', 'rv-empty', 'Tidak ada pengajuan yang sesuai dengan filter.');
-      td0.colSpan = 13; tr0.appendChild(td0); el.body.appendChild(tr0);
+      td0.colSpan = 12; tr0.appendChild(td0); el.body.appendChild(tr0);
     }
     pageItems.forEach(function (p, i) {
       var tr = node('tr');
       tr.appendChild(node('td', 'text-center rv-muted', String(start + i + 1)));
-      tr.appendChild(cell('text-nowrap rv-num', p.noFaktur));
+      tr.appendChild(cell('rv-one rv-num', p.noFaktur));
       tr.appendChild(cell('', p.namaPengusul));
-      tr.appendChild(cell('', p.dept));
-      tr.appendChild(cell('text-nowrap', p.costCenter));
+      var deptTd = cell('rv-dept', p.dept);
+      if (!isEmpty(p.costCenter)) deptTd.appendChild(node('span', 'rv-cc', p.costCenter));
+      tr.appendChild(deptTd);
 
       var app = node('td', 'rv-app');
       var name = node('div', 'rv-app-name', orDash(p.deskripsi));
@@ -537,9 +562,9 @@ document.addEventListener('DOMContentLoaded', function () {
         srTd.appendChild(sr);
         tr.appendChild(srTd);
       }
-      tr.appendChild(cell('text-nowrap', p.jenisAplikasi));
-      tr.appendChild(cell('text-nowrap', p.kategoriGrup));
-      tr.appendChild(cell('text-nowrap', p.pic));
+      tr.appendChild(cell('rv-one', p.jenisAplikasi));
+      tr.appendChild(cell('rv-one', p.kategoriGrup));
+      tr.appendChild(cell('', p.pic));
 
       tr.appendChild(cell('text-right', p.prioritas));
       var st = node('td', 'text-center');
@@ -547,7 +572,8 @@ document.addEventListener('DOMContentLoaded', function () {
       tr.appendChild(st);
 
       var act = node('td', 'text-center');
-      var btn = node('button', 'btn btn-sm btn-outline-primary px-3', p.status === 'PENDING' ? 'Review' : 'Ubah');
+      var pending = p.status === 'PENDING';
+      var btn = node('button', 'rv-act' + (pending ? '' : ' is-done'), pending ? 'Review' : 'Ubah');
       btn.type = 'button'; btn.dataset.no = p.no;
       act.appendChild(btn); tr.appendChild(act);
       el.body.appendChild(tr);
@@ -620,14 +646,8 @@ document.addEventListener('DOMContentLoaded', function () {
   f.kapasitas.addEventListener('input', function () { markInvalid(f.kapasitas, false); });
   var errorBox = document.getElementById('rv-error');
   var saveBtn = document.getElementById('rv-save');
-  var current = null, grupTouched = false;
+  var current = null;
 
-  function deriveGrup(jenis) {
-    var j = (jenis || '').toUpperCase();
-    if (j === 'MSM') return 'MSM';
-    if (j === 'DIVISIONAL') return 'DIVISIONAL';
-    return jenis ? 'Aplikasi Core' : '';
-  }
   function setText(id, val) { document.getElementById(id).textContent = orDash(val); }
   function selectedStatus() { var r = form.querySelector('input[name="status"]:checked'); return r ? r.value : ''; }
   function showError(msg) { errorBox.textContent = msg; errorBox.hidden = !msg; }
@@ -696,8 +716,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     form.querySelectorAll('input[name="status"]').forEach(function (r) { r.checked = r.value === current.status; });
     f.jenis.value = hasOption(f.jenis, current.jenisAplikasi) ? current.jenisAplikasi : '';
-    f.grup.value = current.kategoriGrup || deriveGrup(current.jenisAplikasi);
-    grupTouched = !!current.kategoriGrup;
+    f.grup.value = hasOption(f.grup, current.kategoriGrup) ? current.kategoriGrup : '';
     f.pic.value = hasOption(f.pic, current.pic) ? current.pic : '';
     document.getElementById('rv-pic-hint').textContent =
       current.pic && !f.pic.value ? 'Sebelumnya: ' + current.pic : '';
@@ -713,10 +732,6 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   form.querySelectorAll('input[name="status"]').forEach(function (r) { r.addEventListener('change', updateCatatanRule); });
-  f.grup.addEventListener('change', function () { grupTouched = true; });
-  f.jenis.addEventListener('change', function () {
-    if (!grupTouched) f.grup.value = deriveGrup(f.jenis.value);
-  });
   f.catatan.addEventListener('input', function () {
     document.getElementById('rv-catatan-count').textContent = f.catatan.value.length;
   });
