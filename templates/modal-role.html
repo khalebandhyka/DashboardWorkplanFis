@@ -3,7 +3,8 @@
     <div class="form-group row">
       <label for="txt_nama_dept" class="col-sm-2 col-form-label">Nama Role</label>
       <div class="col-sm-4">
-        <input type="text" class="form-control" id="txt_nama_dept" name="txt_nama_dept" value="{{deptUser.namaDept}}" placeholder="Dept" autocomplete="off" oninput="this.value = this.value.toUpperCase();">
+        {% set isAdminRole = deptUser and deptUser.namaDept|trim|lower in ('admin', 'administrator') %}
+        <input type="text" class="form-control" id="txt_nama_dept" name="txt_nama_dept" value="{{deptUser.namaDept}}" placeholder="Dept" autocomplete="off" oninput="this.value = this.value.toUpperCase();"{% if isAdminRole %} readonly title="Nama role Admin tidak dapat diubah"{% endif %}>
       </div>
     </div>
     <button type="button" class="btn btn-success" onclick="simpan()">Simpan</button>
@@ -48,6 +49,8 @@
                         console.error("Error Status:", status);
                         console.error("Error Message:", error);
                         console.error("Response Text:", xhr.responseText);
+                        var res = xhr.responseJSON || {};
+                        Swal.fire(res.title || 'Gagal', res.message || 'Terjadi kesalahan saat menyimpan.', 'error');
                     }
                 });
             }
