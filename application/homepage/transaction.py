@@ -381,16 +381,8 @@ def SimpanReview(form, idUser):
         'no': no, 'status': status, 'catatan': catatan or None,
         'jenis': jenis, 'grup': grup, 'pic': pic, 'nikUser': idUser,
         'picIt': pic_it or None, 'programmer': programmer or None,
-        'kapasitas': kapasitas, 'devMulai': mulai, 'devSelesai': selesai,
+        'kapasitas': kapasitas, 'jenisProject': jenis_project, 'noSr': no_sr or None,
     })
-
-
-def _bulan(val):
-    """'YYYY-MM' dari input bulan -> tanggal 1 bulan itu (format kolom jadwal yang sudah ada); None jika kosong/tidak valid."""
-    try:
-        return datetime.strptime(val, '%Y-%m').date() if val else None
-    except ValueError:
-        return None
 
 
 def HapusUser(nik, idUser):
