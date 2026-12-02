@@ -1,4 +1,6 @@
 <nav class="mt-2">
+    {# Menu dikelompokkan dengan judul pemisah (nav-header), bukan dropdown: menunya sedikit dan sering dipakai,
+       jadi semua halaman selalu terlihat tanpa klik tambahan. #}
     <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
         <!-- Home selalu tampil -->
         <li class="nav-item">
@@ -7,6 +9,8 @@
             <p>Home</p>
           </a>
         </li>
+
+        <li class="nav-header">Dashboard</li>
         <li class="nav-item">
           <a href="#" class="nav-link">
             <i class="nav-icon fas fa-chart-pie"></i>
@@ -28,9 +32,25 @@
         <li class="nav-item">
           <a href="#" class="nav-link">
             <i class="nav-icon fas fa-chart-bar"></i>
-            <p>Summary BY QUARTER - YTD</p>
+            <p>Summary Quarter / YTD</p>
           </a>
         </li>
+
+        <li class="nav-header">Pengajuan</li>
+        <li class="nav-item">
+          <a href="/pengajuan-system/" class="nav-link {% if request.path == '/pengajuan-system/' %}active{% endif %}">
+            <i class="nav-icon fas fa-file-upload"></i>
+            <p>Pengajuan System</p>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="/review-pengajuan/" class="nav-link {% if request.path == '/review-pengajuan/' %}active{% endif %}">
+            <i class="nav-icon fas fa-clipboard-check"></i>
+            <p>Review Pengajuan</p>
+          </a>
+        </li>
+
+        <li class="nav-header">Data</li>
         <li class="nav-item">
           <a href="/data-master/" class="nav-link {% if request.path == '/data-master/' %}active{% endif %}">
             <i class="nav-icon fas fa-table"></i>
@@ -45,18 +65,6 @@
           </a>
         </li>
         #}
-        <li class="nav-item">
-          <a href="/pengajuan-system/" class="nav-link {% if request.path == '/pengajuan-system/' %}active{% endif %}">
-            <i class="nav-icon fas fa-file-upload"></i>
-            <p>Pengajuan System</p>
-          </a>
-        </li>
-        <li class="nav-item">
-          <a href="/review-pengajuan/" class="nav-link {% if request.path == '/review-pengajuan/' %}active{% endif %}">
-            <i class="nav-icon fas fa-clipboard-check"></i>
-            <p>Review Pengajuan</p>
-          </a>
-        </li>
         {# Disembunyikan sementara. Hapus tag komentar ini untuk menampilkan menu Workplan lagi.
         <li class="nav-item">
           <a href="/workplan/" class="nav-link {% if request.path == '/workplan/' %}active{% endif %}">
@@ -65,24 +73,18 @@
           </a>
         </li>
         #}
+
+        {# Menu dari database (sesuai role user): nama grup jadi judul pemisah, halamannya di bawahnya #}
         {% for m in menus %}
-        {% set active_submenus = m.submenus | selectattr('url', 'equalto', request.path) | list %}
-        <li class="nav-item {% if menu == m.code or active_submenus %}menu-open{% endif %}">
-          <a href="#" class="nav-link">
-            <i class="nav-icon fas {{ m.icon }}"></i>
-            <p>{{ m.name }}<i class="right fas fa-angle-left"></i></p>
+        <li class="nav-header">{{ m.name }}</li>
+        {% for sm in m.submenus %}
+        <li class="nav-item">
+          <a href="{{ sm.url }}" class="nav-link {% if submenu == sm.code or request.path == sm.url %}active{% endif %}">
+            <i class="nav-icon fas {{ sm.icon }}"></i>
+            <p>{{ sm.name }}</p>
           </a>
-          <ul class="nav nav-treeview">
-            {% for sm in m.submenus %}
-            <li class="nav-item">
-              <a href="{{ sm.url }}" class="nav-link {% if submenu == sm.code or request.path == sm.url %}active{% endif %}">
-                <i class="far {{ sm.icon }} nav-icon"></i>
-                <p>{{ sm.name }}</p>
-              </a>
-            </li>
-            {% endfor %}
-          </ul>
         </li>
+        {% endfor %}
         {% endfor %}
     </ul>
 </nav>

@@ -33,6 +33,10 @@
     }
     @media (prefers-reduced-motion: reduce) { .alfa-loader-fill { animation: none; } }
 
+    /* Judul pemisah menu: kecil dan pudar agar tidak bersaing dengan item menu */
+    .nav-sidebar .nav-header { padding: 1.1rem .75rem .35rem; font-size: .7rem; font-weight: 600;
+                               letter-spacing: .06em; text-transform: uppercase; }
+    [class*=sidebar-dark-] .nav-header { color: #a3abb3; } /* 4.9:1 di atas #343a40 */
     /* Footer sidebar bawaan AdminLTE tingginya 4rem; padding bawaan .85rem membuat nav-link (2.5rem) meluber */
     .layout-fixed .main-sidebar-custom .sidebar-custom { padding: .75rem .5rem; }
   </style>

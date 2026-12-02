@@ -55,6 +55,10 @@ def cek_login(nik, pin):
     return render_template('home.html')
 
 
+# Ikon menu dari database (kd_page -> Font Awesome solid); halaman baru tanpa entri memakai lingkaran
+SUBMENU_ICON = {'det_role': 'fa-user-cog', 'ms_role': 'fa-user-shield', 'ms_user': 'fa-users'}
+
+
 def getMenu(idUser):
     menu_dict = {}
     try:
@@ -74,7 +78,7 @@ def getMenu(idUser):
                     "code": i[4],
                     "name": i[0],
                     "url":  i[1],
-                    "icon": "fa-circle"
+                    "icon": SUBMENU_ICON.get(i[4], "fa-circle")
                 })
         return [m for m in menu_dict.values() if m["submenus"]]
     except Exception as e:
