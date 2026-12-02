@@ -37,12 +37,14 @@
             <p>Detail Data Master</p>
           </a>
         </li>
+        {# Disembunyikan sementara. Hapus tag komentar ini untuk menampilkan menu Input Project Baru lagi.
         <li class="nav-item">
           <a href="#" class="nav-link">
             <i class="nav-icon fas fa-plus-circle"></i>
             <p>Input Project Baru</p>
           </a>
         </li>
+        #}
         <li class="nav-item">
           <a href="/pengajuan-system/" class="nav-link {% if request.path == '/pengajuan-system/' %}active{% endif %}">
             <i class="nav-icon fas fa-file-upload"></i>
@@ -82,11 +84,5 @@
           </ul>
         </li>
         {% endfor %}
-        <li class="nav-item">
-            <a href="/logout/" class="nav-link">
-              <i class="fas fa-sign-out-alt"></i>
-              <p class="text">logout</p>
-            </a>
-          </li>  
     </ul>
 </nav>

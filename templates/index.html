@@ -32,6 +32,9 @@
       100% { transform: translateX(100%); }
     }
     @media (prefers-reduced-motion: reduce) { .alfa-loader-fill { animation: none; } }
+
+    /* Footer sidebar bawaan AdminLTE tingginya 4rem; padding bawaan .85rem membuat nav-link (2.5rem) meluber */
+    .layout-fixed .main-sidebar-custom .sidebar-custom { padding: .75rem .5rem; }
   </style>
 </head>
 <body class="hold-transition  sidebar-mini layout-fixed layout-navbar-fixed layout-footer-fixed">
@@ -59,7 +62,7 @@
   </nav>
 
   <!-- Main Sidebar Container -->
-  <aside class="main-sidebar sidebar-dark-primary elevation-4">
+  <aside class="main-sidebar main-sidebar-custom sidebar-dark-primary elevation-4">
     <!-- Brand Logo -->
     <a href="/" class="brand-link">
       <!--img src="dist/img/Admin.png" alt="AdminLTE Logo" class="brand-image img-circle elevation-3" style="opacity: .8"-->
@@ -79,9 +82,21 @@
       </div>
 
 	{% include 'menu.html' %}
-      
+
     </div>
     <!-- /.sidebar -->
+
+    <!-- Logout menempel di dasar sidebar (pola main-sidebar-custom AdminLTE); nav-sidebar agar ikut aturan sidebar-mini -->
+    <div class="sidebar-custom">
+      <ul class="nav nav-pills nav-sidebar flex-column">
+        <li class="nav-item">
+          <a href="/logout/" class="nav-link">
+            <i class="nav-icon fas fa-sign-out-alt"></i>
+            <p>Logout</p>
+          </a>
+        </li>
+      </ul>
+    </div>
   </aside>
 
   <!-- Content Wrapper. Contains page content -->
