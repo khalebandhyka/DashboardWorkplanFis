@@ -72,8 +72,29 @@ def cek_login(nik, pin):
 
 
 # Ikon menu dari database (kd_page -> Font Awesome solid); halaman baru tanpa entri memakai lingkaran
-SUBMENU_ICON = {'det_role': 'fa-user-cog', 'ms_role': 'fa-user-shield', 'ms_user': 'fa-users'}
+SUBMENU_ICON = {
+    'dash_sum': 'fa-chart-pie',
+    'sum_all': 'fa-layer-group',
+    'sum_month': 'fa-calendar-alt',
+    'sum_qtd': 'fa-chart-bar',
+    'pengajuan_sys': 'fa-file-upload',
+    'review_pengajuan': 'fa-clipboard-check',
+    'workplan': 'fa-table',
+    'det_role': 'fa-user-cog',
+    'ms_role': 'fa-user-shield',
+    'ms_user': 'fa-users',
+}
 
+GROUP_ORDER = {
+    'DASHBOARD': 1,
+    'PENGAJUAN': 2,
+    'DATA': 3,
+    'MASTER DATA': 4,
+}
+
+def _group_sort_key(group_dict):
+    name = (group_dict.get("name") or "").strip().upper()
+    return (GROUP_ORDER.get(name, 99), name)
 
 def getMenu(idUser):
     menu_dict = {}
@@ -82,24 +103,28 @@ def getMenu(idUser):
         data = getMenu_model(values)
         for i in data['data']:
             if i[2] is None:
-                menu_dict[i[3]] = {
+                menu_dict[str(i[3])] = {
                     "code": str(i[3]),
                     "name": i[0],
                     "icon": "fa-book",
                     "submenus": []
                 }
         for i in data['data']:
-            if i[2] is not None and i[2] in menu_dict:
-                menu_dict[i[2]]["submenus"].append({
+            # Sembunyikan 'det_role' di sidebar karena dibuka lewat tombol Detail Role di Master Role
+            if i[2] is not None and str(i[2]) in menu_dict and i[4] != 'det_role':
+                menu_dict[str(i[2])]["submenus"].append({
                     "code": i[4],
                     "name": i[0],
                     "url":  i[1],
                     "icon": SUBMENU_ICON.get(i[4], "fa-circle")
                 })
-        return [m for m in menu_dict.values() if m["submenus"]]
+
+        menus = [m for m in menu_dict.values() if m["submenus"]]
+        menus.sort(key=_group_sort_key)  # <-- ditaruh di sini sebelum return
+        return menus
     except Exception as e:
         Log.error(str(e))
-        return {'status': False, 'error': ''}
+        return []
 
 
 def getMenuDet(idUser):
@@ -176,27 +201,85 @@ def HapusRole(role_id):
 
 def Get_listMenu(roleId):
     menu_dict = {}
+    orphan_submenus = []
     try:
-        values = {'roleId': roleId}
-        data = Get_listMenu_model(values)
+        data = Get_listMenu_model({'roleId': roleId})
+        if not data.get('status'):
+            return {'menus': [], 'roleName': '', 'isAdminRole': False}
+
+        # 1. Kumpulkan semua kategori Parent (parent is None)
         for i in data['data']:
-            if i[2] is None:
-                menu_dict[i[0]] = {
-                    "kode": str(i[0]),
-                    "name": i[1],
+            kd_page, desc_page, parent, cek, form_url = i[0], i[1], i[2], i[3], i[4]
+            if parent is None:
+                # Jika parent juga memiliki URL langsung (seperti Home)
+                menu_dict[str(kd_page)] = {
+                    "kode": str(kd_page),
+                    "name": desc_page,
+                    "url": form_url,
+                    "cek": cek,
                     "submenus": []
                 }
+
+        # 2. Masukkan setiap submenu ke parent-nya secara dinamis
         for i in data['data']:
-            if i[2] is not None and i[2] in menu_dict:
-                menu_dict[i[2]]["submenus"].append({
-                    "kode": i[0],
-                    "name": i[1],
-                    "cek":  i[3],
+            kd_page, desc_page, parent, cek, form_url = i[0], i[1], i[2], i[3], i[4]
+            if parent is not None:
+                p_key = str(parent)
+                item = {
+                    "kode": str(kd_page),
+                    "name": desc_page,
+                    "url": form_url,
+                    "cek": cek,
+                }
+                if p_key in menu_dict:
+                    menu_dict[p_key]["submenus"].append(item)
+                else:
+                    orphan_submenus.append(item)
+
+        # Jika ada parent yang berdiri sendiri tanpa anak (contoh: Home) tapi punya form_url,
+        # jadikan item di dalam grup "Menu Utama" agar tetap bisa dicentang
+        standalone_items = []
+        final_groups = []
+        for m in menu_dict.values():
+            if m["submenus"]:
+                final_groups.append(m)
+            elif m.get("url"):
+                standalone_items.append({
+                    "kode": m["kode"],
+                    "name": m["name"],
+                    "url": m["url"],
+                    "cek": m["cek"],
+                    "is_standalone": True
                 })
-        return list(menu_dict.values())
+
+        if standalone_items:
+            final_groups.insert(0, {
+                "kode": "MAIN_MENU",
+                "name": "Menu Utama",
+                "is_virtual": True,
+                "submenus": standalone_items
+            })
+
+        if orphan_submenus:
+            final_groups.append({
+                "kode": "OTHER_MENU",
+                "name": "Menu Lainnya",
+                "is_virtual": True,
+                "submenus": orphan_submenus
+            })
+        
+        final_groups.sort(
+            key=lambda x: (0, '') if x.get("kode") == "MAIN_MENU" else _group_sort_key(x)
+        )
+
+        return {
+            'menus': final_groups,
+            'roleName': data.get('role_name', ''),
+            'isAdminRole': data.get('is_admin_role', False)
+        }
     except Exception as e:
         Log.error(str(e))
-        return {'status': False, 'error': ''}
+        return {'menus': [], 'roleName': '', 'isAdminRole': False}
 
 
 def TrxSimpanPageRole(txt_kd_role, idUser, kd_page):

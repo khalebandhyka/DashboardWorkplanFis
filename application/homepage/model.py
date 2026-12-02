@@ -25,20 +25,50 @@ ADMIN_GUARD_LOCK_SQL = "select pg_advisory_xact_lock(hashtext('fis_admin_guard')
 
 def getMenu_model(param):
     conn = DatabasePG(globalVar.DB_APL)
-    sql = """ select distinct desc_page,form,parent,mp.kd_page,mp.menu_pilih
-              from fis_ms_page mp, fis_ms_user_page mup, fis_ms_user mu
-              where mp.kd_apl = mup.kd_apl
-              and mp.kd_apl = mu.kd_apl and mp.kd_apl = 'D_FIS'
-              and mp.kd_page = mup.kd_page
-              and to_number(mup.nik,'99') = role_id
-              and mu.nik = %(nikUser)s"""
-    data = conn.selectData(sql, param)
     try:
-        conn.close()
+        # Cek apakah user memiliki role Admin / Administrator
+        check_admin_sql = """
+            SELECT EXISTS (
+                SELECT 1
+                FROM public.fis_ms_user mu
+                JOIN public.fis_ms_role_apl ra
+                  ON ra.role_id = mu.role_id AND ra.kd_apl = mu.kd_apl
+                WHERE mu.nik = %(nikUser)s
+                  AND mu.kd_apl = 'D_FIS'
+                  AND lower(btrim(ra.role_name)) IN ('admin', 'administrator')
+            )
+        """
+        admin_res = conn.selectData(check_admin_sql, param)
+        is_admin = bool(admin_res.get('status') and admin_res.get('data') and admin_res['data'][0][0])
+
+        if is_admin:
+            # Admin otomatis mendapatkan semua menu yang terdaftar di fis_ms_page
+            sql = """
+                SELECT DISTINCT desc_page, form, parent, kd_page, menu_pilih
+                FROM fis_ms_page
+                WHERE kd_apl = 'D_FIS'
+                ORDER BY kd_page
+            """
+            data = conn.select(sql)
+        else:
+            sql = """
+                SELECT DISTINCT desc_page, form, parent, mp.kd_page, mp.menu_pilih
+                FROM fis_ms_page mp
+                JOIN fis_ms_user_page mup
+                  ON mp.kd_page = mup.kd_page AND mp.kd_apl = mup.kd_apl
+                JOIN fis_ms_user mu
+                  ON mu.kd_apl = mp.kd_apl AND to_number(mup.nik, '999999') = mu.role_id
+                WHERE mp.kd_apl = 'D_FIS'
+                  AND mu.nik = %(nikUser)s
+                ORDER BY mp.kd_page
+            """
+            data = conn.selectData(sql, param)
         return data
     except Exception as e:
-        Log.error(message="Error Data List Role : " + str(e))
+        Log.error(message="Error Data List Menu User : " + str(e))
         return {'status': False, 'message': 'Failed to retrieve data'}
+    finally:
+        conn.close()
 
 
 def isAdminUser_model(param):
@@ -150,52 +180,105 @@ def HapusRole_model(param):
 
 def Get_listMenu_model(param):
     conn = DatabasePG(globalVar.DB_APL)
-    sql = """select distinct mp.kd_page, desc_page, parent, mup.kd_page
-             from fis_ms_page mp
-             left join fis_ms_user_page mup
-               on mp.kd_page = mup.kd_page and mup.kd_apl = 'D_FIS' and mup.nik = %(roleId)s
-             where mp.kd_apl = 'D_FIS'"""
     try:
-        data = conn.selectData(sql, param)
-        conn.close()
+        # Ambil nama role & cek apakah role ini Admin
+        role_sql = """
+            SELECT role_name
+            FROM public.fis_ms_role_apl
+            WHERE role_id = %(roleId)s AND kd_apl = 'D_FIS'
+        """
+        role_res = conn.selectData(role_sql, param)
+        role_name = role_res['data'][0][0] if (role_res.get('status') and role_res.get('data')) else ''
+        is_admin_role = role_name.strip().lower() in ('admin', 'administrator')
+
+        # Ambil seluruh daftar menu + status akses (jika admin, paksa tercentang semua)
+        sql = """
+            SELECT DISTINCT
+                mp.kd_page,
+                mp.desc_page,
+                mp.parent,
+                CASE
+                    WHEN %(isAdmin)s THEN mp.kd_page
+                    ELSE mup.kd_page
+                END AS checked_page,
+                mp.form
+            FROM fis_ms_page mp
+            LEFT JOIN fis_ms_user_page mup
+              ON mp.kd_page = mup.kd_page
+             AND mup.kd_apl = 'D_FIS'
+             AND mup.nik = %(roleId)s::text
+            WHERE mp.kd_apl = 'D_FIS'
+              AND mp.kd_page <> 'det_role'
+            ORDER BY mp.parent NULLS FIRST, mp.kd_page
+        """
+        query_param = {
+            'roleId': param.get('roleId'),
+            'isAdmin': is_admin_role
+        }
+        data = conn.selectData(sql, query_param)
+        if data.get('status'):
+            data['role_name'] = role_name
+            data['is_admin_role'] = is_admin_role
         return data
     except Exception as e:
         Log.error(message="Error Data List Menu : " + str(e))
         return {'status': False, 'message': 'Failed to retrieve data'}
+    finally:
+        conn.close()
 
 
 def SimpanRolePage_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     error = 0
     try:
-        pilihanpage = [nik for nik in param.get('pilihanpage', []) if nik.strip() != '']
-        sqldel = """delete from public.fis_ms_user_page where nik=%(kd_role)s and kd_apl='D_FIS'"""
+        # Proteksi: Role Admin tidak perlu/tidak boleh diubah manual karena selalu full akses
+        check_sql = """
+            SELECT lower(btrim(role_name)) IN ('admin', 'administrator')
+            FROM public.fis_ms_role_apl
+            WHERE role_id = %(kd_role)s AND kd_apl = 'D_FIS'
+        """
+        chk = conn.selectData(check_sql, param)
+        if chk.get('status') and chk.get('data') and chk['data'][0][0]:
+            return json.dumps({
+                "status": "info",
+                "message": "Role Admin otomatis memiliki akses penuh ke seluruh menu.",
+                "title": "Informasi"
+            })
+
+        pilihanpage = [
+            nik for nik in param.get('pilihanpage', [])
+            if str(nik).strip() not in ('', 'det_role')
+        ]
+        sqldel = """DELETE FROM public.fis_ms_user_page WHERE nik = %(kd_role)s::text AND kd_apl = 'D_FIS'"""
         delall = conn.executeDataNoCommit(sqldel, param)
         if not delall['status']:
             error += 1
-        for value in enumerate(pilihanpage, start=0):
+
+        for kdpage in set(pilihanpage):
             parameter = {
-                'kdpage':   value[1],
-                'nikUser':  param.get('nikUser'),
-                'kd_role':  param.get('kd_role'),
+                'kdpage':  kdpage,
+                'kd_role': str(param.get('kd_role')),
             }
-            sqlRolePage = """INSERT INTO public.fis_ms_user_page
-                             (nik, kd_page, kd_apl, tgl_input) values
-                             (%(kd_role)s, %(kdpage)s, 'D_FIS', now())
-                             ON CONFLICT (nik, kd_page, kd_apl) DO NOTHING;"""
+            sqlRolePage = """
+                INSERT INTO public.fis_ms_user_page (nik, kd_page, kd_apl, tgl_input)
+                VALUES (%(kd_role)s, %(kdpage)s, 'D_FIS', now())
+                ON CONFLICT (nik, kd_page, kd_apl) DO NOTHING;
+            """
             insPage = conn.executeDataNoCommit(sqlRolePage, parameter)
             if not insPage['status']:
                 error += 1
+
         if error == 0:
             conn.forCommit()
-            conn.close()
-            return json.dumps({"status": "success", "message": "Data berhasil disimpan!", "title": "Berhasil"})
+            return json.dumps({"status": "success", "message": "Hak akses role berhasil disimpan!", "title": "Berhasil"})
         else:
             Log.error(message="gagal simpan Role Page")
             return json.dumps({'status': 'error', 'message': 'Simpan Gagal!', 'title': 'Gagal'})
     except Exception as e:
         Log.error(message="Error Simpan Page Role : " + str(e))
-        return {'status': False, 'message': 'Failed to retrieve data'}
+        return json.dumps({'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'})
+    finally:
+        conn.close()
 
 
 def get_nama_user_model(param):

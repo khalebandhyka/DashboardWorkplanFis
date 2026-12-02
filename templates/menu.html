@@ -1,6 +1,4 @@
 <nav class="mt-2">
-    {# Menu dikelompokkan dengan judul pemisah (nav-header), bukan dropdown: menunya sedikit dan sering dipakai,
-       jadi semua halaman selalu terlihat tanpa klik tambahan. #}
     <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
         <!-- Home selalu tampil -->
         <li class="nav-item">
@@ -10,71 +8,7 @@
           </a>
         </li>
 
-        <li class="nav-header">Dashboard</li>
-        <li class="nav-item">
-          <a href="#" class="nav-link">
-            <i class="nav-icon fas fa-chart-pie"></i>
-            <p>Dashboard Summary</p>
-          </a>
-        </li>
-        <li class="nav-item">
-          <a href="#" class="nav-link">
-            <i class="nav-icon fas fa-layer-group"></i>
-            <p>Summary All</p>
-          </a>
-        </li>
-        <li class="nav-item">
-          <a href="#" class="nav-link">
-            <i class="nav-icon fas fa-calendar-alt"></i>
-            <p>Summary Monthly</p>
-          </a>
-        </li>
-        <li class="nav-item">
-          <a href="#" class="nav-link">
-            <i class="nav-icon fas fa-chart-bar"></i>
-            <p>Summary Quarter / YTD</p>
-          </a>
-        </li>
-
-        <li class="nav-header">Pengajuan</li>
-        <li class="nav-item">
-          <a href="/pengajuan-system/" class="nav-link {% if request.path == '/pengajuan-system/' %}active{% endif %}">
-            <i class="nav-icon fas fa-file-upload"></i>
-            <p>Pengajuan System</p>
-          </a>
-        </li>
-        <li class="nav-item">
-          <a href="/review-pengajuan/" class="nav-link {% if request.path == '/review-pengajuan/' %}active{% endif %}">
-            <i class="nav-icon fas fa-clipboard-check"></i>
-            <p>Review Pengajuan</p>
-          </a>
-        </li>
-
-        <li class="nav-header">Data</li>
-        <li class="nav-item">
-          <a href="/data-master/" class="nav-link {% if request.path == '/data-master/' %}active{% endif %}">
-            <i class="nav-icon fas fa-table"></i>
-            <p>Workplan</p>
-          </a>
-        </li>
-        {# Disembunyikan sementara. Hapus tag komentar ini untuk menampilkan menu Input Project Baru lagi.
-        <li class="nav-item">
-          <a href="#" class="nav-link">
-            <i class="nav-icon fas fa-plus-circle"></i>
-            <p>Input Project Baru</p>
-          </a>
-        </li>
-        #}
-        {# Disembunyikan sementara. Hapus tag komentar ini untuk menampilkan menu Workplan lagi.
-        <li class="nav-item">
-          <a href="/workplan/" class="nav-link {% if request.path == '/workplan/' %}active{% endif %}">
-            <i class="nav-icon fas fa-tasks"></i>
-            <p>Workplan</p>
-          </a>
-        </li>
-        #}
-
-        {# Menu dari database (sesuai role user): nama grup jadi judul pemisah, halamannya di bawahnya #}
+        {# Seluruh menu dinamis dari database sesuai hak akses role user #}
         {% for m in menus %}
         <li class="nav-header">{{ m.name }}</li>
         {% for sm in m.submenus %}

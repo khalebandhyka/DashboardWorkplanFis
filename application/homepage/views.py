@@ -304,10 +304,12 @@ def hapusRole():
 @admin_required
 def inputdetRole():
     idrole = request.args.get('idrole')
-    menu = transaction.Get_listMenu(idrole)
+    menu_data = transaction.Get_listMenu(idrole)
     context = {
         'idrole': idrole,
-        'listMenu': menu,
+        'roleName': menu_data['roleName'],
+        'isAdminRole': menu_data['isAdminRole'],
+        'listMenu': menu_data['menus'],
         'submenu': 'ms_role',
         'menu': '23',
     }
@@ -323,9 +325,9 @@ def simpanPageRole():
         try:
             kd_page     = [nik for nik in request.form.getlist('kd_page[]') if nik.strip() != '']
             txt_kd_role = request.form.get("txt_kd_role")
-            idUser = session["nik_portal"]
-            response = transaction.TrxSimpanPageRole(txt_kd_role, idUser, kd_page)
-            data_dict = json.loads(response)
+            idUser      = session["nik_portal"]
+            response    = transaction.TrxSimpanPageRole(txt_kd_role, idUser, kd_page)
+            data_dict   = json.loads(response)
             return json.dumps({
                 "status": data_dict['status'],
                 "message": data_dict['message'],
@@ -338,10 +340,12 @@ def simpanPageRole():
                 'message': f'Terjadi kesalahan: {str(e)}',
                 'title': 'Gagal',
             })
-    menu = transaction.Get_listMenu(idrole)
+    menu_data = transaction.Get_listMenu(idrole)
     context = {
         'idrole': idrole,
-        'listMenu': menu,
+        'roleName': menu_data['roleName'],
+        'isAdminRole': menu_data['isAdminRole'],
+        'listMenu': menu_data['menus'],
     }
     return render_template('input-det-role.html', **context)
 
