@@ -34,6 +34,22 @@ def role_required(f):
     return decorated_function
 
 
+def admin_required(f):
+    """Hanya akun dengan role Admin/Administrator. Taruh di bawah @login_required."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not transaction.isAdminUser(session.get('nik_portal')):
+            if request.method == 'POST':
+                return jsonify({
+                    'status': 'error',
+                    'title': 'Ditolak',
+                    'message': 'Hanya akun dengan role Admin yang dapat melakukan aksi ini.',
+                }), 403
+            abort(403)
+        return f(*args, **kwargs)
+    return decorated_function
+
+
 @dashboard_ap.route("/")
 @login_required
 def main():
@@ -215,12 +231,14 @@ def masterRole():
         'submenu': 'ms_role',
         'menu': '38',
         'listDept': transaction.getRole('a'),
+        'is_admin': transaction.isAdminUser(session['nik_portal']),
     }
     return render_template('master-role.html', **context)
 
 
 @dashboard_ap.route('/msrole/input-role/', methods=['POST', 'GET'])
 @login_required
+@admin_required
 def inputRole():
     dept_id = request.form.get("dept_id")
     try:
@@ -242,6 +260,7 @@ def inputRole():
 
 @dashboard_ap.route('/msrole/simpan/', methods=['POST', 'GET'])
 @login_required
+@admin_required
 def simpanRole():
     if request.method == 'POST':
         try:
@@ -268,6 +287,7 @@ def simpanRole():
 @dashboard_ap.route('/msrole/hapus/', methods=['POST'])
 @login_required
 @role_required
+@admin_required
 def hapusRole():
     role_id = request.form.get('role_id')
     if not role_id:
@@ -281,6 +301,7 @@ def hapusRole():
 
 @dashboard_ap.route('/master-role/input-role/', methods=['POST', 'GET'])
 @login_required
+@admin_required
 def inputdetRole():
     idrole = request.args.get('idrole')
     menu = transaction.Get_listMenu(idrole)
@@ -295,6 +316,7 @@ def inputdetRole():
 
 @dashboard_ap.route('/master-role/input-role/simpan/', methods=['POST', 'GET'])
 @login_required
+@admin_required
 def simpanPageRole():
     idrole = request.args.get('idrole')
     if request.method == 'POST':
@@ -332,6 +354,8 @@ def masterUserAkses():
         'submenu': 'ms_user',
         'menu': '23',
         'listDept': transaction.getUserAkses('a'),
+        'is_admin': transaction.isAdminUser(session['nik_portal']),
+        'current_nik': str(session['nik_portal']).strip(),
     }
     return render_template('master-user.html', **context)
 
@@ -339,7 +363,12 @@ def masterUserAkses():
 @dashboard_ap.route('/ms-user/input-role/', methods=['POST', 'GET'])
 @login_required
 def inputUser():
+    nik_login = str(session['nik_portal']).strip()
+    is_admin = transaction.isAdminUser(nik_login)
     id_nik = request.form.get("id_nik")
+    # Non-admin hanya boleh membuka akun sendiri (tidak bisa "Tambah" maupun akun orang lain)
+    if not is_admin and str(id_nik or '').strip() != nik_login:
+        abort(403)
     try:
         dept = transaction.getUserAkses(id_nik)
         detail_dept = dept.get('data')
@@ -355,6 +384,7 @@ def inputUser():
     context = {
         'deptUser': dtl_dept,
         'listRole': transaction.getRole('a'),
+        'is_admin': is_admin,
     }
     return render_template('modal-user.html', **context)
 
@@ -387,12 +417,13 @@ def simpanUser():
 @dashboard_ap.route('/ms-user/hapus/', methods=['POST'])
 @login_required
 @role_required
+@admin_required
 def hapusUser():
     nik = request.form.get('nik')
     if not nik:
         return jsonify({'status': 'error', 'message': 'Akun tidak valid.', 'title': 'Gagal'})
     try:
-        return jsonify(json.loads(transaction.HapusUser(nik)))
+        return jsonify(json.loads(transaction.HapusUser(nik, session['nik_portal'])))
     except Exception as e:
         print(e)
         return jsonify({'status': 'error', 'message': 'Terjadi kesalahan saat menghapus akun.', 'title': 'Gagal'})

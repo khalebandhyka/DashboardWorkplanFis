@@ -10,15 +10,30 @@ from .model import (
     getDraftPengajuan_model, getMonitoringPengajuan_model,
     getDraftFiles_model, getWorkplanFile_model,
     cekPrioritasPengajuan_model, simpanDraftPengajuan_model,
-    kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model
+    kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model,
+    isAdminUser_model
 )
 
 STATUS_REVIEW = ('APPROVE', 'HOLD', 'REJECT')
 KATEGORI_GRUP = ('MSM', 'DIVISIONAL', 'Aplikasi Core')
 MAX_PRIORITY = 2147483647
 FIXED_LOGIN_PIN = '122333'
+ADMIN_ROLE_NAMES = ('admin', 'administrator')
 
 Log = Logger()
+
+
+def _err(message, title='Gagal'):
+    return json.dumps({'status': 'error', 'message': message, 'title': title})
+
+
+def isAdminUser(nik):
+    nik = str(nik or '').strip()
+    if not nik:
+        return False
+    data = isAdminUser_model({'nik': nik})
+    return bool(data.get('status') and data.get('data') and data['data'][0][0])
+
 
 def cek_login(nik, pin):
     nik = (nik or '').strip()
@@ -122,15 +137,33 @@ def getRole(dept_id):
 
 def SimpanRole(txt_nama_apl, idUser, txt_kdDept):
     try:
-        values = {
-            'namaDept': txt_nama_apl,
+        nama = (txt_nama_apl or '').strip().upper()
+        kode = (txt_kdDept or '').strip()
+        if not nama:
+            return _err('Nama role wajib diisi.')
+        nama_admin = nama.lower() in ADMIN_ROLE_NAMES
+
+        if kode:
+            current = getRole_model({'dept_id': kode})
+            if not (current.get('status') and current.get('data')):
+                return _err('Role tidak ditemukan.')
+            nama_lama = (current['data'][0][1] or '').strip().upper()
+            if nama_lama.lower() in ADMIN_ROLE_NAMES:
+                if nama != nama_lama:
+                    return _err('Nama role Admin tidak dapat diubah.')
+            elif nama_admin:
+                return _err('Nama Admin/Administrator tidak boleh dipakai role lain.')
+        elif nama_admin:
+            return _err('Nama Admin/Administrator tidak boleh dipakai role lain.')
+
+        return SimpanRole_model({
+            'namaDept': nama,
             'nikUser':  idUser,
-            'kdDept':   txt_kdDept,
-        }
-        return SimpanRole_model(values)
+            'kdDept':   kode,
+        })
     except Exception as e:
         Log.error(str(e))
-        return {'status': False, 'error': ''}
+        return _err('Terjadi kesalahan saat menyimpan role.')
 
 
 def HapusRole(role_id):
@@ -202,15 +235,30 @@ def getUserAkses(user):
 
 def TrxSimpanUser(txt_kd_role, idUser, txt_nik):
     try:
-        values = {
+        txt_nik = (txt_nik or '').strip()
+        txt_kd_role = (txt_kd_role or '').strip()
+        idUser = str(idUser or '').strip()
+        if not txt_nik or not txt_kd_role:
+            return _err('NIK dan role wajib diisi.')
+
+        if not isAdminUser(idUser):
+            # Non-admin: hanya boleh akun sendiri, dan role tidak boleh berubah
+            # (kalau boleh, user biasa bisa menaikkan dirinya jadi Admin).
+            if txt_nik != idUser:
+                return _err('Anda hanya dapat mengubah akun sendiri.', 'Ditolak')
+            current = getUserAkses_model({'user': idUser})
+            if not (current.get('status') and current.get('data')) \
+                    or str(current['data'][0][2]) != txt_kd_role:
+                return _err('Perubahan role hanya dapat dilakukan oleh Admin.', 'Ditolak')
+
+        return SimpanUser_model({
             'txt_kd_role': txt_kd_role,
             'nikUser':     idUser,
             'txt_nik':     txt_nik,
-        }
-        return SimpanUser_model(values)
+        })
     except Exception as e:
         Log.error(str(e))
-        return {'status': False, 'error': ''}
+        return _err('Terjadi kesalahan saat menyimpan user.')
 
 
 def getReviewPengajuan():
@@ -333,17 +381,28 @@ def SimpanReview(form, idUser):
         'no': no, 'status': status, 'catatan': catatan or None,
         'jenis': jenis, 'grup': grup, 'pic': pic, 'nikUser': idUser,
         'picIt': pic_it or None, 'programmer': programmer or None,
-        'kapasitas': kapasitas, 'jenisProject': jenis_project,
-        'noSr': no_sr or None,
+        'kapasitas': kapasitas, 'devMulai': mulai, 'devSelesai': selesai,
     })
 
 
-def HapusUser(nik):
+def _bulan(val):
+    """'YYYY-MM' dari input bulan -> tanggal 1 bulan itu (format kolom jadwal yang sudah ada); None jika kosong/tidak valid."""
     try:
-        return HapusUser_model({'nik': nik})
+        return datetime.strptime(val, '%Y-%m').date() if val else None
+    except ValueError:
+        return None
+
+
+def HapusUser(nik, idUser):
+    try:
+        nik = str(nik or '').strip()
+        idUser = str(idUser or '').strip()
+        if nik == idUser:
+            return _err('Anda tidak dapat menghapus akun sendiri.')
+        return HapusUser_model({'nik': nik, 'nikUser': idUser})
     except Exception as e:
         Log.error(str(e))
-        return json.dumps({'status': 'error', 'message': 'Terjadi kesalahan saat menghapus akun.', 'title': 'Gagal'})
+        return _err('Terjadi kesalahan saat menghapus akun.')
 
 
 def getnamaKar(user):

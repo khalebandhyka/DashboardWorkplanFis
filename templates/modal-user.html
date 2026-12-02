@@ -1,75 +1,78 @@
-<form method="post" id="myForm" method="post" action="simpan/" class="form-horizontal">
+<form method="post" id="myForm" action="simpan/" class="form-horizontal">
     <div class="form-group row">
-      <label for="inputEmail3" class="col-sm-2 col-form-label">NIK</label>
+      <label for="txt_nik" class="col-sm-2 col-form-label">NIK</label>
       <div class="col-sm-2">
-        <input type="text" class="form-control" id="txt_nik" name="txt_nik" value="{{deptUser.kodeDept}}" placeholder="NIK" autocomplete="off">
+        <input type="text" class="form-control" id="txt_nik" name="txt_nik" value="{{deptUser.kodeDept}}" placeholder="NIK" autocomplete="off"{% if deptUser %} readonly{% endif %}>
       </div>
-      <label for="inputEmail3" class="col-sm-2 col-form-label">Nama User</label>
+      <label for="txt_nama_dept" class="col-sm-2 col-form-label">Nama User</label>
       <div class="col-sm-4">
         <input type="text" class="form-control" id="txt_nama_dept" name="txt_nama_dept" value="{{deptUser.namaDept}}" readonly>
         <div id="nik-feedback" class="alert d-none py-2 mt-2 mb-0" role="status" aria-live="polite"></div>
       </div>
-        </div>
-      <div class="form-group row">
-      <label for="inputEmail3" class="col-sm-2 col-form-label">Pilih Role</label>
-                <div class="col-md-3">
-                    <select id="txt_kd_role" name="txt_kd_role" class="form-control" required>
-                        <option value="">pilih Role</option>
-                        {% for dept in listRole %}
-                        <option value="{{dept.kodeDept}}" {% if deptUser.kdRole == dept.kodeDept %}selected{% endif %}>{{dept.namaDept}}</option>
-                        {% endfor %}
-                    </select>
-                </div>
+    </div>
+    <div class="form-group row">
+      <label for="txt_kd_role" class="col-sm-2 col-form-label">Pilih Role</label>
+      <div class="col-md-3">
+        <select id="txt_kd_role" name="txt_kd_role" class="form-control" required{% if not is_admin %} disabled{% endif %}>
+          <option value="">pilih Role</option>
+          {% for dept in listRole %}
+          <option value="{{dept.kodeDept}}" {% if deptUser.kdRole == dept.kodeDept %}selected{% endif %}>{{dept.namaDept}}</option>
+          {% endfor %}
+        </select>
       </div>
-      <button type="button" class="btn btn-success" onclick="simpan()">Simpan</button>
-  </form>
-  <script>
-      function simpan(){
+    </div>
+    {% if is_admin %}
+    <button type="button" class="btn btn-success" onclick="simpan()">Simpan</button>
+    {% else %}
+    <p class="text-muted small mb-0">Perubahan role hanya dapat dilakukan oleh Admin.</p>
+    {% endif %}
+</form>
+<script>
+  function simpan(){
     Swal.fire({
-            title: 'Apa Anda Yakin ? ',
-            type: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Ya',
-            cancelButtonText: 'Batal'
-          }).then((result) => {
-            if (result.value) {
-              //document.getElementById("myForm").submit();
-          var formdata = new FormData(document.getElementById('myForm'));
-          $.ajax({
-              url: 'simpan/',  // Endpoint API untuk menyisipkan data tercentang
-              type: 'POST',  // Jenis request
-              data: formdata,  // Data yang dikirimkan
-              processData: false,  // Jangan proses data form (karena pakai FormData)
-              contentType: false,
-              headers: {
-                  'X-CSRFToken': $('meta[name="csrf-token"]').attr('content')  // Pastikan CSRF Token ada di header
-              },
-              success: function(response) {
-                  //console.log(response);  // Menampilkan respons dari server
-              if (typeof response === 'string') {
-                      response = JSON.parse(response);
-                  }
-                  Swal.fire({
+      title: 'Apa Anda Yakin ? ',
+      type: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#3085d6',
+      cancelButtonColor: '#d33',
+      confirmButtonText: 'Ya',
+      cancelButtonText: 'Batal'
+    }).then((result) => {
+      if (result.value) {
+        var formdata = new FormData(document.getElementById('myForm'));
+        $.ajax({
+          url: 'simpan/',
+          type: 'POST',
+          data: formdata,
+          processData: false,
+          contentType: false,
+          headers: {
+            'X-CSRFToken': $('meta[name="csrf-token"]').attr('content')
+          },
+          success: function(response) {
+            if (typeof response === 'string') {
+              response = JSON.parse(response);
+            }
+            Swal.fire({
               title: response.title,
               text: response.message,
-              type: response.status 
-              }).then(() => {
-                  if (response.status === "success") {
-                      location.reload();
-                  }
-              });
-              },
-              error: function(xhr, status, error) {
-                  console.error(error);  // Menangani kesalahan
-                  console.error("Error Status:", status);
-                  console.error("Error Message:", error);
-                  console.error("Response Text:", xhr.responseText);
+              type: response.status
+            }).then(() => {
+              if (response.status === "success") {
+                location.reload();
               }
-          });
-            }
-          })  
+            });
+          },
+          error: function(xhr, status, error) {
+            console.error("Error Status:", status);
+            console.error("Error Message:", error);
+            console.error("Response Text:", xhr.responseText);
+            var res = xhr.responseJSON || {};
+            Swal.fire(res.title || 'Gagal', res.message || 'Terjadi kesalahan saat menyimpan.', 'error');
+          }
+        });
+      }
+    })
   }
 
   (function () {
@@ -132,4 +135,4 @@
       }
     });
   })();
-  </script>
+</script>
