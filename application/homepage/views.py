@@ -1,7 +1,7 @@
 from functools import wraps
 import io
 import mimetypes
-from flask import abort, flash, json, render_template, request, Blueprint, session, jsonify, send_file
+from flask import abort, flash, json, redirect, render_template, request, Blueprint, session, jsonify, send_file, url_for
 from werkzeug.utils import secure_filename
 from . import transaction
 
@@ -59,6 +59,15 @@ def main():
 
 
 @dashboard_ap.route('/data-master/')
+@login_required
+def dataMasterLama():
+    # URL lama: halaman Data Master sekarang tampil sebagai menu Workplan
+    return redirect(url_for('pms_v2.dataMaster'))
+
+
+# Menu "Workplan" di fis_ms_page mengarah ke /workplan/; isinya halaman Data Master.
+# Template workplan.html lama (simulasi) tidak dipakai lagi.
+@dashboard_ap.route('/workplan/')
 @login_required
 def dataMaster():
     context = {
@@ -196,12 +205,6 @@ def reviewPengajuan():
 def simpanReviewPengajuan():
     result = transaction.SimpanReview(request.get_json(silent=True) or {}, session['nik_portal'])
     return jsonify(result), (200 if result['status'] == 'success' else 400)
-
-
-@dashboard_ap.route('/workplan/')
-@login_required
-def workplan():
-    return render_template('workplan.html')
 
 
 @dashboard_ap.route('/login', methods=['POST', 'GET'])
