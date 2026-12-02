@@ -39,6 +39,14 @@
     [class*=sidebar-dark-] .nav-header { color: #a3abb3; } /* 4.9:1 di atas #343a40 */
     /* Footer sidebar bawaan AdminLTE tingginya 4rem; padding bawaan .85rem membuat nav-link (2.5rem) meluber */
     .layout-fixed .main-sidebar-custom .sidebar-custom { padding: .75rem .5rem; }
+    .sidebar-dark-primary .sidebar-custom .nav-sidebar > .nav-item > .logout-link,
+    .sidebar-dark-primary .sidebar-custom .nav-sidebar > .nav-item > .logout-link .nav-icon { color: #fff; }
+    .sidebar-dark-primary .sidebar-custom .nav-sidebar > .nav-item > .logout-link { background-color: #dc3545; }
+    .sidebar-dark-primary .sidebar-custom .nav-sidebar > .nav-item > .logout-link:hover,
+    .sidebar-dark-primary .sidebar-custom .nav-sidebar > .nav-item > .logout-link:focus-visible {
+      background-color: #bd2130;
+      color: #fff;
+    }
   </style>
 </head>
 <body class="hold-transition  sidebar-mini layout-fixed layout-navbar-fixed layout-footer-fixed">
@@ -94,7 +102,7 @@
     <div class="sidebar-custom">
       <ul class="nav nav-pills nav-sidebar flex-column">
         <li class="nav-item">
-          <a href="/logout/" class="nav-link">
+          <a href="/logout/" class="nav-link logout-link">
             <i class="nav-icon fas fa-sign-out-alt"></i>
             <p>Logout</p>
           </a>
