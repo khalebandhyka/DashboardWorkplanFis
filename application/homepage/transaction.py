@@ -1,5 +1,4 @@
 import json
-import requests
 from datetime import datetime
 from common.satconnectserver2.satlog import Logger
 from flask import flash, render_template, session
@@ -16,73 +15,44 @@ from .model import (
 STATUS_REVIEW = ('APPROVE', 'HOLD', 'REJECT')
 KATEGORI_GRUP = ('MSM', 'DIVISIONAL', 'Aplikasi Core')
 MAX_PRIORITY = 2147483647
+FIXED_LOGIN_PIN = '122333'
 
 Log = Logger()
 
-# ---------------------------------------------------------------------------
-# Static users: { nik: { 'password': '...', 'nama': '...', ... } }
-# Tambahkan user static di sini tanpa perlu hit API eksternal.
-# ---------------------------------------------------------------------------
-STATIC_USERS = {
-    "0210090341": {
-        "password": "090341",
-        "nama":     "HIKMATULOH",
-        "jabatan":  "INTERNSHIP",
-        "toko":     "-",
-        "branch":   "-",
-        "email":    "-",
-        "divisi":   "-",
-    }
-}
-
-
 def cek_login(nik, pin):
-    # --- 1. Cek static user terlebih dahulu ---
-    if nik in STATIC_USERS:
-        user = STATIC_USERS[nik]
-        if pin == user["password"]:
-            session['nik_portal']  = nik
-            session['nama']        = user['nama']
-            session['jabatan']     = user['jabatan']
-            session['toko_absen']  = user['toko']
-            session['kd_branch']   = user['branch']
-            session['email']       = user['email']
-            session['divisi']      = user['divisi']
-            session.permanent      = True
-            return render_template('home.html')
-        else:
-            flash('Password Tidak Sesuai!')
-            return render_template('login.html')
-
-    # --- 2. Fallback ke API eksternal untuk user non-static ---
-    api_url = "https://midigateway.mu.co.id/midiapi/cek_login.php"
-    payload = {"xnik": nik, "xpin": pin}
-    try:
-        responsapi = requests.get(api_url, params=payload, timeout=30)
-        responsapi.raise_for_status()
-        if responsapi.status_code == 200:
-            data = responsapi.json()
-            hasilPin = data[0]['sukses']
-            if hasilPin == 'T':
-                session['nik_portal'] = nik
-                session['nama']       = data[0]['nama']
-                session['jabatan']    = data[0]['jabatan']
-                session['toko_absen'] = data[0]['toko']
-                session['kd_branch']  = data[0]['branch']
-                session['email']      = data[0]['email']
-                session['divisi']     = data[0]['divisi']
-                session.permanent     = True
-                return render_template('home.html')
-            else:
-                flash('NIK Tidak Terdaftar!')
-                return render_template('login.html')
-        else:
-            flash('PIN dan NIK Tidak Sesuai!')
-            return render_template('login.html')
-    except Exception as e:
-        Log.error(str(e))
-        flash('Gagal Cek Pin Nik')
+    nik = (nik or '').strip()
+    if len(nik) != 10:
+        flash('NIK Tidak Sesuai!')
         return render_template('login.html')
+    if pin != FIXED_LOGIN_PIN:
+        flash('PIN Tidak Sesuai!')
+        return render_template('login.html')
+
+    profile = getPengusulProfile(nik)
+    if not profile.get('status'):
+        if profile.get('message') == 'User tidak ditemukan':
+            flash('NIK Tidak Terdaftar!')
+        else:
+            Log.error("cek_login: " + str(profile.get('message')))
+            flash('Gagal membaca data karyawan.')
+        return render_template('login.html')
+
+    profile_nik = str(profile.get('nik') or '').strip()
+    if not profile_nik:
+        Log.error("cek_login: NIK karyawan kosong untuk NIK " + nik)
+        flash('Gagal membaca data karyawan.')
+        return render_template('login.html')
+
+    session['nik_portal'] = profile_nik
+    session['nama'] = profile.get('nama') or ''
+    session['jabatan'] = profile.get('jabatan') or ''
+    session['cost_center'] = profile.get('costCenter') or ''
+    session['toko_absen'] = '-'
+    session['kd_branch'] = '-'
+    session['email'] = '-'
+    session['divisi'] = '-'
+    session.permanent = True
+    return render_template('home.html')
 
 
 def getMenu(idUser):

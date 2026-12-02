@@ -194,7 +194,7 @@ def get_nama_user_model(param):
 def get_pengusul_profile_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
-        sql = """select nama, coalesce(cost_center, ''), coalesce(jabatan, '')
+        sql = """select nik, nama, coalesce(jabatan, ''), coalesce(cost_center, '')
                  from karyawan_all
                  where nik=%(nik)s"""
         data = conn.selectData(sql, param)
@@ -202,9 +202,10 @@ def get_pengusul_profile_model(param):
         if data and data.get('status') and data.get('data'):
             return {
                 'status': True,
-                'nama': data['data'][0][0],
-                'costCenter': data['data'][0][1],
+                'nik': data['data'][0][0],
+                'nama': data['data'][0][1],
                 'jabatan': data['data'][0][2],
+                'costCenter': data['data'][0][3],
             }
         return {'status': False, 'message': 'User tidak ditemukan'}
     except Exception as e:
