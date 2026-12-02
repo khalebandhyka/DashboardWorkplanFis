@@ -14,6 +14,39 @@
   .draft-modal .modal-dialog {
     max-width: 920px;
   }
+  .submission-view-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    margin-bottom: 1.25rem;
+  }
+  .submission-view-choice {
+    align-items: center;
+    background: #fff;
+    border: 1px solid #ced4da;
+    border-radius: .75rem;
+    color: #495057;
+    display: flex;
+    font-weight: 600;
+    gap: .75rem;
+    justify-content: space-between;
+    min-width: 210px;
+    padding: .7rem 1rem;
+    transition: background-color .15s, border-color .15s, color .15s;
+  }
+  .submission-view-choice:hover {
+    border-color: #007bff;
+    color: #0056b3;
+  }
+  .submission-view-choice.active {
+    background: #007bff;
+    border-color: #007bff;
+    color: #fff;
+  }
+  .submission-view-choice:focus-visible {
+    outline: 3px solid rgba(0, 123, 255, .3);
+    outline-offset: 2px;
+  }
 </style>
 
 <div class="row mt-3">
@@ -28,50 +61,67 @@
         </button>
       </div>
       <div class="card-body">
+        <div class="submission-view-choices" role="group" aria-label="Pilih tabel pengajuan">
+          <button type="button" class="submission-view-choice active" id="show-drafts"
+                  aria-controls="draft-panel" aria-pressed="true">
+            <span><i class="fas fa-file-alt mr-2" aria-hidden="true"></i>Tabel Draft</span>
+            <span class="badge badge-light">{{ listDraft|length }}</span>
+          </button>
+          <button type="button" class="submission-view-choice" id="show-monitoring"
+                  aria-controls="monitoring-panel" aria-pressed="false">
+            <span><i class="fas fa-clipboard-check mr-2" aria-hidden="true"></i>Monitoring Status Pengajuan</span>
+            <span class="badge badge-light">{{ listMonitoring|length }}</span>
+          </button>
+        </div>
+
         <div class="alert alert-secondary mb-3">
-          Simpan pengajuan yang belum siap sebagai Draft. Pengajuan yang sudah dikirim dapat dipantau pada tabel monitoring di bawah.
+          Simpan pengajuan yang belum siap sebagai Draft. Pengajuan yang sudah dikirim dapat dipantau melalui pilihan Monitoring Status Pengajuan.
         </div>
 
-        <h3 class="h5 font-weight-bold mb-3">Tabel Draft</h3>
-        <div class="table-responsive">
-          <table class="table table-bordered table-striped">
-            <thead>
-              <tr>
-                <th style="width: 55px;" class="text-center">No</th>
-                <th style="width: 250px;">Nomor Faktur</th>
-                <th>Nama Pengajuan</th>
-                <th>Nama Pengusul</th>
-                <th style="width: 120px;">Cost Center</th>
-                <th style="width: 90px;" class="text-center">Prioritas</th>
-                <th style="width: 170px;">Status</th>
-                <th style="width: 210px;" class="text-center">Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="draft-table-body"></tbody>
-          </table>
-          <p id="draft-empty" class="text-muted text-center mb-0">Belum ada pengajuan Draft.</p>
+        <div id="draft-panel" aria-labelledby="show-drafts">
+          <h3 class="h5 font-weight-bold mb-3">Tabel Draft</h3>
+          <div class="table-responsive">
+            <table class="table table-bordered table-striped">
+              <thead>
+                <tr>
+                  <th style="width: 55px;" class="text-center">No</th>
+                  <th style="width: 250px;">Nomor Faktur</th>
+                  <th>Nama Pengajuan</th>
+                  <th>Nama Pengusul</th>
+                  <th style="width: 120px;">Cost Center</th>
+                  <th style="width: 90px;" class="text-center">Prioritas</th>
+                  <th style="width: 170px;">Status</th>
+                  <th style="width: 210px;" class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="draft-table-body"></tbody>
+            </table>
+            <p id="draft-empty" class="text-muted text-center mb-0">Belum ada pengajuan Draft.</p>
+          </div>
         </div>
 
-        <hr class="my-4">
-
-        <h3 class="h5 font-weight-bold mb-3">Monitoring Status Pengajuan</h3>
-        <div class="table-responsive">
-          <table class="table table-bordered table-striped">
-            <thead>
-              <tr>
-                <th style="width: 55px;" class="text-center">No</th>
-                <th style="width: 250px;">Nomor Faktur</th>
-                <th>Nama Pengajuan</th>
-                <th>Nama Pengusul</th>
-                <th style="width: 140px;">Status</th>
-                <th style="width: 120px;" class="text-center">Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="monitoring-table-body"></tbody>
-          </table>
-          <p id="monitoring-empty" class="text-muted text-center mb-0">
-            Belum ada pengajuan yang sudah dikirim.
-          </p>
+        <div id="monitoring-panel" aria-labelledby="show-monitoring" hidden>
+          <h3 class="h5 font-weight-bold mb-3">Monitoring Status Pengajuan</h3>
+          <div class="table-responsive">
+            <table class="table table-bordered table-striped">
+              <thead>
+                <tr>
+                  <th style="width: 55px;" class="text-center">No</th>
+                  <th style="width: 250px;">Nomor Faktur</th>
+                  <th>Nama Pengajuan</th>
+                  <th>Deskripsi</th>
+                  <th>Nama Pengusul</th>
+                  <th style="width: 140px;">Status</th>
+                  <th>Catatan / Komentar PM</th>
+                  <th style="width: 120px;" class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="monitoring-table-body"></tbody>
+            </table>
+            <p id="monitoring-empty" class="text-muted text-center mb-0">
+              Belum ada pengajuan yang sudah dikirim.
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -207,10 +257,27 @@
     const invoiceNumberInput = document.getElementById('no-faktur');
     const invoiceNumberHelp = document.getElementById('no-faktur-help');
     const priorityCheckMessage = document.getElementById('priority-check-message');
+    const draftPanel = document.getElementById('draft-panel');
+    const monitoringPanel = document.getElementById('monitoring-panel');
+    const draftViewButton = document.getElementById('show-drafts');
+    const monitoringViewButton = document.getElementById('show-monitoring');
     let priorityCheckTimer = null;
     let priorityCheckVersion = 0;
     let drafts = JSON.parse(document.getElementById('draft-data').textContent);
     let monitoring = JSON.parse(document.getElementById('monitoring-data').textContent);
+
+    function showSubmissionView(view, updateHash) {
+      const showDrafts = view === 'drafts';
+      draftPanel.hidden = !showDrafts;
+      monitoringPanel.hidden = showDrafts;
+      draftViewButton.classList.toggle('active', showDrafts);
+      monitoringViewButton.classList.toggle('active', !showDrafts);
+      draftViewButton.setAttribute('aria-pressed', String(showDrafts));
+      monitoringViewButton.setAttribute('aria-pressed', String(!showDrafts));
+      if (updateHash) {
+        window.history.replaceState(null, '', showDrafts ? '#drafts' : '#monitoring');
+      }
+    }
 
     function countWords(value) {
       const trimmed = (value || '').trim();
@@ -312,6 +379,7 @@
         appendCell(row, String(index + 1), 'text-center');
         appendCell(row, item.noFaktur, 'text-nowrap');
         appendCell(row, item.namaSystem);
+        appendCell(row, item.deskripsi);
         appendCell(row, item.namaPengusul);
 
         const statusCell = document.createElement('td');
@@ -320,6 +388,7 @@
         badge.textContent = labels[item.status] || 'Pending';
         statusCell.appendChild(badge);
         row.appendChild(statusCell);
+        appendCell(row, item.catatanReview);
 
         const actionCell = document.createElement('td');
         actionCell.className = 'text-center';
@@ -552,6 +621,7 @@
         invoiceNumberHelp.textContent = 'Nomor faktur tetap untuk Draft ini.';
       }
       if (response.ok && reloadAfterSuccess) {
+        window.history.replaceState(null, '', '#drafts');
         setTimeout(function () { window.location.reload(); }, 500);
       }
       return { response: response, result: result };
@@ -560,10 +630,14 @@
     async function sendDraft(no, reloadOnFailure) {
       const { response, result } = await postJson('/pengajuan-system/draft/kirim/', { no: no });
       if (response.ok) {
+        window.history.replaceState(null, '', '#monitoring');
         window.location.reload();
       } else {
         alert(result.message);
-        if (reloadOnFailure) window.location.reload();
+        if (reloadOnFailure) {
+          window.history.replaceState(null, '', '#drafts');
+          window.location.reload();
+        }
       }
     }
 
@@ -610,6 +684,8 @@
     }
 
     document.getElementById('open-add-pengajuan').addEventListener('click', function () { openModal(null); });
+    draftViewButton.addEventListener('click', function () { showSubmissionView('drafts', true); });
+    monitoringViewButton.addEventListener('click', function () { showSubmissionView('monitoring', true); });
     document.getElementById('simpan-draft').addEventListener('click', saveDraft);
     document.getElementById('kirim-pengajuan').addEventListener('click', function () {
       const no = draftNoInput.value;
@@ -639,6 +715,7 @@
 
     renderDrafts();
     renderMonitoring();
+    showSubmissionView(window.location.hash === '#monitoring' ? 'monitoring' : 'drafts', false);
   })();
 </script>
 {% endblock content %}
