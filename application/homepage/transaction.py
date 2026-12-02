@@ -7,7 +7,8 @@ from .model import (
     get_nama_user_model, getMenu_model, getRole_model,
     SimpanRole_model, getUserAkses_model, get_pengusul_profile_model,
     getReviewPengajuan_model, getPicFis_model, getJenisAplikasi_model, SimpanReview_model,
-    getDraftPengajuan_model, getDraftFiles_model, getWorkplanFile_model,
+    getDraftPengajuan_model, getMonitoringPengajuan_model,
+    getDraftFiles_model, getWorkplanFile_model,
     cekPrioritasPengajuan_model, simpanDraftPengajuan_model,
     kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model
 )
@@ -399,6 +400,46 @@ def getDraftPengajuan(nik):
         item['dokumen'] = '; '.join(
             name for name in (item['flowchartName'], item['dataExcelName']) if name
         )
+    return hasil
+
+
+def getMonitoringPengajuan(nik):
+    data = getMonitoringPengajuan_model({'nik': nik})
+    if not data.get('status'):
+        Log.error("getMonitoringPengajuan: " + str(data.get('msg') or data.get('message')))
+        return []
+
+    keys = (
+        'no', 'noFaktur', 'namaSystem', 'deskripsi', 'namaPengusul', 'statusReview',
+        'catatanReview', 'prioritas', 'legacyDokumen',
+        'flowchartFileId', 'flowchartName', 'dataExcelFileId', 'dataExcelName',
+    )
+    status_map = {
+        'APPROVE': 'APPROVED',
+        'HOLD': 'HOLD',
+        'REJECT': 'REJECTED',
+    }
+    hasil = []
+    for row in data['data']:
+        item = dict(zip(keys, row))
+        item['no'] = int(item['no'])
+        item['prioritas'] = int(item['prioritas']) if item['prioritas'] is not None else None
+        item['status'] = status_map.get(
+            (item['statusReview'] or '').strip().upper(),
+            'PENDING',
+        )
+        item['flowchartFileId'] = (
+            int(item['flowchartFileId']) if item['flowchartFileId'] is not None else None
+        )
+        item['dataExcelFileId'] = (
+            int(item['dataExcelFileId']) if item['dataExcelFileId'] is not None else None
+        )
+        item['flowchartName'] = item['flowchartName'] or ''
+        item['dataExcelName'] = item['dataExcelName'] or ''
+        item['dokumen'] = '; '.join(
+            name for name in (item['flowchartName'], item['dataExcelName']) if name
+        )
+        hasil.append(item)
     return hasil
 
 

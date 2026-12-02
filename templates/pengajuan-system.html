@@ -29,9 +29,10 @@
       </div>
       <div class="card-body">
         <div class="alert alert-secondary mb-3">
-          Tabel ini hanya menampilkan pengajuan berstatus <strong>Draft</strong>. Pengajuan yang dikirim akan berpindah ke halaman Review Pengajuan.
+          Simpan pengajuan yang belum siap sebagai Draft. Pengajuan yang sudah dikirim dapat dipantau pada tabel monitoring di bawah.
         </div>
 
+        <h3 class="h5 font-weight-bold mb-3">Tabel Draft</h3>
         <div class="table-responsive">
           <table class="table table-bordered table-striped">
             <thead>
@@ -49,6 +50,28 @@
             <tbody id="draft-table-body"></tbody>
           </table>
           <p id="draft-empty" class="text-muted text-center mb-0">Belum ada pengajuan Draft.</p>
+        </div>
+
+        <hr class="my-4">
+
+        <h3 class="h5 font-weight-bold mb-3">Monitoring Status Pengajuan</h3>
+        <div class="table-responsive">
+          <table class="table table-bordered table-striped">
+            <thead>
+              <tr>
+                <th style="width: 55px;" class="text-center">No</th>
+                <th style="width: 250px;">Nomor Faktur</th>
+                <th>Nama Pengajuan</th>
+                <th>Nama Pengusul</th>
+                <th style="width: 140px;">Status</th>
+                <th style="width: 120px;" class="text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="monitoring-table-body"></tbody>
+          </table>
+          <p id="monitoring-empty" class="text-muted text-center mb-0">
+            Belum ada pengajuan yang sudah dikirim.
+          </p>
         </div>
       </div>
     </div>
@@ -169,6 +192,7 @@
 </div>
 
 <script type="application/json" id="draft-data">{{ listDraft|tojson }}</script>
+<script type="application/json" id="monitoring-data">{{ listMonitoring|tojson }}</script>
 <script>
   (function () {
     const MAX_SYSTEM_NAME_WORDS = 75;
@@ -186,6 +210,7 @@
     let priorityCheckTimer = null;
     let priorityCheckVersion = 0;
     let drafts = JSON.parse(document.getElementById('draft-data').textContent);
+    let monitoring = JSON.parse(document.getElementById('monitoring-data').textContent);
 
     function countWords(value) {
       const trimmed = (value || '').trim();
@@ -265,6 +290,52 @@
       });
     }
 
+    function renderMonitoring() {
+      const body = document.getElementById('monitoring-table-body');
+      body.replaceChildren();
+      document.getElementById('monitoring-empty').hidden = monitoring.length > 0;
+      const labels = {
+        APPROVED: 'Approved',
+        PENDING: 'Pending',
+        HOLD: 'Hold',
+        REJECTED: 'Rejected'
+      };
+      const badgeClasses = {
+        APPROVED: 'badge-success',
+        PENDING: 'badge-secondary',
+        HOLD: 'badge-warning',
+        REJECTED: 'badge-danger'
+      };
+
+      monitoring.forEach(function (item, index) {
+        const row = document.createElement('tr');
+        appendCell(row, String(index + 1), 'text-center');
+        appendCell(row, item.noFaktur, 'text-nowrap');
+        appendCell(row, item.namaSystem);
+        appendCell(row, item.namaPengusul);
+
+        const statusCell = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = 'badge ' + (badgeClasses[item.status] || 'badge-secondary');
+        badge.textContent = labels[item.status] || 'Pending';
+        statusCell.appendChild(badge);
+        row.appendChild(statusCell);
+
+        const actionCell = document.createElement('td');
+        actionCell.className = 'text-center';
+        if (item.status === 'REJECTED') {
+          const editButton = document.createElement('button');
+          editButton.type = 'button';
+          editButton.className = 'btn btn-sm btn-outline-primary';
+          editButton.innerHTML = '<i class="fas fa-edit"></i> Revisi';
+          editButton.addEventListener('click', function () { openModal(item); });
+          actionCell.appendChild(editButton);
+        }
+        row.appendChild(actionCell);
+        body.appendChild(row);
+      });
+    }
+
     function resetModal() {
       priorityCheckVersion += 1;
       if (priorityCheckTimer) clearTimeout(priorityCheckTimer);
@@ -301,10 +372,11 @@
     function openModal(draft) {
       resetModal();
       if (draft) {
+        const isRejected = draft.status === 'REJECTED';
         draftNoInput.value = draft.no;
         invoiceNumberInput.value = draft.noFaktur || '';
         invoiceNumberHelp.textContent = draft.noFaktur
-          ? 'Nomor faktur tetap untuk Draft ini.'
+          ? (isRejected ? 'Nomor faktur tetap untuk pengajuan ini.' : 'Nomor faktur tetap untuk Draft ini.')
           : 'Nomor faktur akan dibuat saat Draft pertama kali disimpan.';
         document.getElementById('draft-dokumen').value = draft.dokumen || '';
         systemNameInput.value = draft.namaSystem || '';
@@ -320,9 +392,14 @@
           document.getElementById('legacy-file-warning').hidden = false;
           document.getElementById('legacy-file-names').textContent = draft.legacyDokumen;
         }
-        document.getElementById('pengajuan-modal-title').textContent = 'Edit Pengajuan Draft';
-        status.className = 'alert alert-info mt-3';
-        status.textContent = 'Edit data Draft, lalu simpan perubahan atau kirim untuk review.';
+        document.getElementById('pengajuan-modal-title').textContent = isRejected
+          ? 'Revisi Pengajuan Ditolak'
+          : 'Edit Pengajuan Draft';
+        status.className = 'alert ' + (isRejected ? 'alert-warning' : 'alert-info') + ' mt-3';
+        status.textContent = isRejected
+          ? 'Perbaiki pengajuan yang ditolak. Simpan Draft untuk melanjutkan nanti atau Validasi & Kirim untuk mengajukan ulang.'
+            + (draft.catatanReview ? ' Catatan reviewer: ' + draft.catatanReview : '')
+          : 'Edit data Draft, lalu simpan perubahan atau kirim untuk review.';
       }
       $('#pengajuan-modal').modal('show');
       updateWordCounts();
@@ -480,12 +557,13 @@
       return { response: response, result: result };
     }
 
-    async function sendDraft(no) {
+    async function sendDraft(no, reloadOnFailure) {
       const { response, result } = await postJson('/pengajuan-system/draft/kirim/', { no: no });
       if (response.ok) {
         window.location.reload();
       } else {
         alert(result.message);
+        if (reloadOnFailure) window.location.reload();
       }
     }
 
@@ -537,7 +615,12 @@
       const no = draftNoInput.value;
       if (no) {
         saveDraft(false).then(function (saved) {
-          if (saved.response.ok) sendDraft(Number(no));
+          if (saved.response.ok) {
+            const isRejected = monitoring.some(function (item) {
+              return item.no === Number(no) && item.status === 'REJECTED';
+            });
+            sendDraft(Number(no), isRejected);
+          }
         });
       } else {
         status.className = 'alert alert-warning mt-3';
@@ -555,6 +638,7 @@
     });
 
     renderDrafts();
+    renderMonitoring();
   })();
 </script>
 {% endblock content %}

@@ -241,6 +241,32 @@ def getDraftPengajuan_model(param):
         return {'status': False, 'message': 'Failed to retrieve data'}
 
 
+def getMonitoringPengajuan_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        sql = """select p.no, p.no_faktur, p.deskripsi, p.keterangan, p.nama_pengusul,
+                        p.status_review, p.catatan_review, p.prioritas_user, p.nm_file_upload,
+                        flow.id, flow.nama_file, pendukung.id, pendukung.nama_file
+                 from fis_workplan_dtl p
+                 left join file_workplan flow
+                   on flow.pengajuan_id=p.no
+                  and flow.kategori='FLOWCHART'
+                  and flow.uploaded_by=p.nik_pengusul
+                 left join file_workplan pendukung
+                   on pendukung.pengajuan_id=p.no
+                  and pendukung.kategori='DATA_PENDUKUNG'
+                  and pendukung.uploaded_by=p.nik_pengusul
+                 where p.nik_pengusul=%(nik)s
+                   and p.status_review is distinct from 'DRAFT'
+                 order by p.no desc"""
+        data = conn.selectData(sql, param)
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="getMonitoringPengajuan_model: " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
 def getDraftFiles_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
@@ -319,6 +345,7 @@ def simpanDraftPengajuan_model(param):
                          where exists (
                              select 1 from public.fis_workplan_dtl
                              where no=%(no)s and nik_pengusul=%(nik)s and no_faktur is null
+                               and status_review in ('DRAFT', 'REJECT')
                          )
                          on conflict (tahun)
                          do update set nomor_terakhir=public.fis_workplan_faktur_seq.nomor_terakhir + 1
@@ -334,9 +361,10 @@ def simpanDraftPengajuan_model(param):
                                      '/SD/MUI-FIS/SZ01/' || tahun::text
                               from next_faktur)
                          ),
-                         status_review='DRAFT',
+                         status_review='DRAFT', catatan_review=NULL, u_review=NULL, tgl_review=NULL,
                          tgl_input=coalesce(tgl_input, now())
                      where no=%(no)s and nik_pengusul=%(nik)s
+                       and status_review in ('DRAFT', 'REJECT')
                      returning no, no_faktur"""
         else:
             sql = """with next_faktur as (
@@ -356,9 +384,16 @@ def simpanDraftPengajuan_model(param):
                      from next_faktur
                      returning no, no_faktur"""
         data = conn.selectData(sql, param)
-        if not data.get('status') or not data.get('data'):
+        if not data.get('status'):
             conn.close()
             return {'status': 'error', 'message': 'Draft gagal disimpan.', 'title': 'Gagal'}
+        if not data.get('data'):
+            conn.close()
+            return {
+                'status': 'error',
+                'message': 'Pengajuan tidak ditemukan atau tidak dapat diedit.',
+                'title': 'Gagal',
+            }
         pengajuan_id = data['data'][0][0]
         no_faktur = data['data'][0][1]
 
