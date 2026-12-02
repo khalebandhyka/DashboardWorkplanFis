@@ -78,6 +78,9 @@
   .rv-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
              padding: .75rem 1.25rem; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
   .rv-foot .pagination { margin: 0; }
+  .rv-foot-left { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; }
+  .rv-size { display: flex; align-items: center; gap: .5rem; font-weight: 400; }
+  .rv-size select { width: auto; border-color: var(--line); }
   .rv-foot .page-link { color: var(--text); border-color: var(--line); min-width: 34px; text-align: center; }
   .rv-foot .page-item.active .page-link { background: #007bff; border-color: #007bff; color: #fff; }
 
@@ -224,7 +227,14 @@
     </div>
 
     <div class="rv-foot">
-      <span id="rv-info"></span>
+      <div class="rv-foot-left">
+        <span id="rv-info"></span>
+        <label class="rv-size mb-0">Baris per halaman
+          <select id="rv-size" class="custom-select custom-select-sm">
+            <option value="10">10</option><option value="25">25</option><option value="50">50</option>
+          </select>
+        </label>
+      </div>
       <nav aria-label="Halaman"><ul class="pagination pagination-sm" id="rv-pager"></ul></nav>
     </div>
   </div>
@@ -394,7 +404,11 @@
 <script type="application/json" id="rv-data">{{ listPengajuan|tojson }}</script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-  var PAGE_SIZE = 20;
+  // Jumlah baris per halaman: pilihan user diingat di browser (localStorage bisa diblokir, maka try/catch)
+  var SIZE_KEY = 'rv-page-size', pageSize = 25;
+  try { var saved = Number(localStorage.getItem(SIZE_KEY)); if ([10, 25, 50].indexOf(saved) !== -1) pageSize = saved; } catch (e) {}
+  // Halaman dibaca dari ?page= agar refresh / kembali dari halaman lain tidak balik ke halaman 1
+  var urlPage = parseInt(new URLSearchParams(location.search).get('page'), 10);
   var STATUS_LABEL = { PENDING: 'Pending', APPROVE: 'Disetujui', HOLD: 'Hold', REJECT: 'Ditolak' };
   var items = JSON.parse(document.getElementById('rv-data').textContent);
   var byNo = {};
@@ -404,7 +418,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   items.forEach(function (p) { byNo[p.no] = p; p._search = searchText(p); });
 
-  var state = { status: 'ALL', q: '', dept: '', jenis: '', grup: '', pic: '', jproject: '', page: 1 };
+  var state = { status: 'ALL', q: '', dept: '', jenis: '', grup: '', pic: '', jproject: '', page: urlPage > 0 ? urlPage : 1 };
   var el = {
     body: document.getElementById('rv-body'), info: document.getElementById('rv-info'),
     shown: document.getElementById('rv-shown'), pager: document.getElementById('rv-pager'),
@@ -487,10 +501,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function render() {
     var list = items.filter(function (p) { return matches(p, false); });
-    var totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    var totalPages = Math.max(1, Math.ceil(list.length / pageSize));
     state.page = Math.min(state.page, totalPages);
-    var start = (state.page - 1) * PAGE_SIZE;
-    var pageItems = list.slice(start, start + PAGE_SIZE);
+    var start = (state.page - 1) * pageSize;
+    var pageItems = list.slice(start, start + pageSize);
+    var url = new URL(location.href);
+    if (state.page > 1) url.searchParams.set('page', state.page); else url.searchParams.delete('page');
+    history.replaceState(null, '', url);
 
     el.body.replaceChildren();
     if (!pageItems.length) {
@@ -574,7 +591,24 @@ document.addEventListener('DOMContentLoaded', function () {
     e.preventDefault();
     state.page = Number(a.dataset.page);
     render();
+    scrollToTable();
   });
+  var sizeSel = document.getElementById('rv-size');
+  sizeSel.value = String(pageSize);
+  sizeSel.addEventListener('change', function () {
+    // Pertahankan baris teratas yang sedang dilihat saat ukuran halaman berubah
+    var first = (state.page - 1) * pageSize;
+    pageSize = Number(sizeSel.value);
+    state.page = Math.floor(first / pageSize) + 1;
+    try { localStorage.setItem(SIZE_KEY, pageSize); } catch (e) {}
+    render();
+  });
+  // Pindah halaman dari pager di bawah: bawa layar ke atas tabel (dikurangi tinggi navbar fixed)
+  var card = document.querySelector('.rv-card');
+  function scrollToTable() {
+    var top = card.getBoundingClientRect().top + window.pageYOffset - 70;
+    if (window.pageYOffset > top) window.scrollTo(0, top);
+  }
 
   // ---------- Modal review ----------
   var form = document.getElementById('rv-form');
