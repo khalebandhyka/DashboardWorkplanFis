@@ -493,7 +493,7 @@ def getReviewPengajuan_model():
                     kategori, kategori_grup, prioritas_user, status_review, catatan_review,
                     pic_fis, no_sr, jenis_project, keterangan, u_review,
                     to_char(tgl_review, 'DD Mon YYYY HH24:MI'), pic_it, programmer,
-                    kapasitas_modul, to_char(jadwal_develove, 'YYYY-MM'), to_char(jadwal_develove2, 'YYYY-MM')
+                    kapasitas_modul
              from fis_workplan_dtl
              where coalesce(status_review, '') <> 'DRAFT'
              order by (status_review is not null), prioritas_user nulls last, no desc"""
@@ -591,7 +591,7 @@ def SimpanReview_model(param):
         sql = """UPDATE public.fis_workplan_dtl
                  SET status_review=%(status)s, catatan_review=%(catatan)s, kategori=%(jenis)s,
                      kategori_grup=%(grup)s, pic_fis=%(pic)s, pic_it=%(picIt)s, programmer=%(programmer)s,
-                     kapasitas_modul=%(kapasitas)s, jadwal_develove=%(devMulai)s, jadwal_develove2=%(devSelesai)s,
+                     kapasitas_modul=%(kapasitas)s, jenis_project=%(jenisProject)s, no_sr=%(noSr)s,
                      u_review=%(nikUser)s, tgl_review=now()
                  WHERE no=%(no)s
                  RETURNING no, to_char(tgl_review, 'DD Mon YYYY HH24:MI')"""

@@ -216,7 +216,7 @@ def getReviewPengajuan():
     keys = ('no', 'noFaktur', 'deskripsi', 'nikPengusul', 'namaPengusul', 'dept', 'costCenter',
             'jenisAplikasi', 'kategoriGrup', 'prioritas', 'status', 'catatan',
             'pic', 'noSr', 'jenisProject', 'keterangan', 'uReview', 'tglReview', 'picIt', 'programmer',
-            'kapasitas', 'devMulai', 'devSelesai')
+            'kapasitas')
     hasil = []
     for row in data['data']:
         x = dict(zip(keys, row))
@@ -291,8 +291,8 @@ def SimpanReview(form, idUser):
     pic_it     = (form.get('picIt') or '').strip()
     programmer = (form.get('programmer') or '').strip()
     kapasitas_raw = str(form.get('kapasitas') if form.get('kapasitas') is not None else '').strip()
-    dev_mulai     = (form.get('devMulai') or '').strip()
-    dev_selesai   = (form.get('devSelesai') or '').strip()
+    jenis_project = (form.get('jenisProject') or '').strip()
+    no_sr         = (form.get('noSr') or '').strip()
 
     errors = []
     kapasitas = None
@@ -303,11 +303,8 @@ def SimpanReview(form, idUser):
             kapasitas = -1
         if not (0 < kapasitas <= 9999):
             errors.append('Kapasitas modul harus angka lebih dari 0.')
-    mulai, selesai = _bulan(dev_mulai), _bulan(dev_selesai)
-    if (dev_mulai and not mulai) or (dev_selesai and not selesai):
-        errors.append('Format jadwal dev tidak valid.')
-    elif mulai and selesai and selesai < mulai:
-        errors.append('Jadwal dev selesai tidak boleh sebelum jadwal mulai.')
+    if jenis_project not in ('Planned', 'Unplanned'):
+        errors.append('Jenis project wajib dipilih (Planned atau Unplanned).')
     if status not in STATUS_REVIEW:
         errors.append('Status keputusan wajib dipilih.')
     if grup not in KATEGORI_GRUP:
@@ -317,9 +314,11 @@ def SimpanReview(form, idUser):
     if pic not in [p['nama'] for p in getPicFis()]:
         errors.append('PIC FIS tidak valid.')
     if status in ('HOLD', 'REJECT') and not catatan:
-        errors.append('Catatan wajib diisi untuk keputusan Hold atau Reject.')
+        errors.append('Catatan wajib diisi untuk keputusan Hold atau Tolak.')
     if len(catatan) > 2000:
         errors.append('Catatan maksimal 2000 karakter.')
+    if len(no_sr) > 500:
+        errors.append('No. SR maksimal 500 karakter.')
     if len(pic_it) > 50 or len(programmer) > 50:
         errors.append('PIC IT dan Programmer maksimal 50 karakter.')
     if errors:
@@ -329,16 +328,9 @@ def SimpanReview(form, idUser):
         'no': no, 'status': status, 'catatan': catatan or None,
         'jenis': jenis, 'grup': grup, 'pic': pic, 'nikUser': idUser,
         'picIt': pic_it or None, 'programmer': programmer or None,
-        'kapasitas': kapasitas, 'devMulai': mulai, 'devSelesai': selesai,
+        'kapasitas': kapasitas, 'jenisProject': jenis_project,
+        'noSr': no_sr or None,
     })
-
-
-def _bulan(val):
-    """'YYYY-MM' dari input bulan -> tanggal 1 bulan itu (format kolom jadwal yang sudah ada); None jika kosong/tidak valid."""
-    try:
-        return datetime.strptime(val, '%Y-%m').date() if val else None
-    except ValueError:
-        return None
 
 
 def HapusUser(nik):
