@@ -11,9 +11,16 @@ PRIORITY_CONFLICT_SQL = """select exists (
     where upper(btrim(cost_centre))=upper(btrim(%(costCenter)s))
       and prioritas_user=%(prioritas)s
       and status_review is distinct from 'REJECT'
+) or exists (
+    select 1
+    from public.penampung_pengajuan
+    where upper(btrim(cost_centre))=upper(btrim(%(costCenter)s))
+      and prioritas_user=%(prioritas)s
+      and status_review <> 'REJECT'
+      and status_sinkronisasi='BELUM'
       and not (
           %(no)s::numeric is not null
-          and no=%(no)s::numeric
+          and id=%(no)s::numeric
           and nik_pengusul=%(nik)s
           and status_review='DRAFT'
       )
@@ -337,12 +344,13 @@ def cekPrioritasPengajuan_model(param):
 def getDraftPengajuan_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
-        sql = """select no, no_faktur, deskripsi, nama_pengusul, cost_centre,
+        sql = """select id, no_faktur, deskripsi, nama_pengusul, cost_centre,
                         prioritas_user, tgl_input, nik_pengusul, dept_pengaju,
-                        keterangan, nm_file_upload
-                 from fis_workplan_dtl
-                 where status_review='DRAFT' and nik_pengusul=%(nik)s
-                 order by no desc"""
+                        keterangan, NULL::text as nm_file_upload
+                 from public.penampung_pengajuan
+                 where status_review='DRAFT' and status_sinkronisasi='BELUM'
+                   and nik_pengusul=%(nik)s
+                 order by id desc"""
         data = conn.selectData(sql, param)
         conn.close()
         return data
@@ -354,21 +362,20 @@ def getDraftPengajuan_model(param):
 def getMonitoringPengajuan_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
-        sql = """select p.no, p.no_faktur, p.deskripsi, p.keterangan, p.nama_pengusul,
-                        p.status_review, p.catatan_review, p.prioritas_user, p.nm_file_upload,
+        sql = """select p.id, p.no_faktur, p.deskripsi, p.keterangan, p.nama_pengusul,
+                        p.status_review, p.catatan_review, p.prioritas_user,
+                        NULL::text as nm_file_upload,
                         flow.id, flow.nama_file, pendukung.id, pendukung.nama_file
-                 from fis_workplan_dtl p
-                 left join file_workplan flow
-                   on flow.pengajuan_id=p.no
+                 from public.penampung_pengajuan p
+                 left join public.penampung_pengajuan_file flow
+                   on flow.pengajuan_id=p.id
                   and flow.kategori='FLOWCHART'
-                  and flow.uploaded_by=p.nik_pengusul
-                 left join file_workplan pendukung
-                   on pendukung.pengajuan_id=p.no
+                 left join public.penampung_pengajuan_file pendukung
+                   on pendukung.pengajuan_id=p.id
                   and pendukung.kategori='DATA_PENDUKUNG'
-                  and pendukung.uploaded_by=p.nik_pengusul
                  where p.nik_pengusul=%(nik)s
-                   and p.status_review is distinct from 'DRAFT'
-                 order by p.no desc"""
+                   and p.status_review <> 'DRAFT'
+                 order by p.id desc"""
         data = conn.selectData(sql, param)
         conn.close()
         return data
@@ -381,10 +388,11 @@ def getDraftFiles_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
         sql = """select id, pengajuan_id, kategori, nama_file
-                 from file_workplan
+                 from public.penampung_pengajuan_file
                  where pengajuan_id in (
-                     select no from fis_workplan_dtl
-                     where status_review='DRAFT' and nik_pengusul=%(nik)s
+                     select id from public.penampung_pengajuan
+                     where status_review='DRAFT' and status_sinkronisasi='BELUM'
+                       and nik_pengusul=%(nik)s
                  )
                  order by pengajuan_id, kategori"""
         data = conn.selectData(sql, param)
@@ -399,7 +407,7 @@ def getWorkplanFile_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
         sql = """select nama_file, isi
-                 from file_workplan
+                 from public.penampung_pengajuan_file
                  where id=%(id)s and uploaded_by=%(nik)s"""
         data = conn.selectData(sql, param)
         conn.close()
@@ -453,29 +461,31 @@ def simpanDraftPengajuan_model(param):
                          insert into public.fis_workplan_faktur_seq (tahun, nomor_terakhir)
                          select %(tahunFaktur)s, 1
                          where exists (
-                             select 1 from public.fis_workplan_dtl
-                             where no=%(no)s and nik_pengusul=%(nik)s and no_faktur is null
+                             select 1 from public.penampung_pengajuan
+                             where id=%(no)s and nik_pengusul=%(nik)s and no_faktur is null
                                and status_review in ('DRAFT', 'REJECT')
+                               and status_sinkronisasi='BELUM'
                          )
                          on conflict (tahun)
                          do update set nomor_terakhir=public.fis_workplan_faktur_seq.nomor_terakhir + 1
                          returning tahun, nomor_terakhir
                      )
-                     update public.fis_workplan_dtl
+                     update public.penampung_pengajuan
                      set deskripsi=%(namaSystem)s, keterangan=%(deskripsi)s, prioritas_user=%(prioritas)s,
                          nama_pengusul=%(nama)s, nik_pengusul=%(nik)s,
                          dept_pengaju=%(dept)s, cost_centre=%(costCenter)s,
                          no_faktur=coalesce(
-                             public.fis_workplan_dtl.no_faktur,
+                             public.penampung_pengajuan.no_faktur,
                              (select lpad(nomor_terakhir::text, 4, '0') ||
                                      '/SD/MUI-FIS/SZ01/' || tahun::text
                               from next_faktur)
                          ),
                          status_review='DRAFT', catatan_review=NULL, u_review=NULL, tgl_review=NULL,
-                         tgl_input=coalesce(tgl_input, now())
-                     where no=%(no)s and nik_pengusul=%(nik)s
+                         tgl_input=coalesce(tgl_input, now()), tgl_update=now(), u_update=%(nik)s
+                     where id=%(no)s and nik_pengusul=%(nik)s
                        and status_review in ('DRAFT', 'REJECT')
-                     returning no, no_faktur"""
+                       and status_sinkronisasi='BELUM'
+                     returning id, no_faktur"""
         else:
             sql = """with next_faktur as (
                          insert into public.fis_workplan_faktur_seq (tahun, nomor_terakhir)
@@ -484,15 +494,16 @@ def simpanDraftPengajuan_model(param):
                          do update set nomor_terakhir=public.fis_workplan_faktur_seq.nomor_terakhir + 1
                          returning tahun, nomor_terakhir
                      )
-                     insert into public.fis_workplan_dtl
+                     insert into public.penampung_pengajuan
                      (deskripsi, keterangan, prioritas_user, nama_pengusul, nik_pengusul,
-                      dept_pengaju, cost_centre, no_faktur, status_review, tgl_input)
+                      dept_pengaju, cost_centre, no_faktur, status_review, tgl_input,
+                      tgl_update, u_update)
                      select %(namaSystem)s, %(deskripsi)s, %(prioritas)s, %(nama)s, %(nik)s,
                             %(dept)s, %(costCenter)s,
                             lpad(nomor_terakhir::text, 4, '0') || '/SD/MUI-FIS/SZ01/' || tahun::text,
-                            'DRAFT', now()
+                            'DRAFT', now(), now(), %(nik)s
                      from next_faktur
-                     returning no, no_faktur"""
+                     returning id, no_faktur"""
         data = conn.selectData(sql, param)
         if not data.get('status'):
             conn.close()
@@ -517,7 +528,7 @@ def simpanDraftPengajuan_model(param):
                 'uploadedBy': param['nik'],
             }
             saved_file = conn.executeDataNoCommit(
-                """insert into file_workplan
+                """insert into public.penampung_pengajuan_file
                    (pengajuan_id, nama_file, kategori, isi, ukuran, uploaded_by, uploaded_at)
                    values (%(pengajuanId)s, %(namaFile)s, %(kategori)s, %(isi)s,
                            %(ukuran)s, %(uploadedBy)s, now())
@@ -530,24 +541,6 @@ def simpanDraftPengajuan_model(param):
             if not saved_file.get('status'):
                 conn.close()
                 return {'status': 'error', 'message': 'File gagal disimpan ke database.', 'title': 'Gagal'}
-
-        if param.get('files'):
-            file_names = conn.selectData(
-                """select coalesce(string_agg(nama_file, '; ' order by kategori), '')
-                   from file_workplan where pengajuan_id=%(pengajuanId)s""",
-                {'pengajuanId': pengajuan_id},
-            )
-            if not file_names.get('status'):
-                conn.close()
-                return {'status': 'error', 'message': 'Data nama file gagal diperbarui.', 'title': 'Gagal'}
-            metadata_updated = conn.executeDataNoCommit(
-                """update fis_workplan_dtl set nm_file_upload=%(dokumen)s
-                   where no=%(pengajuanId)s""",
-                {'pengajuanId': pengajuan_id, 'dokumen': file_names['data'][0][0] or None},
-            )
-            if not metadata_updated.get('status'):
-                conn.close()
-                return {'status': 'error', 'message': 'Data dokumen pengajuan gagal diperbarui.', 'title': 'Gagal'}
 
         committed = conn.forCommit()
         if not committed.get('status'):
@@ -569,15 +562,20 @@ def simpanDraftPengajuan_model(param):
 def kirimDraftPengajuan_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
-        sql = """update fis_workplan_dtl
-                 set status_review=NULL
-                 where no=%(no)s and nik_pengusul=%(nik)s and status_review='DRAFT'
-                 returning no"""
+        sql = """update public.penampung_pengajuan
+                 set status_review='PENDING', tgl_kirim=now(),
+                     tgl_update=now(), u_update=%(nik)s
+                 where id=%(no)s and nik_pengusul=%(nik)s
+                   and status_review='DRAFT' and status_sinkronisasi='BELUM'
+                 returning id"""
         data = conn.selectData(sql, param)
         if not data.get('status') or not data.get('data'):
             conn.close()
             return {'status': 'error', 'message': 'Draft tidak ditemukan.', 'title': 'Gagal'}
-        conn.forCommit()
+        committed = conn.forCommit()
+        if not committed.get('status'):
+            conn.close()
+            return {'status': 'error', 'message': 'Pengajuan gagal dikirim untuk review.', 'title': 'Gagal'}
         conn.close()
         return {'status': 'success', 'message': 'Pengajuan dikirim untuk review.', 'title': 'Berhasil'}
     except Exception as e:
@@ -588,9 +586,10 @@ def kirimDraftPengajuan_model(param):
 def hapusDraftPengajuan_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
-        sql = """delete from fis_workplan_dtl
-                 where no=%(no)s and nik_pengusul=%(nik)s and status_review='DRAFT'
-                 returning no"""
+        sql = """delete from public.penampung_pengajuan
+                 where id=%(no)s and nik_pengusul=%(nik)s
+                   and status_review='DRAFT' and status_sinkronisasi='BELUM'
+                 returning id"""
         data = conn.selectData(sql, param)
         if not data.get('status'):
             conn.close()
@@ -669,9 +668,15 @@ def getReviewPengajuan_model():
                     pic_fis, no_sr, jenis_project, keterangan, u_review,
                     to_char(tgl_review, 'DD Mon YYYY HH24:MI'), pic_it, programmer,
                     kapasitas_modul
-             from fis_workplan_dtl
-             where coalesce(status_review, '') <> 'DRAFT'
-             order by (status_review is not null), prioritas_user nulls last, no desc"""
+             from (
+                 select id as no, no_faktur, deskripsi, nik_pengusul, nama_pengusul,
+                        dept_pengaju, cost_centre, kategori, kategori_grup, prioritas_user,
+                        status_review, catatan_review, pic_fis, no_sr, jenis_project,
+                        keterangan, u_review, tgl_review, pic_it, programmer, kapasitas_modul
+                 from public.penampung_pengajuan
+                 where status_sinkronisasi='BELUM' and status_review <> 'DRAFT'
+             ) p
+             order by (status_review <> 'PENDING'), prioritas_user nulls last, no desc"""
     try:
         data = conn.selectData(sql, {})
         conn.close()
@@ -750,6 +755,8 @@ def getJenisAplikasi_model():
     conn = DatabasePG(globalVar.DB_APL)
     sql = """select nama_ktg from fis_katagori
              union select kategori from fis_workplan_dtl where coalesce(kategori, '') <> ''
+             union select kategori from public.penampung_pengajuan
+                   where coalesce(kategori, '') <> ''
              order by 1"""
     try:
         data = conn.selectData(sql, {})
@@ -763,24 +770,123 @@ def getJenisAplikasi_model():
 def SimpanReview_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
-        sql = """UPDATE public.fis_workplan_dtl
+        sql = """UPDATE public.penampung_pengajuan
                  SET status_review=%(status)s, catatan_review=%(catatan)s, kategori=%(jenis)s,
-                     kategori_grup=%(grup)s, pic_fis=%(pic)s, pic_it=%(picIt)s, programmer=%(programmer)s,
-                     kapasitas_modul=%(kapasitas)s, jenis_project=%(jenisProject)s, no_sr=%(noSr)s,
-                     u_review=%(nikUser)s, tgl_review=now()
-                 WHERE no=%(no)s
-                 RETURNING no, to_char(tgl_review, 'DD Mon YYYY HH24:MI')"""
+                     kategori_grup=%(grup)s, pic_fis=%(pic)s, pic_it=%(picIt)s,
+                     programmer=%(programmer)s, kapasitas_modul=%(kapasitas)s,
+                     jenis_project=%(jenisProject)s, no_sr=%(noSr)s,
+                     u_review=%(nikUser)s, tgl_review=now(),
+                     tgl_update=now(), u_update=%(nikUser)s
+                 WHERE id=%(no)s AND status_sinkronisasi='BELUM'
+                   AND status_review <> 'DRAFT'
+                 RETURNING id, no_faktur, deskripsi, keterangan, prioritas_user,
+                           nama_pengusul, nik_pengusul, dept_pengaju, cost_centre,
+                           kategori, kategori_grup, pic_fis, no_sr, jenis_project,
+                           pic_it, programmer, kapasitas_modul, catatan_review,
+                           u_review, to_char(tgl_review, 'DD Mon YYYY HH24:MI'),
+                           tgl_input"""
         upd = conn.selectData(sql, param)
-        if not upd['status']:
+        if not upd.get('status'):
             conn.close()
             return {'status': 'error', 'message': 'Simpan Gagal!', 'title': 'Gagal'}
-        if not upd['data']:
+        if not upd.get('data'):
             conn.close()
-            return {'status': 'error', 'message': 'Pengajuan tidak ditemukan.', 'title': 'Gagal'}
-        conn.forCommit()
+            return {
+                'status': 'error',
+                'message': 'Pengajuan tidak ditemukan atau sudah diproses.',
+                'title': 'Gagal',
+            }
+
+        row = upd['data'][0]
+        main_no = None
+        if param['status'] == 'APPROVE':
+            insert_main = conn.selectData(
+                """INSERT INTO public.fis_workplan_dtl
+                   (deskripsi, keterangan, prioritas_user, nama_pengusul, nik_pengusul,
+                    dept_pengaju, cost_centre, no_faktur, status_review, catatan_review,
+                    kategori, kategori_grup, pic_fis, no_sr, jenis_project, pic_it,
+                    programmer, kapasitas_modul, u_review, tgl_review, tgl_input,
+                    nm_file_upload)
+                   VALUES
+                   (%(deskripsi)s, %(keterangan)s, %(prioritas)s, %(nama)s, %(nik)s,
+                    %(dept)s, %(costCenter)s, %(noFaktur)s, 'APPROVE', %(catatan)s,
+                    %(jenis)s, %(grup)s, %(pic)s, %(noSr)s, %(jenisProject)s,
+                    %(picIt)s, %(programmer)s, %(kapasitas)s, %(uReview)s,
+                    now(), %(tglInput)s,
+                    (SELECT string_agg(nama_file, '; ' ORDER BY kategori)
+                     FROM public.penampung_pengajuan_file
+                     WHERE pengajuan_id=%(stageNo)s))
+                   RETURNING no""",
+                {
+                    'deskripsi': row[2],
+                    'keterangan': row[3],
+                    'prioritas': row[4],
+                    'nama': row[5],
+                    'nik': row[6],
+                    'dept': row[7],
+                    'costCenter': row[8],
+                    'jenis': row[9],
+                    'grup': row[10],
+                    'pic': row[11],
+                    'noSr': row[12],
+                    'jenisProject': row[13],
+                    'picIt': row[14],
+                    'programmer': row[15],
+                    'kapasitas': row[16],
+                    'catatan': row[17],
+                    'uReview': row[18],
+                    'tglInput': row[20],
+                    'noFaktur': row[1],
+                    'stageNo': row[0],
+                },
+            )
+            if not insert_main.get('status') or not insert_main.get('data'):
+                conn.close()
+                return {
+                    'status': 'error',
+                    'message': 'Data gagal dipindahkan ke Workplan.',
+                    'title': 'Gagal',
+                }
+            main_no = insert_main['data'][0][0]
+
+            copied_files = conn.executeDataNoCommit(
+                """INSERT INTO public.file_workplan
+                   (pengajuan_id, nama_file, kategori, isi, ukuran, uploaded_by, uploaded_at)
+                   SELECT %(mainNo)s, nama_file, kategori, isi, ukuran, uploaded_by, uploaded_at
+                   FROM public.penampung_pengajuan_file
+                   WHERE pengajuan_id=%(stageNo)s""",
+                {'mainNo': main_no, 'stageNo': row[0]},
+            )
+            if not copied_files.get('status'):
+                conn.close()
+                return {
+                    'status': 'error',
+                    'message': 'File pengajuan gagal dipindahkan ke Workplan.',
+                    'title': 'Gagal',
+                }
+
+            marked = conn.executeDataNoCommit(
+                """UPDATE public.penampung_pengajuan
+                   SET status_sinkronisasi='TERKIRIM', fis_workplan_no=%(mainNo)s,
+                       tgl_update=now(), u_update=%(nikUser)s
+                   WHERE id=%(stageNo)s AND status_sinkronisasi='BELUM'""",
+                {'mainNo': main_no, 'stageNo': row[0], 'nikUser': param['nikUser']},
+            )
+            if not marked.get('status') or int(marked.get('rowcount') or 0) != 1:
+                conn.close()
+                return {
+                    'status': 'error',
+                    'message': 'Status pemindahan pengajuan gagal diperbarui.',
+                    'title': 'Gagal',
+                }
+
+        committed = conn.forCommit()
+        if not committed.get('status'):
+            conn.close()
+            return {'status': 'error', 'message': 'Perubahan review gagal disimpan.', 'title': 'Gagal'}
         conn.close()
         return {'status': 'success', 'message': 'Keputusan review berhasil disimpan!',
-                'title': 'Berhasil', 'tglReview': upd['data'][0][1]}
+                'title': 'Berhasil', 'tglReview': row[19], 'workplanNo': main_no}
     except Exception as e:
         Log.error(message="Simpan Review Pengajuan: " + str(e))
         return {'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'}
