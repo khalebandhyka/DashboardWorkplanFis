@@ -572,10 +572,15 @@ document.addEventListener('DOMContentLoaded', function () {
       tr.appendChild(st);
 
       var act = node('td', 'text-center');
-      var pending = p.status === 'PENDING';
-      var btn = node('button', 'rv-act' + (pending ? '' : ' is-done'), pending ? 'Review' : 'Ubah');
-      btn.type = 'button'; btn.dataset.no = p.no;
-      act.appendChild(btn); tr.appendChild(act);
+      if (p.isTransferred) {
+        act.appendChild(node('span', 'rv-muted', 'Sudah di Workplan'));
+      } else {
+        var pending = p.status === 'PENDING';
+        var btn = node('button', 'rv-act' + (pending ? '' : ' is-done'), pending ? 'Review' : 'Ubah');
+        btn.type = 'button'; btn.dataset.no = p.no;
+        act.appendChild(btn);
+      }
+      tr.appendChild(act);
       el.body.appendChild(tr);
     });
 

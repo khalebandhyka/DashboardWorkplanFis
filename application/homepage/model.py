@@ -667,14 +667,15 @@ def getReviewPengajuan_model():
                     kategori, kategori_grup, prioritas_user, status_review, catatan_review,
                     pic_fis, no_sr, jenis_project, keterangan, u_review,
                     to_char(tgl_review, 'DD Mon YYYY HH24:MI'), pic_it, programmer,
-                    kapasitas_modul
+                    kapasitas_modul, status_sinkronisasi
              from (
                  select id as no, no_faktur, deskripsi, nik_pengusul, nama_pengusul,
                         dept_pengaju, cost_centre, kategori, kategori_grup, prioritas_user,
                         status_review, catatan_review, pic_fis, no_sr, jenis_project,
-                        keterangan, u_review, tgl_review, pic_it, programmer, kapasitas_modul
+                        keterangan, u_review, tgl_review, pic_it, programmer, kapasitas_modul,
+                        status_sinkronisasi
                  from public.penampung_pengajuan
-                 where status_sinkronisasi='BELUM' and status_review <> 'DRAFT'
+                 where status_review <> 'DRAFT'
              ) p
              order by (status_review <> 'PENDING'), prioritas_user nulls last, no desc"""
     try:

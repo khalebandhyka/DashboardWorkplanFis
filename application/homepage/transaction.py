@@ -354,7 +354,7 @@ def getReviewPengajuan():
     keys = ('no', 'noFaktur', 'deskripsi', 'nikPengusul', 'namaPengusul', 'dept', 'costCenter',
             'jenisAplikasi', 'kategoriGrup', 'prioritas', 'status', 'catatan',
             'pic', 'noSr', 'jenisProject', 'keterangan', 'uReview', 'tglReview', 'picIt', 'programmer',
-            'kapasitas')
+            'kapasitas', 'statusSinkronisasi')
     hasil = []
     for row in data['data']:
         x = dict(zip(keys, row))
@@ -363,6 +363,7 @@ def getReviewPengajuan():
             k = float(x['kapasitas'])
             x['kapasitas'] = int(k) if k.is_integer() else k
         x['status'] = x['status'] or 'PENDING'
+        x['isTransferred'] = x['statusSinkronisasi'] == 'TERKIRIM'
         hasil.append(x)
     return hasil
 
