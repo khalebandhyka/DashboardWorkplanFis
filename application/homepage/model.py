@@ -665,15 +665,15 @@ def getReviewPengajuan_model():
     conn = DatabasePG(globalVar.DB_APL)
     sql = """select no, no_faktur, deskripsi, nik_pengusul, nama_pengusul, dept_pengaju, cost_centre,
                     kategori, kategori_grup, prioritas_user, status_review, catatan_review,
-                    pic_fis, no_sr, jenis_project, keterangan, u_review,
+                    pic_fis, jenis_project, keterangan, u_review,
                     to_char(tgl_review, 'DD Mon YYYY HH24:MI'), pic_it, programmer,
-                    kapasitas_modul, status_sinkronisasi
+                    kapasitas_modul, status_sinkronisasi, nama_aplikasi
              from (
                  select id as no, no_faktur, deskripsi, nik_pengusul, nama_pengusul,
                         dept_pengaju, cost_centre, kategori, kategori_grup, prioritas_user,
-                        status_review, catatan_review, pic_fis, no_sr, jenis_project,
+                        status_review, catatan_review, pic_fis, jenis_project,
                         keterangan, u_review, tgl_review, pic_it, programmer, kapasitas_modul,
-                        status_sinkronisasi
+                        status_sinkronisasi, nama_aplikasi
                  from public.penampung_pengajuan
                  where status_review <> 'DRAFT'
              ) p
@@ -768,6 +768,61 @@ def getJenisAplikasi_model():
         return {'status': False, 'message': 'Failed to retrieve data'}
 
 
+def getMasterKategori_model():
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        return {
+            'jenis':    conn.selectData("select kd_ktg, nama_ktg from fis_katagori order by nama_ktg", {}),
+            'grup':     conn.selectData("""select distinct upper(btrim(af_kategori)) from application_fis
+                                           where coalesce(btrim(af_kategori), '') <> ''""", {}),
+            'aplikasi': conn.selectData("select af_code, af_name, af_kategori from application_fis order by af_name", {}),
+        }
+    except Exception as e:
+        Log.error(message="Error Master Kategori : " + str(e))
+        return {}
+    finally:
+        conn.close()
+
+
+# Tiap query mengembalikan baris hanya jika berhasil; 0 baris = nama kembar / data tidak ada.
+# shortcut: kode baru = max + 1 (tabel lama tanpa sequence), dua admin menambah bersamaan bisa bentrok; pakai sequence jika halaman ini ramai.
+MASTER_KATEGORI_SQL = {
+    ('jenis', 'insert'): """insert into fis_katagori (kd_ktg, nama_ktg)
+        select (select coalesce(max(kd_ktg::int), 0) + 1 from fis_katagori where kd_ktg ~ '^[0-9]+$')::varchar, %(nama)s
+        where not exists (select 1 from fis_katagori where upper(btrim(nama_ktg)) = %(nama)s)
+        returning kd_ktg""",
+    ('jenis', 'delete'): "delete from fis_katagori where kd_ktg = %(id)s returning kd_ktg",
+    ('aplikasi', 'insert'): """insert into application_fis (af_code, af_name, af_kategori)
+        select (select coalesce(max(af_code), 0) + 1 from application_fis), %(nama)s, %(kategori)s
+        where not exists (select 1 from application_fis where upper(btrim(af_name)) = %(nama)s)
+        returning af_code""",
+    ('aplikasi', 'update'): """update application_fis set af_name = %(nama)s, af_kategori = %(kategori)s
+        where af_code = %(id)s
+          and not exists (select 1 from application_fis where upper(btrim(af_name)) = %(nama)s and af_code <> %(id)s)
+        returning af_code""",
+    ('aplikasi', 'delete'): "delete from application_fis where af_code = %(id)s returning af_code",
+}
+
+
+def MasterKategori_model(tipe, aksi, param):
+    """'ok' jika satu baris berubah dan di-commit, 'none' jika tidak ada yang berubah, 'error' jika query gagal."""
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        res = conn.selectData(MASTER_KATEGORI_SQL[(tipe, aksi)], param)
+        if not res['status']:
+            Log.error(message="Master Kategori %s %s: %s" % (tipe, aksi, res.get('errormsg')))
+            return 'error'
+        if not res['data']:
+            return 'none'
+        conn.forCommit()
+        return 'ok'
+    except Exception as e:
+        Log.error(message="Master Kategori %s %s: %s" % (tipe, aksi, e))
+        return 'error'
+    finally:
+        conn.close()
+
+
 def SimpanReview_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
@@ -775,7 +830,7 @@ def SimpanReview_model(param):
                  SET status_review=%(status)s, catatan_review=%(catatan)s, kategori=%(jenis)s,
                      kategori_grup=%(grup)s, pic_fis=%(pic)s, pic_it=%(picIt)s,
                      programmer=%(programmer)s, kapasitas_modul=%(kapasitas)s,
-                     jenis_project=%(jenisProject)s, no_sr=%(noSr)s,
+                     jenis_project=%(jenisProject)s, nama_aplikasi=%(namaAplikasi)s,
                      u_review=%(nikUser)s, tgl_review=now(),
                      tgl_update=now(), u_update=%(nikUser)s
                  WHERE id=%(no)s AND status_sinkronisasi='BELUM'
@@ -785,7 +840,7 @@ def SimpanReview_model(param):
                            kategori, kategori_grup, pic_fis, no_sr, jenis_project,
                            pic_it, programmer, kapasitas_modul, catatan_review,
                            u_review, to_char(tgl_review, 'DD Mon YYYY HH24:MI'),
-                           tgl_input"""
+                           tgl_input, nama_aplikasi"""
         upd = conn.selectData(sql, param)
         if not upd.get('status'):
             conn.close()
@@ -807,13 +862,13 @@ def SimpanReview_model(param):
                     dept_pengaju, cost_centre, no_faktur, status_review, catatan_review,
                     kategori, kategori_grup, pic_fis, no_sr, jenis_project, pic_it,
                     programmer, kapasitas_modul, u_review, tgl_review, tgl_input,
-                    nm_file_upload)
+                    nama_aplikasi, nm_file_upload)
                    VALUES
                    (%(deskripsi)s, %(keterangan)s, %(prioritas)s, %(nama)s, %(nik)s,
                     %(dept)s, %(costCenter)s, %(noFaktur)s, 'APPROVE', %(catatan)s,
                     %(jenis)s, %(grup)s, %(pic)s, %(noSr)s, %(jenisProject)s,
                     %(picIt)s, %(programmer)s, %(kapasitas)s, %(uReview)s,
-                    now(), %(tglInput)s,
+                    now(), %(tglInput)s, %(namaAplikasi)s,
                     (SELECT string_agg(nama_file, '; ' ORDER BY kategori)
                      FROM public.penampung_pengajuan_file
                      WHERE pengajuan_id=%(stageNo)s))
@@ -837,6 +892,7 @@ def SimpanReview_model(param):
                     'catatan': row[17],
                     'uReview': row[18],
                     'tglInput': row[20],
+                    'namaAplikasi': row[21],
                     'noFaktur': row[1],
                     'stageNo': row[0],
                 },

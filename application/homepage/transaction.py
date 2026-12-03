@@ -11,11 +11,16 @@ from .model import (
     getDraftFiles_model, getWorkplanFile_model,
     cekPrioritasPengajuan_model, simpanDraftPengajuan_model,
     kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model,
-    isAdminUser_model
+    isAdminUser_model, getMasterKategori_model, MasterKategori_model
 )
 
 STATUS_REVIEW = ('APPROVE', 'HOLD', 'REJECT')
-KATEGORI_GRUP = ('MSM', 'DIVISIONAL', 'Aplikasi Core')
+# Batas panjang = kolom fis_workplan_dtl tempat nilai ini disimpan (kategori, nama_aplikasi, kategori_grup)
+MASTER_KATEGORI_MAX = {'jenis': 50, 'aplikasi': 150}
+MASTER_KATEGORI_LABEL = {'jenis': 'Jenis aplikasi', 'aplikasi': 'Nama aplikasi'}
+KATEGORI_MAX = 20
+# Kategori selalu tersedia walau belum ada aplikasinya; kategori baru cukup diisi di application_fis.af_kategori
+KATEGORI_DEFAULT = ('APLIKASI CORE', 'DIVISIONAL', 'MSM')
 MAX_PRIORITY = 2147483647
 FIXED_LOGIN_PIN = '122333'
 ADMIN_ROLE_NAMES = ('admin', 'administrator')
@@ -353,8 +358,8 @@ def getReviewPengajuan():
         return []
     keys = ('no', 'noFaktur', 'deskripsi', 'nikPengusul', 'namaPengusul', 'dept', 'costCenter',
             'jenisAplikasi', 'kategoriGrup', 'prioritas', 'status', 'catatan',
-            'pic', 'noSr', 'jenisProject', 'keterangan', 'uReview', 'tglReview', 'picIt', 'programmer',
-            'kapasitas', 'statusSinkronisasi')
+            'pic', 'jenisProject', 'keterangan', 'uReview', 'tglReview', 'picIt', 'programmer',
+            'kapasitas', 'statusSinkronisasi', 'namaAplikasi')
     hasil = []
     for row in data['data']:
         x = dict(zip(keys, row))
@@ -424,6 +429,75 @@ def getJenisAplikasi():
     return [r[0] for r in data['data']] if data.get('status') else []
 
 
+def getMasterKategori():
+    data = getMasterKategori_model()
+
+    def rows(key):
+        res = data.get(key) or {}
+        return (res.get('data') or []) if res.get('status') else []
+
+    return {
+        'jenis':    [{'id': r[0], 'nama': r[1]} for r in rows('jenis')],
+        'grup':     sorted(set(KATEGORI_DEFAULT) | {r[0] for r in rows('grup')}),
+        'aplikasi': [{'id': r[0], 'nama': r[1], 'kategori': r[2]} for r in rows('aplikasi')],
+    }
+
+
+def _mk_err(message):
+    return {'status': 'error', 'message': message, 'title': 'Gagal'}
+
+
+def _mk_nama(v):
+    # Data master yang sudah ada huruf besar semua; spasi ganda dirapikan agar "TAF  X" tidak dianggap beda dari "TAF X"
+    return ' '.join(str(v or '').split()).upper()
+
+
+def SimpanMasterKategori(form):
+    tipe = form.get('tipe')
+    if tipe not in MASTER_KATEGORI_MAX:
+        return _mk_err('Jenis data tidak valid.')
+    label = MASTER_KATEGORI_LABEL[tipe]
+    nama = _mk_nama(form.get('nama'))
+    if not nama:
+        return _mk_err(label + ' wajib diisi.')
+    if len(nama) > MASTER_KATEGORI_MAX[tipe]:
+        return _mk_err('%s maksimal %d karakter.' % (label, MASTER_KATEGORI_MAX[tipe]))
+
+    param, aksi = {'nama': nama}, 'insert'
+    if tipe == 'aplikasi':
+        param['kategori'] = _mk_nama(form.get('kategori'))
+        if not param['kategori']:
+            return _mk_err('Kategori wajib diisi.')
+        if len(param['kategori']) > KATEGORI_MAX:
+            return _mk_err('Kategori maksimal %d karakter.' % KATEGORI_MAX)
+        if form.get('id') not in (None, ''):
+            try:
+                param['id'] = int(form.get('id'))
+            except (TypeError, ValueError):
+                return _mk_err('ID nama aplikasi tidak valid.')
+            aksi = 'update'
+
+    hasil = MasterKategori_model(tipe, aksi, param)
+    if hasil == 'error':
+        return _mk_err('Terjadi kesalahan saat menyimpan.')
+    if hasil == 'none':
+        return _mk_err('%s "%s" sudah ada%s.' % (label, nama, ' atau data yang diubah sudah dihapus' if aksi == 'update' else ''))
+    return {'status': 'success', 'message': label + ' berhasil disimpan.', 'title': 'Berhasil'}
+
+
+def HapusMasterKategori(form):
+    tipe = form.get('tipe')
+    id_ = str(form.get('id') or '').strip()
+    if tipe not in MASTER_KATEGORI_MAX or not id_:
+        return _mk_err('Data tidak valid.')
+    hasil = MasterKategori_model(tipe, 'delete', {'id': id_})
+    if hasil == 'error':
+        return _mk_err('Terjadi kesalahan saat menghapus.')
+    if hasil == 'none':
+        return _mk_err('Data tidak ditemukan, mungkin sudah dihapus.')
+    return {'status': 'success', 'message': MASTER_KATEGORI_LABEL[tipe] + ' berhasil dihapus.', 'title': 'Berhasil'}
+
+
 def SimpanReview(form, idUser):
     try:
         no = int(form.get('no', ''))
@@ -439,7 +513,8 @@ def SimpanReview(form, idUser):
     programmer = (form.get('programmer') or '').strip()
     kapasitas_raw = str(form.get('kapasitas') if form.get('kapasitas') is not None else '').strip()
     jenis_project = (form.get('jenisProject') or '').strip()
-    no_sr         = (form.get('noSr') or '').strip()
+    nama_aplikasi = (form.get('namaAplikasi') or '').strip()
+    master = getMasterKategori()
 
     errors = []
     kapasitas = None
@@ -454,8 +529,10 @@ def SimpanReview(form, idUser):
         errors.append('Jenis project wajib dipilih (Planned atau Unplanned).')
     if status not in STATUS_REVIEW:
         errors.append('Status keputusan wajib dipilih.')
-    if grup not in KATEGORI_GRUP:
+    if grup not in master['grup']:
         errors.append('Kategori wajib dipilih.')
+    if nama_aplikasi not in [a['nama'] for a in master['aplikasi']]:
+        errors.append('Nama aplikasi wajib dipilih.')
     if jenis not in getJenisAplikasi():
         errors.append('Jenis aplikasi tidak valid.')
     if pic not in [p['nama'] for p in getPicFis()]:
@@ -464,8 +541,6 @@ def SimpanReview(form, idUser):
         errors.append('Catatan wajib diisi untuk keputusan Hold atau Tolak.')
     if len(catatan) > 2000:
         errors.append('Catatan maksimal 2000 karakter.')
-    if len(no_sr) > 500:
-        errors.append('No. SR maksimal 500 karakter.')
     if len(pic_it) > 50 or len(programmer) > 50:
         errors.append('PIC IT dan Programmer maksimal 50 karakter.')
     if errors:
@@ -475,7 +550,7 @@ def SimpanReview(form, idUser):
         'no': no, 'status': status, 'catatan': catatan or None,
         'jenis': jenis, 'grup': grup, 'pic': pic, 'nikUser': idUser,
         'picIt': pic_it or None, 'programmer': programmer or None,
-        'kapasitas': kapasitas, 'jenisProject': jenis_project, 'noSr': no_sr or None,
+        'kapasitas': kapasitas, 'jenisProject': jenis_project, 'namaAplikasi': nama_aplikasi,
     })
 
 

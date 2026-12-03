@@ -71,9 +71,6 @@
   .rv-table tbody tr:first-child td { border-top: 0; }
   .rv-table tbody tr:hover { background: #fafbfc; }
   .rv-table .rv-muted { color: #adb5bd; }
-  /* Nomor SR standar ±24 karakter muat utuh; catatan non-nomor dipotong satu baris */
-  .rv-sr { display: block; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rv-sr-note { color: var(--muted); }
   /* Departemen utuh, cost center tipis di bawahnya */
   .rv-cc { display: block; margin-top: .1rem; font-size: .8rem; color: var(--muted); }
   .rv-app-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -194,7 +191,7 @@
     <div class="rv-filters">
       <div class="rv-search">
         <i class="fas fa-search"></i>
-        <input type="search" id="rv-q" class="form-control" placeholder="Cari No. Faktur, nama aplikasi, pengusul, No. SR..." aria-label="Cari pengajuan">
+        <input type="search" id="rv-q" class="form-control" placeholder="Cari No. Faktur, nama aplikasi, pengusul..." aria-label="Cari pengajuan">
       </div>
       <select id="rv-f-dept" class="form-control" aria-label="Filter departemen"><option value="">Semua Departemen</option></select>
       <select id="rv-f-jenis" class="form-control" aria-label="Filter jenis aplikasi"><option value="">Semua Jenis Aplikasi</option></select>
@@ -221,9 +218,8 @@
           <col style="width: 140px">  <!-- Nama Pengusul -->
           <col style="width: 210px">  <!-- Departemen + Cost Center -->
           <col>                       <!-- Nama Aplikasi: sisa ruang -->
-          <col style="width: 190px">  <!-- No. SR -->
-          <col style="width: 110px">  <!-- Jenis Aplikasi -->
-          <col style="width: 110px">  <!-- Kategori -->
+          <col style="width: 150px">  <!-- Jenis Aplikasi: dibungkus, bukan dipotong "…" -->
+          <col style="width: 130px">  <!-- Kategori: "Aplikasi Core" muat satu baris -->
           <col style="width: 150px">  <!-- PIC FIS -->
           <col style="width: 80px">   <!-- Prioritas -->
           <col style="width: 104px">  <!-- Status -->
@@ -236,7 +232,6 @@
             <th>Nama Pengusul</th>
             <th>Departemen</th>
             <th>Nama Aplikasi</th>
-            <th>No. SR</th>
             <th>Jenis Aplikasi</th>
             <th>Kategori</th>
             <th>PIC FIS</th>
@@ -293,21 +288,6 @@
 
         <fieldset class="rv-sec">
           <div>
-            <legend class="rv-sec-title">Service Request</legend>
-            <p class="rv-sec-desc">Referensi SR dari IT untuk pengajuan ini.</p>
-          </div>
-          <div class="rv-fields">
-            <div class="form-group rv-full">
-              <label for="rv-nosr">No. SR <span class="rv-opt">(opsional)</span></label>
-              <textarea class="form-control rv-num" id="rv-nosr" rows="2" maxlength="500" spellcheck="false"
-                        aria-describedby="rv-nosr-hint"></textarea>
-              <span class="rv-hint" id="rv-nosr-hint">Contoh: 0329/SR/MUI-IT/SZ01/2026. Lebih dari satu SR: pisahkan per baris.</span>
-            </div>
-          </div>
-        </fieldset>
-
-        <fieldset class="rv-sec">
-          <div>
             <legend class="rv-sec-title" id="rv-status-label">Keputusan</legend>
             <p class="rv-sec-desc">Hasil review dan alasannya untuk pengusul.</p>
           </div>
@@ -342,7 +322,7 @@
             <legend class="rv-sec-title">Klasifikasi</legend>
             <p class="rv-sec-desc">Menentukan pengelompokan di workplan dan Data Master.</p>
           </div>
-          <div class="rv-fields">
+          <div class="rv-fields rv-3">
             <div class="form-group">
               <label for="rv-jenis">Jenis Aplikasi</label>
               <select class="form-control" id="rv-jenis">
@@ -355,6 +335,13 @@
               <select class="form-control" id="rv-grup">
                 <option value="">Belum dipilih</option>
                 {% for g in listKategoriGrup %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="rv-nama">Nama Aplikasi</label>
+              <select class="form-control" id="rv-nama">
+                <option value="">Pilih nama aplikasi</option>
+                {% for a in listNamaAplikasi %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
               </select>
             </div>
           </div>
@@ -436,7 +423,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var items = JSON.parse(document.getElementById('rv-data').textContent);
   var byNo = {};
   function searchText(p) {
-    return [p.noFaktur, p.deskripsi, p.namaPengusul, p.dept, p.costCenter, p.jenisAplikasi, p.noSr, p.pic, p.picIt, p.programmer]
+    return [p.noFaktur, p.deskripsi, p.namaPengusul, p.dept, p.costCenter, p.jenisAplikasi, p.pic, p.picIt, p.programmer]
       .filter(Boolean).join(' ').toLowerCase();
   }
   items.forEach(function (p) { byNo[p.no] = p; p._search = searchText(p); });
@@ -536,7 +523,7 @@ document.addEventListener('DOMContentLoaded', function () {
     el.body.replaceChildren();
     if (!pageItems.length) {
       var tr0 = node('tr'), td0 = node('td', 'rv-empty', 'Tidak ada pengajuan yang sesuai dengan filter.');
-      td0.colSpan = 12; tr0.appendChild(td0); el.body.appendChild(tr0);
+      td0.colSpan = 11; tr0.appendChild(td0); el.body.appendChild(tr0);
     }
     pageItems.forEach(function (p, i) {
       var tr = node('tr');
@@ -552,18 +539,8 @@ document.addEventListener('DOMContentLoaded', function () {
       name.title = p.deskripsi || '';
       app.appendChild(name);
       tr.appendChild(app);
-      // No. SR bisa berisi catatan atau beberapa nomor: dipotong satu baris, lengkapnya di tooltip & modal
-      if (isEmpty(p.noSr)) {
-        tr.appendChild(cell('', ''));
-      } else {
-        var srTd = node('td');
-        var sr = node('span', 'rv-sr' + (/\/SR\//i.test(p.noSr) ? '' : ' rv-sr-note'), p.noSr);
-        sr.title = p.noSr;
-        srTd.appendChild(sr);
-        tr.appendChild(srTd);
-      }
-      tr.appendChild(cell('rv-one', p.jenisAplikasi));
-      tr.appendChild(cell('rv-one', p.kategoriGrup));
+      tr.appendChild(cell('', p.jenisAplikasi));
+      tr.appendChild(cell('', p.kategoriGrup));
       tr.appendChild(cell('', p.pic));
 
       tr.appendChild(cell('text-right', p.prioritas));
@@ -644,10 +621,10 @@ document.addEventListener('DOMContentLoaded', function () {
   // ---------- Modal review ----------
   var form = document.getElementById('rv-form');
   var f = { jenis: document.getElementById('rv-jenis'), grup: document.getElementById('rv-grup'),
+            nama: document.getElementById('rv-nama'),
             pic: document.getElementById('rv-pic'), catatan: document.getElementById('rv-catatan'),
             picIt: document.getElementById('rv-picit'), programmer: document.getElementById('rv-programmer'),
-            kapasitas: document.getElementById('rv-kapasitas'), jproject: document.getElementById('rv-jproject'),
-            noSr: document.getElementById('rv-nosr') };
+            kapasitas: document.getElementById('rv-kapasitas'), jproject: document.getElementById('rv-jproject') };
   f.kapasitas.addEventListener('input', function () { markInvalid(f.kapasitas, false); });
   var errorBox = document.getElementById('rv-error');
   var saveBtn = document.getElementById('rv-save');
@@ -668,11 +645,11 @@ document.addEventListener('DOMContentLoaded', function () {
     if (node !== choices) node.setAttribute('aria-invalid', bad ? 'true' : 'false');
   }
   // Tanda merah hilang begitu field diisi
-  [f.jenis, f.grup, f.pic, f.jproject, f.catatan].forEach(function (n) {
+  [f.jenis, f.grup, f.nama, f.pic, f.jproject, f.catatan].forEach(function (n) {
     n.addEventListener(n === f.catatan ? 'input' : 'change', function () { if (n.value.trim()) markInvalid(n, false); });
   });
   choices.addEventListener('change', function () { markInvalid(choices, false); });
-  function checksReset() { [choices, f.jenis, f.grup, f.pic, f.catatan, f.kapasitas, f.jproject].forEach(function (n) { markInvalid(n, false); }); }
+  function checksReset() { [choices, f.jenis, f.grup, f.nama, f.pic, f.catatan, f.kapasitas, f.jproject].forEach(function (n) { markInvalid(n, false); }); }
 
   var descEl = document.getElementById('rv-m-desc'), descMore = document.getElementById('rv-m-desc-more');
   // Tinggi teks baru bisa diukur setelah modal tampil
@@ -710,7 +687,6 @@ document.addEventListener('DOMContentLoaded', function () {
     descMore.setAttribute('aria-expanded', 'false');
     descMore.textContent = 'Tampilkan semua';
     setText('rv-m-faktur', current.noFaktur);
-    f.noSr.value = current.noSr || '';
     setText('rv-m-pengusul', current.namaPengusul);
     setText('rv-m-dept', current.dept);
     setText('rv-m-cc', current.costCenter);
@@ -722,6 +698,7 @@ document.addEventListener('DOMContentLoaded', function () {
     form.querySelectorAll('input[name="status"]').forEach(function (r) { r.checked = r.value === current.status; });
     f.jenis.value = hasOption(f.jenis, current.jenisAplikasi) ? current.jenisAplikasi : '';
     f.grup.value = hasOption(f.grup, current.kategoriGrup) ? current.kategoriGrup : '';
+    f.nama.value = hasOption(f.nama, current.namaAplikasi) ? current.namaAplikasi : '';
     f.pic.value = hasOption(f.pic, current.pic) ? current.pic : '';
     document.getElementById('rv-pic-hint').textContent =
       current.pic && !f.pic.value ? 'Sebelumnya: ' + current.pic : '';
@@ -744,10 +721,9 @@ document.addEventListener('DOMContentLoaded', function () {
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var payload = { no: current.no, status: selectedStatus(), jenisAplikasi: f.jenis.value,
-                    kategoriGrup: f.grup.value, pic: f.pic.value, catatan: f.catatan.value.trim(),
+                    kategoriGrup: f.grup.value, namaAplikasi: f.nama.value, pic: f.pic.value, catatan: f.catatan.value.trim(),
                     picIt: f.picIt.value.trim(), programmer: f.programmer.value.trim(),
-                    kapasitas: f.kapasitas.value.trim(), jenisProject: f.jproject.value,
-                    noSr: f.noSr.value.trim() };
+                    kapasitas: f.kapasitas.value.trim(), jenisProject: f.jproject.value };
     var kap = Number(payload.kapasitas);
     // Tandai tiap field yang kosong/salah di tempatnya, lalu fokus ke yang pertama
     var checks = [
@@ -755,6 +731,7 @@ document.addEventListener('DOMContentLoaded', function () {
       [f.catatan.required && !payload.catatan, 'Catatan', f.catatan, f.catatan],
       [!payload.jenisAplikasi, 'Jenis Aplikasi', f.jenis, f.jenis],
       [!payload.kategoriGrup, 'Kategori', f.grup, f.grup],
+      [!payload.namaAplikasi, 'Nama Aplikasi', f.nama, f.nama],
       [!payload.pic, 'PIC FIS', f.pic, f.pic],
       [!payload.jenisProject, 'Jenis Project', f.jproject, f.jproject],
       [payload.kapasitas !== '' && !(kap > 0 && kap <= 9999), 'Kapasitas Modul (angka lebih dari 0)', f.kapasitas, f.kapasitas]
@@ -779,13 +756,13 @@ document.addEventListener('DOMContentLoaded', function () {
         current.status = payload.status;
         current.jenisAplikasi = payload.jenisAplikasi;
         current.kategoriGrup = payload.kategoriGrup;
+        current.namaAplikasi = payload.namaAplikasi;
         current.pic = payload.pic;
         current.catatan = payload.catatan;
         current.picIt = payload.picIt;
         current.programmer = payload.programmer;
         current.kapasitas = payload.kapasitas === '' ? null : kap;
         current.jenisProject = payload.jenisProject;
-        current.noSr = payload.noSr || null;
         addSuggestion('picIt', payload.picIt);
         addSuggestion('programmer', payload.programmer);
         current.tglReview = res.tglReview;

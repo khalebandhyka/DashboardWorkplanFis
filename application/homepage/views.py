@@ -27,6 +27,8 @@ def role_required(f):
             permission_path = {
                 '/msrole/hapus/': '/msrole/',
                 '/ms-user/hapus/': '/ms-user/',
+                '/master-kategori/simpan/': '/master-kategori/',
+                '/master-kategori/hapus/': '/master-kategori/',
             }.get(current_path, current_path)
             if permission_path not in allowed_urls:
                 abort(403)
@@ -201,13 +203,39 @@ def bukaFilePengajuan(file_id):
 @dashboard_ap.route('/review-pengajuan/')
 @login_required
 def reviewPengajuan():
+    master = transaction.getMasterKategori()
     context = {
         'listPengajuan':     transaction.getReviewPengajuan(),
         'listPic':           transaction.getPicFis(),
         'listJenisAplikasi': transaction.getJenisAplikasi(),
-        'listKategoriGrup':  transaction.KATEGORI_GRUP,
+        'listKategoriGrup':  master['grup'],
+        'listNamaAplikasi':  [a['nama'] for a in master['aplikasi']],
     }
     return render_template('review-pengajuan.html', **context)
+
+
+@dashboard_ap.route('/master-kategori/')
+@login_required
+@role_required
+def masterKategori():
+    return render_template('master-kategori.html', submenu='ms_kategori', master=transaction.getMasterKategori(),
+                           maxLen=transaction.MASTER_KATEGORI_MAX, kategoriMax=transaction.KATEGORI_MAX)
+
+
+@dashboard_ap.route('/master-kategori/simpan/', methods=['POST'])
+@login_required
+@role_required
+def simpanMasterKategori():
+    result = transaction.SimpanMasterKategori(request.get_json(silent=True) or {})
+    return jsonify(result), (200 if result['status'] == 'success' else 400)
+
+
+@dashboard_ap.route('/master-kategori/hapus/', methods=['POST'])
+@login_required
+@role_required
+def hapusMasterKategori():
+    result = transaction.HapusMasterKategori(request.get_json(silent=True) or {})
+    return jsonify(result), (200 if result['status'] == 'success' else 400)
 
 
 @dashboard_ap.route('/review-pengajuan/simpan/', methods=['POST'])
