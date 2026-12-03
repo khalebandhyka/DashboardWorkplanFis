@@ -80,6 +80,8 @@ SUBMENU_ICON = {
     'pengajuan_sys': 'fa-file-upload',
     'review_pengajuan': 'fa-clipboard-check',
     'workplan': 'fa-table',
+    'workplan': 'fa-table',
+    'workplan_admin': 'fa-user-lock',
     'det_role': 'fa-user-cog',
     'ms_role': 'fa-user-shield',
     'ms_user': 'fa-users',
@@ -120,7 +122,7 @@ def getMenu(idUser):
                 })
 
         menus = [m for m in menu_dict.values() if m["submenus"]]
-        menus.sort(key=_group_sort_key)  # <-- ditaruh di sini sebelum return
+        menus.sort(key=_group_sort_key)
         return menus
     except Exception as e:
         Log.error(str(e))

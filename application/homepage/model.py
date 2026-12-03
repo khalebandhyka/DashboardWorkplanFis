@@ -191,7 +191,11 @@ def Get_listMenu_model(param):
         role_name = role_res['data'][0][0] if (role_res.get('status') and role_res.get('data')) else ''
         is_admin_role = role_name.strip().lower() in ('admin', 'administrator')
 
-        # Ambil seluruh daftar menu + status akses (jika admin, paksa tercentang semua)
+        # Ambil seluruh daftar menu + status akses (jika admin, paksa tercentang semua).
+        # det_role dan workplan_admin disembunyikan dari daftar centang:
+        #  - det_role       : dibuka lewat tombol Detail Role
+        #  - workplan_admin : khusus Admin, tidak boleh diberikan ke role lain
+        # IS DISTINCT FROM dipakai supaya baris parent (menu_pilih NULL) tidak ikut terbuang.
         sql = """
             SELECT DISTINCT
                 mp.kd_page,
@@ -208,7 +212,8 @@ def Get_listMenu_model(param):
              AND mup.kd_apl = 'D_FIS'
              AND mup.nik = %(roleId)s::text
             WHERE mp.kd_apl = 'D_FIS'
-              AND mp.kd_page <> 'det_role'
+              AND mp.kd_page IS DISTINCT FROM 'det_role'
+              AND mp.menu_pilih IS DISTINCT FROM 'det_role'
             ORDER BY mp.parent NULLS FIRST, mp.kd_page
         """
         query_param = {

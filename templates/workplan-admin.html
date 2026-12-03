@@ -1,0 +1,197 @@
+{% extends "index.html" %}
+{% block content %}
+<style>
+  .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; --no-w: 48px; color: var(--text); }
+
+  .dm-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
+  .dm-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
+
+  .dm-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .dm-card-head { display: flex; align-items: center; justify-content: space-between; padding: .9rem 1.25rem; border-bottom: 1px solid var(--line); }
+  .dm-card-head h2 { font-size: 1rem; font-weight: 600; margin: 0; }
+  .dm-card-head small { color: var(--muted); }
+
+  .dm-filters { display: flex; flex-wrap: wrap; gap: .5rem; padding: .85rem 1.25rem; border-bottom: 1px solid var(--line); background: #fcfcfd; }
+  .dm-filters .form-control { height: 34px; font-size: .85rem; border-color: var(--line); }
+  .dm-search { position: relative; flex: 1 1 260px; }
+  .dm-search .fas { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: #adb5bd; font-size: .8rem; }
+  .dm-search input { padding-left: 2rem; }
+  .dm-export { height: 34px; font-size: .85rem; }
+
+  #dm-wrap { max-height: 70vh; overflow: auto; position: relative; scrollbar-width: none; }
+  #dm-wrap::-webkit-scrollbar { display: none; }
+
+  .dm-table { width: 100%; margin: 0; font-size: .875rem; border-collapse: separate; border-spacing: 0; }
+  .dm-table th { background: var(--soft); color: var(--muted); font-size: .8rem; font-weight: 600;
+                 padding: .6rem .6rem; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line-soft);
+                 white-space: nowrap; text-align: center; vertical-align: middle; }
+  .dm-table th.dm-left { text-align: left; }
+  .dm-table td { background: #fff; padding: .7rem .6rem; border-top: 1px solid var(--line-soft); border-left: 1px solid var(--line-soft); vertical-align: middle; }
+  .dm-table tbody tr:first-child td { border-top: 0; }
+  .dm-table tbody tr:hover td { background: #fafbfc; }
+  .dm-table th:first-child, .dm-table td:first-child { border-left: 0; }
+
+  /* Freeze header (scroll vertikal) */
+  .dm-table thead th { position: sticky; top: 0; z-index: 3; }
+
+  /* Freeze kolom No & Aplikasi (scroll horizontal) */
+  .dm-table thead th:nth-child(1),
+  .dm-table tbody td:nth-child(1) { position: sticky; left: 0; width: var(--no-w); min-width: var(--no-w); max-width: var(--no-w); box-sizing: border-box; }
+  .dm-table tbody td:nth-child(1) { z-index: 2; }
+  .dm-table thead th:nth-child(1) { z-index: 5; }
+
+  .dm-table thead th:nth-child(2),
+  .dm-table tbody td:nth-child(2) { position: sticky; left: var(--no-w); box-shadow: 2px 0 5px -2px rgba(0, 0, 0, .08); }
+  .dm-table tbody td:nth-child(2) { z-index: 2; }
+  .dm-table thead th:nth-child(2) { z-index: 5; }
+
+  .dm-muted { color: #adb5bd; }
+  .dm-c { text-align: center; }
+  .dm-app { min-width: 220px; font-weight: 500; line-height: 1.35; }
+  .dm-pic { min-width: 120px; }
+  .dm-sr { min-width: 150px; color: var(--muted); font-size: .8rem; line-height: 1.5; }
+  .dm-note { min-width: 180px; }
+  .dm-jadwal { min-width: 100px; text-align: center; color: var(--muted); font-size: .8rem; }
+
+  .dm-badge { display: inline-block; min-width: 72px; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; text-align: center; background: #f1f3f5; color: #6c757d; }
+  .dm-badge.ok { background: #e9f6ec; color: #28a745; }
+
+  .dm-act { white-space: nowrap; text-align: center; }
+  .dm-act .btn { padding: .15rem .5rem; font-size: .8rem; }
+
+  .dm-hbar { position: sticky; bottom: 0; z-index: 6; height: 17px; overflow-x: auto; overflow-y: hidden; background: #fff; border-top: 1px solid var(--line); }
+  .dm-hbar > div { height: 1px; }
+
+  .dm-empty { display: none; text-align: center; color: var(--muted); padding: 3rem 1rem; }
+</style>
+
+<div class="container-fluid pt-3 pb-4 dm">
+  <div class="dm-head mb-3">
+    <h1>Workplan Admin</h1>
+    <p>Daftar aplikasi beserta PIC FIS, jenis project, nomor SR, dan status dev. Khusus Admin.</p>
+  </div>
+
+  <div class="dm-card">
+    <div class="dm-card-head">
+      <h2>Daftar Workplan</h2>
+      <small id="dm-shown" aria-live="polite"></small>
+    </div>
+
+    <div class="dm-filters">
+      <div class="dm-search">
+        <i class="fas fa-search"></i>
+        <input type="search" id="dm-q" class="form-control" placeholder="Cari deskripsi / no SR..." aria-label="Cari workplan">
+      </div>
+      <button type="button" id="dm-export" class="btn btn-success dm-export"><i class="fas fa-file-excel mr-1"></i>Export Excel</button>
+    </div>
+
+    <div id="dm-wrap">
+      <table class="dm-table" id="dm-tbl">
+        <thead>
+          <tr>
+            <th>No</th>
+            <th class="dm-left">Aplikasi</th>
+            <th class="dm-left">User PIC FIS</th>
+            <th class="dm-left">Jenis Project</th>
+            <th class="dm-left">No. SR</th>
+            <th>Approval IT</th>
+            <th>Status SR</th>
+            <th class="dm-left">Note / Alasan</th>
+            <th>Jadwal</th>
+            <th>Status Dev</th>
+            <th data-noexport>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for d in listData %}
+          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jadwal, d.statusDev]|select|join(' ')|lower }}">
+            <td class="dm-c dm-muted dm-no"></td>
+            <td class="dm-app">{{ d.deskripsi }}</td>
+            <td class="dm-pic">{% if d.pic %}{{ d.pic }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td>{% if d.jenisProject %}{{ d.jenisProject }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-sr">{% if d.noSr %}{% for s in d.noSr.replace(';', ',').split(',') %}{{ s.strip() }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-c">{% if d.approvalIt %}<span class="dm-badge {{ 'ok' if d.approvalIt|lower in ['done','disetujui'] }}">{{ d.approvalIt }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-c">{% if d.statusSr %}<span class="dm-badge {{ 'ok' if d.statusSr|lower in ['done','disetujui'] }}">{{ d.statusSr }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-note">{% if d.keterangan %}{{ d.keterangan }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-jadwal">{{ d.jadwal or 'Belum Terjadwal' }}</td>
+            <td class="dm-c">{% if d.statusDev %}<span class="dm-badge {{ 'ok' if d.statusDev|lower == 'done' }}">{{ d.statusDev }}</span>{% else %}<span class="dm-badge">Belum Mulai</span>{% endif %}</td>
+            <td class="dm-act">
+              <button type="button" class="btn btn-info" title="Lihat" data-no="{{ d.no }}"><i class="fas fa-eye"></i></button>
+              <button type="button" class="btn btn-primary" title="Ubah" data-no="{{ d.no }}"><i class="fas fa-edit"></i></button>
+              <button type="button" class="btn btn-warning" title="PDF" data-no="{{ d.no }}"><i class="fas fa-file-pdf"></i></button>
+              <button type="button" class="btn btn-success" title="Dokumen" data-no="{{ d.no }}"><i class="fas fa-file-alt"></i></button>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="dm-empty" id="dm-empty">Tidak ada data yang sesuai dengan pencarian.</div>
+    </div>
+    <div class="dm-hbar" id="dm-hbar" aria-hidden="true"><div id="dm-hbar-in"></div></div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var dmRoot = document.querySelector('.dm');
+  var tbl = document.getElementById('dm-tbl');
+  var rows = Array.prototype.slice.call(tbl.querySelectorAll('tbody tr'));
+  var q = document.getElementById('dm-q');
+
+  function apply() {
+    var kw = q.value.trim().toLowerCase(), n = 0;
+    rows.forEach(function (r) {
+      var ok = !kw || r.dataset.search.indexOf(kw) > -1;
+      r.style.display = ok ? '' : 'none';
+      if (ok) { n++; r.querySelector('.dm-no').textContent = n; }
+    });
+    document.getElementById('dm-shown').textContent = n + ' dari ' + rows.length + ' data';
+    document.getElementById('dm-empty').style.display = n ? 'none' : 'block';
+    syncSize();
+  }
+  var timer;
+  q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(apply, 150); });
+
+  function csvCell(v) { return '"' + String(v).replace(/\s*\n\s*/g, ' ').replace(/"/g, '""').trim() + '"'; }
+
+  // Export baris yang tampil ke CSV (bisa dibuka di Excel), kolom Aksi tidak ikut
+  document.getElementById('dm-export').addEventListener('click', function () {
+    var head = [];
+    Array.prototype.forEach.call(tbl.tHead.rows[0].cells, function (c) {
+      if (!c.hasAttribute('data-noexport')) head.push(c.innerText);
+    });
+    var out = [head.map(csvCell).join(',')];
+    rows.forEach(function (tr) {
+      if (tr.style.display === 'none') return;
+      var cells = Array.prototype.slice.call(tr.children, 0, tr.children.length - 1).map(function (c) {
+        return csvCell(c.innerText);
+      });
+      out.push(cells.join(','));
+    });
+    var blob = new Blob(['\ufeff' + out.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'workplan-admin.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  // Scrollbar horizontal yang selalu terlihat di bawah layar, disinkronkan dengan tabel
+  var wrap = document.getElementById('dm-wrap'), bar = document.getElementById('dm-hbar'),
+      barIn = document.getElementById('dm-hbar-in'), lock = false;
+  function syncSize() {
+    var noTh = tbl.querySelector('thead th:first-child');
+    if (noTh) dmRoot.style.setProperty('--no-w', noTh.getBoundingClientRect().width + 'px');
+    var ft = document.querySelector('.main-footer, footer');
+    bar.style.bottom = (ft && getComputedStyle(ft).position === 'fixed') ? ft.offsetHeight + 'px' : '0px';
+    barIn.style.width = wrap.scrollWidth + 'px';
+    bar.style.display = wrap.scrollWidth > wrap.clientWidth ? '' : 'none';
+  }
+  wrap.addEventListener('scroll', function () { if (lock) { lock = false; return; } lock = true; bar.scrollLeft = wrap.scrollLeft; });
+  bar.addEventListener('scroll', function () { if (lock) { lock = false; return; } lock = true; wrap.scrollLeft = bar.scrollLeft; });
+  window.addEventListener('resize', syncSize);
+
+  apply();
+});
+</script>
+{% endblock content %}

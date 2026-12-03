@@ -67,9 +67,6 @@
   .dm-ico { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: .7rem; background: #f1f3f5; color: #adb5bd; }
   .dm-ico.on { background: #e9f6ec; color: #28a745; }
 
-  .dm-act { white-space: nowrap; text-align: center; }
-  .dm-act .btn { padding: .15rem .5rem; font-size: .8rem; }
-
   .dm-hbar { position: sticky; bottom: 0; z-index: 6; height: 17px; overflow-x: auto; overflow-y: hidden; background: #fff; border-top: 1px solid var(--line); }
   .dm-hbar > div { height: 1px; }
 
@@ -115,7 +112,6 @@
             <th rowspan="2">Total Realisasi</th>
             <th colspan="8" class="dm-group">Status Dokumen &amp; Prosedur</th>
             <th colspan="12" class="dm-group">Realisasi per Bulan</th>
-            <th rowspan="2" data-noexport>Aksi</th>
           </tr>
           <tr>
             {% for key, label in dok %}<th>{{ label }}</th>{% endfor %}
@@ -142,12 +138,6 @@
             <td class="dm-c" data-x="{{ 'Ya' if d[key] else '-' }}"><span class="dm-ico {{ 'on' if d[key] }}"><i class="fas {{ 'fa-check' if d[key] else 'fa-minus' }}"></i></span></td>
             {% endfor %}
             {% for b in bulan %}<td class="dm-bln {{ 'zero' if not d[b] }}">{{ d[b] }}</td>{% endfor %}
-            <td class="dm-act">
-              <button type="button" class="btn btn-info" title="Lihat" data-no="{{ d.no }}"><i class="fas fa-eye"></i></button>
-              <button type="button" class="btn btn-primary" title="Ubah" data-no="{{ d.no }}"><i class="fas fa-edit"></i></button>
-              <button type="button" class="btn btn-warning" title="PDF" data-no="{{ d.no }}"><i class="fas fa-file-pdf"></i></button>
-              <button type="button" class="btn btn-success" title="Dokumen" data-no="{{ d.no }}"><i class="fas fa-file-alt"></i></button>
-            </td>
           </tr>
         {% endfor %}
         </tbody>
@@ -181,19 +171,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function csvCell(v) { return '"' + String(v).replace(/\s*\n\s*/g, ' ').replace(/"/g, '""').trim() + '"'; }
 
-  // Export baris yang tampil ke CSV (bisa dibuka di Excel), kolom Aksi tidak ikut
+  // Export baris yang tampil ke CSV (bisa dibuka di Excel)
   document.getElementById('dm-export').addEventListener('click', function () {
     var r1 = Array.prototype.slice.call(tbl.tHead.rows[0].cells);
     var r2 = Array.prototype.slice.call(tbl.tHead.rows[1].cells), i2 = 0, head = [];
     r1.forEach(function (c) {
-      if (c.hasAttribute('data-noexport')) return;
       if (c.rowSpan > 1) { head.push(c.innerText); }
       else { for (var i = 0; i < c.colSpan; i++) head.push(c.innerText + ' - ' + r2[i2++].innerText); }
     });
     var out = [head.map(csvCell).join(',')];
     rows.forEach(function (tr) {
       if (tr.style.display === 'none') return;
-      var cells = Array.prototype.slice.call(tr.children, 0, tr.children.length - 1).map(function (c) {
+      var cells = Array.prototype.slice.call(tr.children).map(function (c) {
         return csvCell(c.dataset.x !== undefined ? c.dataset.x : c.innerText);
       });
       out.push(cells.join(','));

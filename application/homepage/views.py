@@ -64,6 +64,16 @@ def dataMasterLama():
     # URL lama: halaman Data Master sekarang tampil sebagai menu Workplan
     return redirect(url_for('pms_v2.dataMaster'))
 
+@dashboard_ap.route('/workplan-admin/')
+@login_required
+@role_required
+def workplanAdmin():
+    context = {
+        'submenu': 'workplan_admin',
+        'listData': transaction.getDataMaster(),
+    }
+    return render_template('workplan-admin.html', **context)
+
 
 # Menu "Workplan" di fis_ms_page mengarah ke /workplan/; isinya halaman Data Master.
 # Template workplan.html lama (simulasi) tidak dipakai lagi.
