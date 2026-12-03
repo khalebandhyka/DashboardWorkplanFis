@@ -1,9 +1,7 @@
 {% extends "index.html" %}
 {% block content %}
-{% set dok = [('formFmb','Form/FMB'),('prosedur','Prosedur'),('package','Package'),('uat','UAT'),('toDok','TO'),('production','Production'),('dummy','Dummy'),('userManual','User Manual')] %}
-{% set bulan = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'] %}
 <style>
-  .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; --group: #eef3f8; --no-w: 48px; --th1-h: 35px; color: var(--text); }
+  .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; --no-w: 48px; color: var(--text); }
 
   .dm-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
   .dm-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
@@ -24,48 +22,43 @@
   #dm-wrap::-webkit-scrollbar { display: none; }
 
   .dm-table { width: 100%; margin: 0; font-size: .875rem; border-collapse: separate; border-spacing: 0; }
-  /* Header sama dengan tabel Review Pengajuan: huruf biasa (lebih mudah dibaca daripada kapital semua) */
   .dm-table th { background: var(--soft); color: var(--muted); font-size: .8rem; font-weight: 600;
-                 padding: .6rem .6rem; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line-soft); white-space: nowrap; text-align: center; vertical-align: middle; }
+                 padding: .6rem .6rem; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line-soft);
+                 white-space: nowrap; text-align: center; vertical-align: middle; }
   .dm-table th.dm-left { text-align: left; }
-  .dm-table th.dm-group { background: var(--group); color: #495057; }
   .dm-table td { background: #fff; padding: .7rem .6rem; border-top: 1px solid var(--line-soft); border-left: 1px solid var(--line-soft); vertical-align: middle; }
   .dm-table tbody tr:first-child td { border-top: 0; }
   .dm-table tbody tr:hover td { background: #fafbfc; }
   .dm-table th:first-child, .dm-table td:first-child { border-left: 0; }
 
-  /* Freeze Baris Header (Scroll Vertikal) */
-  .dm-table thead tr:first-child th { position: sticky; top: 0; z-index: 3; }
-  .dm-table thead tr:nth-child(2) th { position: sticky; top: var(--th1-h); z-index: 3; }
+  /* Freeze header (scroll vertikal) */
+  .dm-table thead th { position: sticky; top: 0; z-index: 3; }
 
-  /* Freeze Kolom No & Aplikasi (Scroll Horizontal) */
-  .dm-table thead tr:first-child th:nth-child(1),
+  /* Freeze kolom No & Aplikasi (scroll horizontal) */
+  .dm-table thead th:nth-child(1),
   .dm-table tbody td:nth-child(1) { position: sticky; left: 0; width: var(--no-w); min-width: var(--no-w); max-width: var(--no-w); box-sizing: border-box; }
   .dm-table tbody td:nth-child(1) { z-index: 2; }
-  .dm-table thead tr:first-child th:nth-child(1) { z-index: 5; }
+  .dm-table thead th:nth-child(1) { z-index: 5; }
 
-  .dm-table thead tr:first-child th:nth-child(2),
+  .dm-table thead th:nth-child(2),
   .dm-table tbody td:nth-child(2) { position: sticky; left: var(--no-w); box-shadow: 2px 0 5px -2px rgba(0, 0, 0, .08); }
   .dm-table tbody td:nth-child(2) { z-index: 2; }
-  .dm-table thead tr:first-child th:nth-child(2) { z-index: 5; }
+  .dm-table thead th:nth-child(2) { z-index: 5; }
 
   .dm-muted { color: #adb5bd; }
   .dm-c { text-align: center; }
   .dm-app { min-width: 220px; font-weight: 500; line-height: 1.35; }
   .dm-pic { min-width: 120px; }
   .dm-sr { min-width: 150px; color: var(--muted); font-size: .8rem; line-height: 1.5; }
-  .dm-note { min-width: 180px; }
-  .dm-jadwal { min-width: 100px; text-align: center; color: var(--muted); font-size: .8rem; }
   .dm-num { text-align: center; font-weight: 600; }
   .dm-num.total { color: #17a2b8; }
-  .dm-bln { min-width: 38px; padding-left: .3rem !important; padding-right: .3rem !important; text-align: center; color: #495057; }
-  .dm-bln.zero { color: #adb5bd; }
 
-  .dm-badge { display: inline-block; min-width: 72px; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; text-align: center; background: #f1f3f5; color: #6c757d; }
-  .dm-badge.ok { background: #e9f6ec; color: #28a745; }
-
-  .dm-ico { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: .7rem; background: #f1f3f5; color: #adb5bd; }
-  .dm-ico.on { background: #e9f6ec; color: #28a745; }
+  .dm-prog { min-width: 140px; }
+  .dm-prog-txt { font-size: .8rem; font-weight: 600; text-align: center; margin-bottom: .25rem; }
+  .dm-prog-bar { height: 6px; background: #e9ecef; border-radius: 999px; overflow: hidden; }
+  .dm-prog-bar span { display: block; height: 100%; background: #17a2b8; border-radius: 999px; }
+  .dm-prog.done .dm-prog-bar span { background: #28a745; }
+  .dm-prog.done .dm-prog-txt { color: #28a745; }
 
   .dm-hbar { position: sticky; bottom: 0; z-index: 6; height: 17px; overflow-x: auto; overflow-y: hidden; background: #fff; border-top: 1px solid var(--line); }
   .dm-hbar > div { height: 1px; }
@@ -76,7 +69,7 @@
 <div class="container-fluid pt-3 pb-4 dm">
   <div class="dm-head mb-3">
     <h1>Workplan</h1>
-    <p>Daftar aplikasi beserta PIC FIS, jenis project, nomor SR, status dokumen, dan realisasi per bulan.</p>
+    <p>Daftar aplikasi beserta PIC FIS, jenis project, nomor SR, modul disetujui, realisasi, dan progres.</p>
   </div>
 
   <div class="dm-card">
@@ -88,7 +81,7 @@
     <div class="dm-filters">
       <div class="dm-search">
         <i class="fas fa-search"></i>
-        <input type="search" id="dm-q" class="form-control" placeholder="Cari deskripsi / no SR..." aria-label="Cari data master">
+        <input type="search" id="dm-q" class="form-control" placeholder="Cari deskripsi / no SR..." aria-label="Cari workplan">
       </div>
       <button type="button" id="dm-export" class="btn btn-success dm-export"><i class="fas fa-file-excel mr-1"></i>Export Excel</button>
     </div>
@@ -97,47 +90,34 @@
       <table class="dm-table" id="dm-tbl">
         <thead>
           <tr>
-            <th rowspan="2">No</th>
-            <th rowspan="2" class="dm-left">Aplikasi</th>
-            <th rowspan="2" class="dm-left">User PIC FIS</th>
-            <th rowspan="2" class="dm-left">Jenis Project</th>
-            <th rowspan="2" class="dm-left">No. SR</th>
-            <th rowspan="2">Approval IT</th>
-            <th rowspan="2">Status SR</th>
-            <th rowspan="2" class="dm-left">Note / Alasan</th>
-            <th rowspan="2">Jadwal</th>
-            <th rowspan="2">Status Dev</th>
-            <th rowspan="2">Target Modul</th>
-            <th rowspan="2">Modul Disetujui</th>
-            <th rowspan="2">Total Realisasi</th>
-            <th colspan="8" class="dm-group">Status Dokumen &amp; Prosedur</th>
-            <th colspan="12" class="dm-group">Realisasi per Bulan</th>
-          </tr>
-          <tr>
-            {% for key, label in dok %}<th>{{ label }}</th>{% endfor %}
-            {% for b in bulan %}<th>{{ b }}</th>{% endfor %}
+            <th>No</th>
+            <th class="dm-left">Aplikasi</th>
+            <th class="dm-left">User PIC FIS</th>
+            <th class="dm-left">Jenis Project</th>
+            <th class="dm-left">No. SR</th>
+            <th>Modul Disetujui</th>
+            <th>Total Realisasi</th>
+            <th>Progres</th>
           </tr>
         </thead>
         <tbody>
         {% for d in listData %}
-          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jadwal, d.statusDev]|select|join(' ')|lower }}">
+          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jenisProject]|select|join(' ')|lower }}">
             <td class="dm-c dm-muted dm-no"></td>
             <td class="dm-app">{{ d.deskripsi }}</td>
             <td class="dm-pic">{% if d.pic %}{{ d.pic }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td>{% if d.jenisProject %}{{ d.jenisProject }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-sr">{% if d.noSr %}{% for s in d.noSr.replace(';', ',').split(',') %}{{ s.strip() }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
-            <td class="dm-c">{% if d.approvalIt %}<span class="dm-badge {{ 'ok' if d.approvalIt|lower in ['done','disetujui'] }}">{{ d.approvalIt }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
-            <td class="dm-c">{% if d.statusSr %}<span class="dm-badge {{ 'ok' if d.statusSr|lower in ['done','disetujui'] }}">{{ d.statusSr }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
-            <td class="dm-note">{% if d.keterangan %}{{ d.keterangan }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
-            <td class="dm-jadwal">{{ d.jadwal or 'Belum Terjadwal' }}</td>
-            <td class="dm-c">{% if d.statusDev %}<span class="dm-badge {{ 'ok' if d.statusDev|lower == 'done' }}">{{ d.statusDev }}</span>{% else %}<span class="dm-badge">Belum Mulai</span>{% endif %}</td>
-            <td class="dm-num">{{ d.targetModul }}</td>
             <td class="dm-num">{{ d.modulDisetujui }}</td>
             <td class="dm-num total">{{ d.totalRealisasi }}</td>
-            {% for key, label in dok %}
-            <td class="dm-c" data-x="{{ 'Ya' if d[key] else '-' }}"><span class="dm-ico {{ 'on' if d[key] }}"><i class="fas {{ 'fa-check' if d[key] else 'fa-minus' }}"></i></span></td>
-            {% endfor %}
-            {% for b in bulan %}<td class="dm-bln {{ 'zero' if not d[b] }}">{{ d[b] }}</td>{% endfor %}
+            {% if d.progres is not none %}
+            <td class="dm-prog {{ 'done' if d.progres >= 100 }}">
+              <div class="dm-prog-txt">{{ d.progres }}%</div>
+              <div class="dm-prog-bar"><span style="width: {{ [d.progres, 100]|min }}%"></span></div>
+            </td>
+            {% else %}
+            <td class="dm-c dm-muted">-</td>
+            {% endif %}
           </tr>
         {% endfor %}
         </tbody>
@@ -164,7 +144,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     document.getElementById('dm-shown').textContent = n + ' dari ' + rows.length + ' data';
     document.getElementById('dm-empty').style.display = n ? 'none' : 'block';
-    syncStickyMetrics();
+    syncSize();
   }
   var timer;
   q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(apply, 150); });
@@ -173,45 +153,26 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Export baris yang tampil ke CSV (bisa dibuka di Excel)
   document.getElementById('dm-export').addEventListener('click', function () {
-    var r1 = Array.prototype.slice.call(tbl.tHead.rows[0].cells);
-    var r2 = Array.prototype.slice.call(tbl.tHead.rows[1].cells), i2 = 0, head = [];
-    r1.forEach(function (c) {
-      if (c.rowSpan > 1) { head.push(c.innerText); }
-      else { for (var i = 0; i < c.colSpan; i++) head.push(c.innerText + ' - ' + r2[i2++].innerText); }
-    });
+    var head = Array.prototype.map.call(tbl.tHead.rows[0].cells, function (c) { return c.innerText; });
     var out = [head.map(csvCell).join(',')];
     rows.forEach(function (tr) {
       if (tr.style.display === 'none') return;
-      var cells = Array.prototype.slice.call(tr.children).map(function (c) {
-        return csvCell(c.dataset.x !== undefined ? c.dataset.x : c.innerText);
-      });
-      out.push(cells.join(','));
+      out.push(Array.prototype.map.call(tr.children, function (c) { return csvCell(c.innerText); }).join(','));
     });
     var blob = new Blob(['\ufeff' + out.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'rincian-data-master.csv';
+    a.download = 'workplan.csv';
     a.click();
     URL.revokeObjectURL(a.href);
   });
-
-  // Hitung tinggi baris header pertama & lebar kolom No secara akurat untuk posisi sticky
-  function syncStickyMetrics() {
-    var groupTh = tbl.querySelector('thead tr:first-child th.dm-group');
-    var noTh = tbl.querySelector('thead tr:first-child th:first-child');
-    if (groupTh) {
-      dmRoot.style.setProperty('--th1-h', groupTh.getBoundingClientRect().height + 'px');
-    }
-    if (noTh) {
-      dmRoot.style.setProperty('--no-w', noTh.getBoundingClientRect().width + 'px');
-    }
-  }
 
   // Scrollbar horizontal yang selalu terlihat di bawah layar, disinkronkan dengan tabel
   var wrap = document.getElementById('dm-wrap'), bar = document.getElementById('dm-hbar'),
       barIn = document.getElementById('dm-hbar-in'), lock = false;
   function syncSize() {
-    syncStickyMetrics();
+    var noTh = tbl.querySelector('thead th:first-child');
+    if (noTh) dmRoot.style.setProperty('--no-w', noTh.getBoundingClientRect().width + 'px');
     var ft = document.querySelector('.main-footer, footer');
     bar.style.bottom = (ft && getComputedStyle(ft).position === 'fixed') ? ft.offsetHeight + 'px' : '0px';
     barIn.style.width = wrap.scrollWidth + 'px';
@@ -222,7 +183,6 @@ document.addEventListener('DOMContentLoaded', function () {
   window.addEventListener('resize', syncSize);
 
   apply();
-  syncSize();
 });
 </script>
 {% endblock content %}

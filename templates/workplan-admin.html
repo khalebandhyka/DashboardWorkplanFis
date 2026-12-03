@@ -1,7 +1,9 @@
 {% extends "index.html" %}
 {% block content %}
+{% set dok = [('formFmb','Form/FMB'),('prosedur','Prosedur'),('package','Package'),('uat','UAT'),('toDok','TO'),('production','Production'),('dummy','Dummy'),('userManual','User Manual')] %}
+{% set bulan = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'] %}
 <style>
-  .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; --no-w: 48px; color: var(--text); }
+  .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; --group: #eef3f8; --no-w: 48px; --th1-h: 35px; color: var(--text); }
 
   .dm-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
   .dm-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
@@ -23,27 +25,28 @@
 
   .dm-table { width: 100%; margin: 0; font-size: .875rem; border-collapse: separate; border-spacing: 0; }
   .dm-table th { background: var(--soft); color: var(--muted); font-size: .8rem; font-weight: 600;
-                 padding: .6rem .6rem; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line-soft);
-                 white-space: nowrap; text-align: center; vertical-align: middle; }
+                 padding: .6rem .6rem; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line-soft); white-space: nowrap; text-align: center; vertical-align: middle; }
   .dm-table th.dm-left { text-align: left; }
+  .dm-table th.dm-group { background: var(--group); color: #495057; }
   .dm-table td { background: #fff; padding: .7rem .6rem; border-top: 1px solid var(--line-soft); border-left: 1px solid var(--line-soft); vertical-align: middle; }
   .dm-table tbody tr:first-child td { border-top: 0; }
   .dm-table tbody tr:hover td { background: #fafbfc; }
   .dm-table th:first-child, .dm-table td:first-child { border-left: 0; }
 
-  /* Freeze header (scroll vertikal) */
-  .dm-table thead th { position: sticky; top: 0; z-index: 3; }
+  /* Freeze Baris Header (Scroll Vertikal) */
+  .dm-table thead tr:first-child th { position: sticky; top: 0; z-index: 3; }
+  .dm-table thead tr:nth-child(2) th { position: sticky; top: var(--th1-h); z-index: 3; }
 
-  /* Freeze kolom No & Aplikasi (scroll horizontal) */
-  .dm-table thead th:nth-child(1),
+  /* Freeze Kolom No & Aplikasi (Scroll Horizontal) */
+  .dm-table thead tr:first-child th:nth-child(1),
   .dm-table tbody td:nth-child(1) { position: sticky; left: 0; width: var(--no-w); min-width: var(--no-w); max-width: var(--no-w); box-sizing: border-box; }
   .dm-table tbody td:nth-child(1) { z-index: 2; }
-  .dm-table thead th:nth-child(1) { z-index: 5; }
+  .dm-table thead tr:first-child th:nth-child(1) { z-index: 5; }
 
-  .dm-table thead th:nth-child(2),
+  .dm-table thead tr:first-child th:nth-child(2),
   .dm-table tbody td:nth-child(2) { position: sticky; left: var(--no-w); box-shadow: 2px 0 5px -2px rgba(0, 0, 0, .08); }
   .dm-table tbody td:nth-child(2) { z-index: 2; }
-  .dm-table thead th:nth-child(2) { z-index: 5; }
+  .dm-table thead tr:first-child th:nth-child(2) { z-index: 5; }
 
   .dm-muted { color: #adb5bd; }
   .dm-c { text-align: center; }
@@ -52,9 +55,23 @@
   .dm-sr { min-width: 150px; color: var(--muted); font-size: .8rem; line-height: 1.5; }
   .dm-note { min-width: 180px; }
   .dm-jadwal { min-width: 100px; text-align: center; color: var(--muted); font-size: .8rem; }
+  .dm-num { text-align: center; font-weight: 600; }
+  .dm-num.total { color: #17a2b8; }
+  .dm-bln { min-width: 38px; padding-left: .3rem !important; padding-right: .3rem !important; text-align: center; color: #495057; }
+  .dm-bln.zero { color: #adb5bd; }
+
+  .dm-prog { min-width: 140px; }
+  .dm-prog-txt { font-size: .8rem; font-weight: 600; text-align: center; margin-bottom: .25rem; }
+  .dm-prog-bar { height: 6px; background: #e9ecef; border-radius: 999px; overflow: hidden; }
+  .dm-prog-bar span { display: block; height: 100%; background: #17a2b8; border-radius: 999px; }
+  .dm-prog.done .dm-prog-bar span { background: #28a745; }
+  .dm-prog.done .dm-prog-txt { color: #28a745; }
 
   .dm-badge { display: inline-block; min-width: 72px; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; text-align: center; background: #f1f3f5; color: #6c757d; }
   .dm-badge.ok { background: #e9f6ec; color: #28a745; }
+
+  .dm-ico { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: .7rem; background: #f1f3f5; color: #adb5bd; }
+  .dm-ico.on { background: #e9f6ec; color: #28a745; }
 
   .dm-act { white-space: nowrap; text-align: center; }
   .dm-act .btn { padding: .15rem .5rem; font-size: .8rem; }
@@ -68,7 +85,7 @@
 <div class="container-fluid pt-3 pb-4 dm">
   <div class="dm-head mb-3">
     <h1>Workplan Admin</h1>
-    <p>Daftar aplikasi beserta PIC FIS, jenis project, nomor SR, dan status dev. Khusus Admin.</p>
+    <p>Daftar aplikasi beserta PIC FIS, jenis project, nomor SR, status dokumen, realisasi per bulan, dan progres.</p>
   </div>
 
   <div class="dm-card">
@@ -89,17 +106,27 @@
       <table class="dm-table" id="dm-tbl">
         <thead>
           <tr>
-            <th>No</th>
-            <th class="dm-left">Aplikasi</th>
-            <th class="dm-left">User PIC FIS</th>
-            <th class="dm-left">Jenis Project</th>
-            <th class="dm-left">No. SR</th>
-            <th>Approval IT</th>
-            <th>Status SR</th>
-            <th class="dm-left">Note / Alasan</th>
-            <th>Jadwal</th>
-            <th>Status Dev</th>
-            <th data-noexport>Aksi</th>
+            <th rowspan="2">No</th>
+            <th rowspan="2" class="dm-left">Aplikasi</th>
+            <th rowspan="2" class="dm-left">User PIC FIS</th>
+            <th rowspan="2" class="dm-left">Jenis Project</th>
+            <th rowspan="2" class="dm-left">No. SR</th>
+            <th rowspan="2">Approval IT</th>
+            <th rowspan="2">Status SR</th>
+            <th rowspan="2" class="dm-left">Note / Alasan</th>
+            <th rowspan="2">Jadwal</th>
+            <th rowspan="2">Status Dev</th>
+            <th rowspan="2">Target Modul</th>
+            <th rowspan="2">Modul Disetujui</th>
+            <th rowspan="2">Total Realisasi</th>
+            <th colspan="8" class="dm-group">Status Dokumen &amp; Prosedur</th>
+            <th colspan="12" class="dm-group">Realisasi per Bulan</th>
+            <th rowspan="2">Progres</th>
+            <th rowspan="2" data-noexport>Aksi</th>
+          </tr>
+          <tr>
+            {% for key, label in dok %}<th>{{ label }}</th>{% endfor %}
+            {% for b in bulan %}<th>{{ b }}</th>{% endfor %}
           </tr>
         </thead>
         <tbody>
@@ -115,6 +142,21 @@
             <td class="dm-note">{% if d.keterangan %}{{ d.keterangan }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-jadwal">{{ d.jadwal or 'Belum Terjadwal' }}</td>
             <td class="dm-c">{% if d.statusDev %}<span class="dm-badge {{ 'ok' if d.statusDev|lower == 'done' }}">{{ d.statusDev }}</span>{% else %}<span class="dm-badge">Belum Mulai</span>{% endif %}</td>
+            <td class="dm-num">{{ d.targetModul }}</td>
+            <td class="dm-num">{{ d.modulDisetujui }}</td>
+            <td class="dm-num total">{{ d.totalRealisasi }}</td>
+            {% for key, label in dok %}
+            <td class="dm-c" data-x="{{ 'Ya' if d[key] else '-' }}"><span class="dm-ico {{ 'on' if d[key] }}"><i class="fas {{ 'fa-check' if d[key] else 'fa-minus' }}"></i></span></td>
+            {% endfor %}
+            {% for b in bulan %}<td class="dm-bln {{ 'zero' if not d[b] }}">{{ d[b] }}</td>{% endfor %}
+            {% if d.progres is not none %}
+            <td class="dm-prog {{ 'done' if d.progres >= 100 }}">
+              <div class="dm-prog-txt">{{ d.progres }}%</div>
+              <div class="dm-prog-bar"><span style="width: {{ [d.progres, 100]|min }}%"></span></div>
+            </td>
+            {% else %}
+            <td class="dm-c dm-muted">-</td>
+            {% endif %}
             <td class="dm-act">
               <button type="button" class="btn btn-info" title="Lihat" data-no="{{ d.no }}"><i class="fas fa-eye"></i></button>
               <button type="button" class="btn btn-primary" title="Ubah" data-no="{{ d.no }}"><i class="fas fa-edit"></i></button>
@@ -154,17 +196,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function csvCell(v) { return '"' + String(v).replace(/\s*\n\s*/g, ' ').replace(/"/g, '""').trim() + '"'; }
 
-  // Export baris yang tampil ke CSV (bisa dibuka di Excel), kolom Aksi tidak ikut
+  // Export baris yang tampil ke CSV (bisa dibuka di Excel), kolom Aksi (terakhir) tidak ikut
   document.getElementById('dm-export').addEventListener('click', function () {
-    var head = [];
-    Array.prototype.forEach.call(tbl.tHead.rows[0].cells, function (c) {
-      if (!c.hasAttribute('data-noexport')) head.push(c.innerText);
+    var r1 = Array.prototype.slice.call(tbl.tHead.rows[0].cells);
+    var r2 = Array.prototype.slice.call(tbl.tHead.rows[1].cells), i2 = 0, head = [];
+    r1.forEach(function (c) {
+      if (c.hasAttribute('data-noexport')) return;
+      if (c.rowSpan > 1) { head.push(c.innerText); }
+      else { for (var i = 0; i < c.colSpan; i++) head.push(c.innerText + ' - ' + r2[i2++].innerText); }
     });
     var out = [head.map(csvCell).join(',')];
     rows.forEach(function (tr) {
       if (tr.style.display === 'none') return;
       var cells = Array.prototype.slice.call(tr.children, 0, tr.children.length - 1).map(function (c) {
-        return csvCell(c.innerText);
+        return csvCell(c.dataset.x !== undefined ? c.dataset.x : c.innerText);
       });
       out.push(cells.join(','));
     });
@@ -176,12 +221,19 @@ document.addEventListener('DOMContentLoaded', function () {
     URL.revokeObjectURL(a.href);
   });
 
+  // Hitung tinggi baris header pertama & lebar kolom No secara akurat untuk posisi sticky
+  function syncStickyMetrics() {
+    var groupTh = tbl.querySelector('thead tr:first-child th.dm-group');
+    var noTh = tbl.querySelector('thead tr:first-child th:first-child');
+    if (groupTh) dmRoot.style.setProperty('--th1-h', groupTh.getBoundingClientRect().height + 'px');
+    if (noTh) dmRoot.style.setProperty('--no-w', noTh.getBoundingClientRect().width + 'px');
+  }
+
   // Scrollbar horizontal yang selalu terlihat di bawah layar, disinkronkan dengan tabel
   var wrap = document.getElementById('dm-wrap'), bar = document.getElementById('dm-hbar'),
       barIn = document.getElementById('dm-hbar-in'), lock = false;
   function syncSize() {
-    var noTh = tbl.querySelector('thead th:first-child');
-    if (noTh) dmRoot.style.setProperty('--no-w', noTh.getBoundingClientRect().width + 'px');
+    syncStickyMetrics();
     var ft = document.querySelector('.main-footer, footer');
     bar.style.bottom = (ft && getComputedStyle(ft).position === 'fixed') ? ft.offsetHeight + 'px' : '0px';
     barIn.style.width = wrap.scrollWidth + 'px';

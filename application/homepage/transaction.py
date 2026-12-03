@@ -399,6 +399,14 @@ def getDataMaster():
         for k in ('targetModul', 'modulDisetujui') + BULAN_KEYS:
             x[k] = _int(x[k])
         x['totalRealisasi'] = sum(x[b] for b in BULAN_KEYS)
+
+        # Progres (%) = total realisasi / modul disetujui.
+        # None jika modul disetujui belum ada (hindari bagi nol dan 0% yang menyesatkan).
+        x['progres'] = (
+            round(x['totalRealisasi'] * 100 / x['modulDisetujui'])
+            if x['modulDisetujui'] > 0 else None
+        )
+
         for k in DOK_KEYS:
             x[k] = _flag(x[k])
         hasil.append(x)
