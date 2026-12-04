@@ -7,7 +7,7 @@
         <input type="text" class="form-control" id="txt_nama_dept" name="txt_nama_dept" value="{{deptUser.namaDept}}" placeholder="Dept" autocomplete="off" oninput="this.value = this.value.toUpperCase();"{% if isAdminRole %} readonly title="Nama role Admin tidak dapat diubah"{% endif %}>
       </div>
     </div>
-    <button type="button" class="btn btn-success" onclick="simpan()">Simpan</button>
+    <button type="button" class="btn btn-primary" onclick="simpan()">Simpan</button>
 </form>
 <script>
     function simpan(){

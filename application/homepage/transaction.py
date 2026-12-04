@@ -16,11 +16,8 @@ from .model import (
 
 STATUS_REVIEW = ('APPROVE', 'HOLD', 'REJECT')
 # Batas panjang = kolom fis_workplan_dtl tempat nilai ini disimpan (kategori, nama_aplikasi, kategori_grup)
-MASTER_KATEGORI_MAX = {'jenis': 50, 'aplikasi': 150}
-MASTER_KATEGORI_LABEL = {'jenis': 'Jenis aplikasi', 'aplikasi': 'Nama aplikasi'}
-KATEGORI_MAX = 20
-# Kategori selalu tersedia walau belum ada aplikasinya; kategori baru cukup diisi di application_fis.af_kategori
-KATEGORI_DEFAULT = ('APLIKASI CORE', 'DIVISIONAL', 'MSM')
+MASTER_KATEGORI_MAX = {'jenis': 50, 'grup': 20, 'aplikasi': 150}
+MASTER_KATEGORI_LABEL = {'jenis': 'Jenis Aplikasi', 'grup': 'Kategori', 'aplikasi': 'Nama Aplikasi'}
 MAX_PRIORITY = 2147483647
 FIXED_LOGIN_PIN = '122333'
 ADMIN_ROLE_NAMES = ('admin', 'administrator')
@@ -438,8 +435,8 @@ def getMasterKategori():
 
     return {
         'jenis':    [{'id': r[0], 'nama': r[1]} for r in rows('jenis')],
-        'grup':     sorted(set(KATEGORI_DEFAULT) | {r[0] for r in rows('grup')}),
-        'aplikasi': [{'id': r[0], 'nama': r[1], 'kategori': r[2]} for r in rows('aplikasi')],
+        'grup':     [{'id': r[0], 'nama': r[0]} for r in rows('grup')],
+        'aplikasi': [{'id': r[0], 'nama': r[1]} for r in rows('aplikasi')],
     }
 
 
@@ -463,26 +460,13 @@ def SimpanMasterKategori(form):
     if len(nama) > MASTER_KATEGORI_MAX[tipe]:
         return _mk_err('%s maksimal %d karakter.' % (label, MASTER_KATEGORI_MAX[tipe]))
 
-    param, aksi = {'nama': nama}, 'insert'
-    if tipe == 'aplikasi':
-        param['kategori'] = _mk_nama(form.get('kategori'))
-        if not param['kategori']:
-            return _mk_err('Kategori wajib diisi.')
-        if len(param['kategori']) > KATEGORI_MAX:
-            return _mk_err('Kategori maksimal %d karakter.' % KATEGORI_MAX)
-        if form.get('id') not in (None, ''):
-            try:
-                param['id'] = int(form.get('id'))
-            except (TypeError, ValueError):
-                return _mk_err('ID nama aplikasi tidak valid.')
-            aksi = 'update'
-
-    hasil = MasterKategori_model(tipe, aksi, param)
+    hasil, id_baru = MasterKategori_model(tipe, 'insert', {'nama': nama})
     if hasil == 'error':
         return _mk_err('Terjadi kesalahan saat menyimpan.')
     if hasil == 'none':
-        return _mk_err('%s "%s" sudah ada%s.' % (label, nama, ' atau data yang diubah sudah dihapus' if aksi == 'update' else ''))
-    return {'status': 'success', 'message': label + ' berhasil disimpan.', 'title': 'Berhasil'}
+        return _mk_err('"%s" sudah ada di %s.' % (nama, label))
+    return {'status': 'success', 'message': '"%s" ditambahkan ke %s.' % (nama, label), 'title': 'Berhasil',
+            'id': id_baru, 'nama': nama}
 
 
 def HapusMasterKategori(form):
@@ -490,12 +474,14 @@ def HapusMasterKategori(form):
     id_ = str(form.get('id') or '').strip()
     if tipe not in MASTER_KATEGORI_MAX or not id_:
         return _mk_err('Data tidak valid.')
-    hasil = MasterKategori_model(tipe, 'delete', {'id': id_})
+    if tipe == 'grup':  # id Kategori = namanya sendiri
+        id_ = _mk_nama(id_)
+    hasil, _ = MasterKategori_model(tipe, 'delete', {'id': id_})
     if hasil == 'error':
         return _mk_err('Terjadi kesalahan saat menghapus.')
     if hasil == 'none':
         return _mk_err('Data tidak ditemukan, mungkin sudah dihapus.')
-    return {'status': 'success', 'message': MASTER_KATEGORI_LABEL[tipe] + ' berhasil dihapus.', 'title': 'Berhasil'}
+    return {'status': 'success', 'message': 'Dihapus dari ' + MASTER_KATEGORI_LABEL[tipe] + '.', 'title': 'Berhasil'}
 
 
 def SimpanReview(form, idUser):
@@ -529,7 +515,7 @@ def SimpanReview(form, idUser):
         errors.append('Jenis project wajib dipilih (Planned atau Unplanned).')
     if status not in STATUS_REVIEW:
         errors.append('Status keputusan wajib dipilih.')
-    if grup not in master['grup']:
+    if grup not in [g['nama'] for g in master['grup']]:
         errors.append('Kategori wajib dipilih.')
     if nama_aplikasi not in [a['nama'] for a in master['aplikasi']]:
         errors.append('Nama aplikasi wajib dipilih.')

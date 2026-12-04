@@ -16,7 +16,7 @@
   .dm-search .fas { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: #adb5bd; font-size: .8rem; }
   .dm-search input { padding-left: 2rem; }
   .dm-btn { height: 34px; font-size: .85rem; display: inline-flex; align-items: center; }
-  .dm-badge { display: inline-block; padding: .2rem .6rem; border-radius: 999px; font-size: .72rem; font-weight: 600; background: #e9f6ec; color: #28a745; }
+  .dm-badge { display: inline-block; padding: .2rem .6rem; border-radius: 999px; font-size: .72rem; font-weight: 600; background: #e8f1ff; color: #0056b3; }
   .dm-badge-role { background: #e8f1ff; color: #0069d9; }
 
   /* Grid Kategori Sidebar */
@@ -141,7 +141,7 @@
       <div class="dm-footer">
         <a href="{{ url_for('pms_v2.masterRole') }}" class="btn btn-light border dm-btn">Batal</a>
         {% if not isAdminRole %}
-        <button type="button" class="btn btn-success dm-btn" onclick="simpan()">
+        <button type="button" class="btn btn-primary dm-btn" onclick="simpan()">
           <i class="fas fa-save mr-1"></i> Simpan Hak Akses
         </button>
         {% endif %}

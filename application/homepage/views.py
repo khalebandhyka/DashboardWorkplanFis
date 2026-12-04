@@ -208,7 +208,7 @@ def reviewPengajuan():
         'listPengajuan':     transaction.getReviewPengajuan(),
         'listPic':           transaction.getPicFis(),
         'listJenisAplikasi': transaction.getJenisAplikasi(),
-        'listKategoriGrup':  master['grup'],
+        'listKategoriGrup':  [g['nama'] for g in master['grup']],
         'listNamaAplikasi':  [a['nama'] for a in master['aplikasi']],
     }
     return render_template('review-pengajuan.html', **context)
@@ -219,7 +219,7 @@ def reviewPengajuan():
 @role_required
 def masterKategori():
     return render_template('master-kategori.html', submenu='ms_kategori', master=transaction.getMasterKategori(),
-                           maxLen=transaction.MASTER_KATEGORI_MAX, kategoriMax=transaction.KATEGORI_MAX)
+                           maxLen=transaction.MASTER_KATEGORI_MAX)
 
 
 @dashboard_ap.route('/master-kategori/simpan/', methods=['POST'])
