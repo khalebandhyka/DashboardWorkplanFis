@@ -395,10 +395,14 @@ def simpanPageRole():
 @login_required
 @role_required
 def masterUserAkses():
+    users = transaction.getUserAkses('a')
+    if not isinstance(users, list):  # getUserAkses mengembalikan dict saat gagal
+        users = []
     context = {
         'submenu': 'ms_user',
         'menu': '23',
-        'listDept': transaction.getUserAkses('a'),
+        'listDept': users,
+        'aksesRole': transaction.getRingkasanAksesRole(u['kdRole'] for u in users),
         'is_admin': transaction.isAdminUser(session['nik_portal']),
         'current_nik': str(session['nik_portal']).strip(),
     }

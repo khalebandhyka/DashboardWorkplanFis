@@ -2,13 +2,14 @@
 {% block content %}
 <meta name="csrf-token" content="{{ csrf_token }}">
 <style>
+  /* Kerangka sama dengan Master Role / Data Master; isi sel lebih informatif */
   .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; color: var(--text); }
   .dm-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
   .dm-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
   .dm-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
   .dm-card-head { display: flex; align-items: center; justify-content: space-between; padding: .9rem 1.25rem; border-bottom: 1px solid var(--line); }
   .dm-card-head h2 { font-size: 1rem; font-weight: 600; margin: 0; }
-  .dm-card-head small { color: var(--muted); }
+  .dm-card-head small { color: var(--muted); font-variant-numeric: tabular-nums; }
   .dm-filters { display: flex; flex-wrap: wrap; gap: .5rem; padding: .85rem 1.25rem; border-bottom: 1px solid var(--line); background: #fcfcfd; }
   .dm-filters .form-control { height: 34px; font-size: .85rem; border-color: var(--line); }
   .dm-search { position: relative; flex: 1 1 260px; }
@@ -26,13 +27,29 @@
   .dm-table th:first-child, .dm-table td:first-child { border-left: 0; }
   .dm-muted { color: #adb5bd; }
   .dm-c { text-align: center; }
-  .dm-no { width: 56px; }
-  .dm-name { font-weight: 500; min-width: 220px; }
-  .dm-role { min-width: 140px; }
+  .dm-no { width: 56px; font-variant-numeric: tabular-nums; }
+
+  /* Nama: inisial di lingkaran netral + nama */
+  .dm-user { display: flex; align-items: center; gap: .65rem; min-width: 200px; }
+  .dm-avatar { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+               background: #495057; color: #fff; font-size: .78rem; font-weight: 600; }
+  .dm-user-name { font-weight: 500; line-height: 1.3; }
+  .dm-nik { font-family: SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; color: #495057; white-space: nowrap; }
+  .dm-job { min-width: 150px; }
+  .dm-sub { display: block; margin-top: .1rem; font-size: .78rem; color: var(--muted); }
+
+  .dm-badge { display: inline-block; margin-left: .5rem; padding: .15rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 600; background: #e8f1ff; color: #0056b3; vertical-align: middle; }
   .dm-badge.role { margin-left: 0; background: #eef3f8; color: #495057; }
   .dm-badge.admin { margin-left: 0; }
-  .dm-badge { display: inline-block; margin-left: .5rem; padding: .15rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 600; background: #e8f1ff; color: #0056b3; }
-  .dm-act { white-space: nowrap; text-align: center; width: 120px; }
+
+  /* Hak akses: ringkasan + daftar menu satu baris (lengkapnya di tooltip) */
+  .dm-access { min-width: 210px; max-width: 340px; }
+  .dm-access-main { font-weight: 500; white-space: nowrap; }
+  .dm-access-main .fas { margin-right: .35rem; color: #28a745; font-size: .8rem; }
+  .dm-access .dm-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dm-access-none { color: #a15c00; font-weight: 500; }
+
+  .dm-act { white-space: nowrap; text-align: center; width: 150px; }
   .dm-act .btn { padding: .15rem .5rem; font-size: .8rem; }
   .dm-empty { display: none; text-align: center; color: var(--muted); padding: 3rem 1rem; }
 </style>
@@ -40,7 +57,7 @@
 <div class="container-fluid pt-3 pb-4 dm">
   <div class="dm-head mb-3">
     <h1>Master User Akses</h1>
-    <p>Daftar user beserta role yang digunakan untuk akses aplikasi.</p>
+    <p>Daftar user beserta role dan menu yang dapat diakses. Hak akses menu mengikuti role.</p>
   </div>
 
   <div class="dm-card">
@@ -51,8 +68,8 @@
 
     <div class="dm-filters">
       <div class="dm-search">
-        <i class="fas fa-search"></i>
-        <input type="search" id="dm-q" class="form-control" placeholder="Cari NIK / nama user / role..." aria-label="Cari user">
+        <i class="fas fa-search" aria-hidden="true"></i>
+        <input type="search" id="dm-q" class="form-control" placeholder="Cari nama / NIK / jabatan / role..." aria-label="Cari user">
       </div>
       {% if is_admin %}
       <a href="#" class="tambah-record btn btn-primary dm-btn"><i class="fas fa-plus mr-1"></i>Tambah User</a>
@@ -64,8 +81,11 @@
         <thead>
           <tr>
             <th>No</th>
-            <th class="dm-left">Nama User</th>
+            <th class="dm-left">Nama Lengkap</th>
+            <th class="dm-left">NIK</th>
+            <th class="dm-left">Jabatan</th>
             <th class="dm-left">Role</th>
+            <th class="dm-left">Hak Akses Menu</th>
             <th>Aksi</th>
           </tr>
         </thead>
@@ -73,19 +93,52 @@
         {% for dept in listDept %}
           {% set isAdmin = dept.namaRole|trim|lower in ('admin', 'administrator') %}
           {% set isSelf = (dept.nikUser|string|trim) == (current_nik|string|trim) %}
-          <tr data-search="{{ [dept.nikUser, dept.namaUser, dept.namaRole]|select|join(' ')|lower }}">
+          {% set akses = aksesRole.get(dept.kdRole|string) %}
+          {% set nama = (dept.namaUser or '')|trim %}
+          <tr data-search="{{ [dept.nikUser, nama, dept.jabatan, dept.costCenter, dept.namaRole]|select|join(' ')|lower }}">
             <td class="dm-c dm-muted dm-no"></td>
-            <td class="dm-name">{{ dept.nikUser }} - {{ dept.namaUser }}</td>
-            <td class="dm-role">{% if dept.namaRole %}<span class="dm-badge {{ 'admin' if isAdmin else 'role' }}">{{ dept.namaRole }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td>
+              <div class="dm-user">
+                <span class="dm-avatar" aria-hidden="true">{{ (nama or '?')[0]|upper }}</span>
+                <span class="dm-user-name">{{ nama or '-' }}{% if isSelf %}<span class="dm-badge">Anda</span>{% endif %}</span>
+              </div>
+            </td>
+            <td class="dm-nik">{{ dept.nikUser }}</td>
+            <td class="dm-job">
+              {% if dept.jabatan %}{{ dept.jabatan }}{% else %}<span class="dm-muted">-</span>{% endif %}
+              {% if dept.costCenter %}<span class="dm-sub" title="Cost Center">{{ dept.costCenter }}</span>{% endif %}
+            </td>
+            <td>{% if dept.namaRole %}<span class="dm-badge {{ 'admin' if isAdmin else 'role' }}">{{ dept.namaRole }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-access">
+              {% if not akses %}
+                <span class="dm-muted">-</span>
+              {% elif akses.admin %}
+                <span class="dm-access-main"><i class="fas fa-shield-alt" aria-hidden="true"></i>Akses penuh</span>
+                <span class="dm-sub">Semua menu, termasuk menu baru</span>
+              {% elif not akses.menu %}
+                <span class="dm-access-none">Belum ada menu</span>
+                <span class="dm-sub">Atur di Master Role</span>
+              {% elif akses.menu|length == akses.total %}
+                <span class="dm-access-main">Semua menu ({{ akses.total }})</span>
+              {% else %}
+                <span class="dm-access-main">{{ akses.menu|length }} dari {{ akses.total }} menu</span>
+                <span class="dm-sub" title="{{ akses.menu|join(', ') }}">{{ akses.menu|join(', ') }}</span>
+              {% endif %}
+            </td>
             <td class="dm-act">
               {% if is_admin or isSelf %}
-              <a href="#" class="tambah-record btn btn-warning" title="Edit" data-id="{{dept.nikUser}}"><i class="fas fa-edit"></i></a>
+              <a href="#" class="tambah-record btn btn-warning" title="Edit user" aria-label="Edit user {{ nama }}" data-id="{{dept.nikUser}}"><i class="fas fa-edit"></i></a>
+              {% endif %}
+              {% if is_admin and dept.kdRole is not none %}
+              <a href="/master-role/input-role/?idrole={{ dept.kdRole }}" class="btn btn-primary"
+                 title="Hak akses role {{ dept.namaRole }} (berlaku untuk semua user dengan role ini)"
+                 aria-label="Hak akses role {{ dept.namaRole }}"><i class="fas fa-key"></i></a>
               {% endif %}
               {% if is_admin %}
                 {% if isSelf %}
                 <button type="button" class="btn btn-danger" title="Anda tidak dapat menghapus akun sendiri" disabled><i class="fas fa-trash"></i></button>
                 {% else %}
-                <button type="button" class="hapus-user btn btn-danger" title="Hapus" data-id="{{dept.nikUser}}"><i class="fas fa-trash"></i></button>
+                <button type="button" class="hapus-user btn btn-danger" title="Hapus user" aria-label="Hapus user {{ nama }}" data-id="{{dept.nikUser}}"><i class="fas fa-trash"></i></button>
                 {% endif %}
               {% endif %}
             </td>
@@ -98,19 +151,10 @@
   </div>
 </div>
 
-<div class="modal fade bs-example-modal-lg" id="modal-lg">
-  <div class="modal-dialog modal-lg">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h4 class="modal-title">Input User</h4>
-        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-          <span aria-hidden="true">&times;</span>
-        </button>
-      </div>
-      <div class="modal-body">
-        <div class="col-md-12"></div>
-      </div>
-    </div>
+<!-- Isi modal (header, form, footer) dimuat dari modal-user.html -->
+<div class="modal fade" id="modal-lg" tabindex="-1" role="dialog" aria-labelledby="mu-title" aria-hidden="true">
+  <div class="modal-dialog" role="document" style="max-width: 500px;">
+    <div class="modal-content" style="border: 0; border-radius: 8px;"></div>
   </div>
 </div>
 
@@ -120,7 +164,45 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/animate.min.css') }}">
 <script src="{{ url_for('static', filename='js/sweetalert2.min.js') }}" defer></script>
+<style>
+  /* Toast kanan atas: satu baris pesan + ikon status + tombol tutup */
+  .mu-toast { position: fixed; top: 70px; right: 1rem; z-index: 1080; display: flex; align-items: center; gap: .6rem;
+              max-width: min(420px, calc(100vw - 2rem)); padding: .6rem .6rem .6rem .85rem; font-size: .875rem; color: #1f3d27;
+              background: #f3faf5; border: 1px solid #b7e1c1; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .08);
+              opacity: 0; transform: translateY(-6px); transition: opacity .2s, transform .2s; }
+  .mu-toast.is-shown { opacity: 1; transform: none; }
+  .mu-toast > .fas { flex: none; font-size: 1rem; color: #28a745; }
+  .mu-toast.is-error { color: #5c1a20; background: #fdf3f4; border-color: #f1c2c7; }
+  .mu-toast.is-error > .fas { color: #dc3545; }
+  .mu-toast-msg { flex: 1; line-height: 1.4; }
+  .mu-toast-close { flex: none; padding: 0 .3rem; border: 0; background: none; font-size: 1.1rem; line-height: 1; color: #6c757d; }
+  .mu-toast-close:hover { color: #212529; }
+  @media (prefers-reduced-motion: reduce) { .mu-toast { transition: none; } }
+</style>
 <script>
+// Notifikasi singkat di kanan atas; hilang sendiri, bisa ditutup manual
+function muToast(message, type) {
+    $('.mu-toast').remove();
+    var isError = type === 'error';
+    var $t = $('<div class="mu-toast"></div>').toggleClass('is-error', isError)
+        .attr('role', isError ? 'alert' : 'status')
+        .append($('<i class="fas" aria-hidden="true"></i>').addClass(isError ? 'fa-exclamation-circle' : 'fa-check-circle'))
+        .append($('<span class="mu-toast-msg"></span>').text(message))
+        .append('<button type="button" class="mu-toast-close" aria-label="Tutup notifikasi">&times;</button>')
+        .appendTo('body');
+    function close() { $t.removeClass('is-shown'); setTimeout(function () { $t.remove(); }, 200); }
+    $t.find('.mu-toast-close').on('click', close);
+    requestAnimationFrame(function () { $t.addClass('is-shown'); });
+    setTimeout(close, isError ? 6000 : 4000);
+}
+$(function () {
+    // Pesan dari aksi sebelum reload (simpan / hapus user)
+    try {
+        var t = JSON.parse(sessionStorage.getItem('mu-toast') || 'null');
+        sessionStorage.removeItem('mu-toast');
+        if (t) muToast(t.msg, t.type);
+    } catch (e) {}
+});
 $(function () {
     // Pencarian + nomor urut otomatis
     var $rows = $('#dm-tbl tbody tr');
@@ -131,7 +213,7 @@ $(function () {
             $(this).toggle(ok);
             if (ok) { n++; $(this).find('.dm-no').text(n); }
         });
-        $('#dm-shown').text(n + ' dari ' + $rows.length + ' data');
+        $('#dm-shown').text(n + ' dari ' + $rows.length + ' user');
         $('#dm-empty').toggle(n === 0);
     }
     var timer;
@@ -141,23 +223,28 @@ $(function () {
     $(document).on('click', '.tambah-record', function (e) {
         e.preventDefault();
         let id = $(this).attr('data-id');
+        var $content = $("#modal-lg .modal-content");
+        $content.html('<div class="p-4 text-center text-muted small">Memuat...</div>');
         $("#modal-lg").modal('show');
         $.ajax({
             url: 'input-role/',  // Pastikan endpoint sesuai dengan Flask route
             type: 'POST',
             data: { id_nik: id },
             success: function (response) {
-                $("#modal-lg .modal-body").html(response);
+                $content.html(response);
             },
             error: function (xhr, status, error) {
                 console.error("Error: " + error);
-                $("#modal-lg .modal-body").html("<p class='text-danger'>Terjadi kesalahan dalam mengambil data.</p>");
+                $content.html('<div class="modal-header"><h5 class="modal-title" id="mu-title">Gagal memuat</h5>'
+                    + '<button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button></div>'
+                    + '<div class="modal-body text-danger">Terjadi kesalahan dalam mengambil data. Coba lagi.</div>');
             }
         });
     });
 
     $(document).on('click', '.hapus-user', function () {
         const nik = $(this).data('id');
+        const nama = $.trim($(this).closest('tr').find('.dm-user-name').contents().first().text());
         Swal.fire({
             title: 'Hapus akun?',
             text: 'Akun yang dihapus tidak dapat dikembalikan.',
@@ -174,16 +261,17 @@ $(function () {
                 data: { nik: nik },
                 dataType: 'json'
             }).done(function (response) {
-                Swal.fire({
-                    title: response.title,
-                    text: response.message,
-                    type: response.status
-                }).then(function () {
-                    if (response.status === 'success') location.reload();
-                });
+                if (response.status === 'success') {
+                    try {
+                        sessionStorage.setItem('mu-toast', JSON.stringify({ msg: 'User ' + (nama || nik) + ' berhasil dihapus.' }));
+                    } catch (e) {}
+                    location.reload();
+                } else {
+                    muToast(response.message || 'Gagal menghapus user.', 'error');
+                }
             }).fail(function (xhr) {
                 const response = xhr.responseJSON || {};
-                Swal.fire('Gagal', response.message || 'Terjadi kesalahan saat menghapus akun.', 'error');
+                muToast(response.message || 'Terjadi kesalahan saat menghapus user.', 'error');
             });
         });
     });

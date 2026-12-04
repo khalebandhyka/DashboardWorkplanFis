@@ -286,6 +286,20 @@ def Get_listMenu(roleId):
         return {'menus': [], 'roleName': '', 'isAdminRole': False}
 
 
+def getRingkasanAksesRole(role_ids):
+    """Ringkasan hak akses menu per role untuk tabel Master User: {role_id: {admin, total, menu[]}}."""
+    hasil = {}
+    for rid in set(str(r) for r in role_ids if r is not None):
+        data = Get_listMenu(rid)
+        items = [s for g in data['menus'] for s in g['submenus']]
+        hasil[rid] = {
+            'admin': data['isAdminRole'],
+            'total': len(items),
+            'menu':  [s['name'] for s in items if s['cek']],
+        }
+    return hasil
+
+
 def TrxSimpanPageRole(txt_kd_role, idUser, kd_page):
     try:
         values = {
@@ -310,6 +324,9 @@ def getUserAkses(user):
             x['namaUser'] = i[1]
             x['kdRole']   = i[2]
             x['namaRole'] = i[3]
+            if len(i) > 5:  # hanya query daftar ('a') yang membawa jabatan & cost center
+                x['jabatan']    = i[4]
+                x['costCenter'] = i[5]
             hasil.append(x)
         if user == 'a':
             return hasil

@@ -1018,10 +1018,14 @@ def getUserAkses_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     user = param.get('user')
     if user == 'a':
-        sql = """ select nik, get_nama_karyawan(nik), mu.role_id, role_name
+        # Jabatan & cost center lewat subquery (bukan join) agar NIK ganda di karyawan_all tidak menggandakan baris
+        sql = """ select nik, get_nama_karyawan(nik), mu.role_id, role_name,
+                         (select k.jabatan from karyawan_all k where k.nik = mu.nik limit 1),
+                         (select k.cost_center from karyawan_all k where k.nik = mu.nik limit 1)
                   from fis_ms_user mu, fis_ms_role_apl mra
                   where mu.kd_apl = 'D_FIS'
-                  and mu.kd_apl = mra.kd_apl and mu.role_id = mra.role_id"""
+                  and mu.kd_apl = mra.kd_apl and mu.role_id = mra.role_id
+                  order by 2"""
     else:
         sql = """ select nik, get_nama_karyawan(nik), mu.role_id, role_name
                   from fis_ms_user mu, fis_ms_role_apl mra

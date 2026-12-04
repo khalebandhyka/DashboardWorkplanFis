@@ -1,138 +1,189 @@
-<form method="post" id="myForm" action="simpan/" class="form-horizontal">
-    <div class="form-group row">
-      <label for="txt_nik" class="col-sm-2 col-form-label">NIK</label>
-      <div class="col-sm-2">
-        <input type="text" class="form-control" id="txt_nik" name="txt_nik" value="{{deptUser.kodeDept}}" placeholder="NIK" autocomplete="off"{% if deptUser %} readonly{% endif %}>
-      </div>
-      <label for="txt_nama_dept" class="col-sm-2 col-form-label">Nama User</label>
-      <div class="col-sm-4">
-        <input type="text" class="form-control" id="txt_nama_dept" name="txt_nama_dept" value="{{deptUser.namaDept}}" readonly>
-        <div id="nik-feedback" class="alert d-none py-2 mt-2 mb-0" role="status" aria-live="polite"></div>
-      </div>
+<style>
+  .mu { --line: #e3e6ea; --muted: #5f6368; --soft: #f8f9fa; }
+  .mu .modal-header { align-items: flex-start; padding: 1.1rem 1.5rem .9rem; border-bottom: 1px solid var(--line); }
+  .mu .modal-title { font-size: 1.1rem; font-weight: 600; line-height: 1.35; }
+  .mu-sub { margin: .15rem 0 0; font-size: .85rem; color: var(--muted); }
+  .mu .close { text-shadow: none; }
+  .mu .modal-body { padding: 1.25rem 1.5rem; }
+  .mu .form-group { margin-bottom: 1.1rem; }
+  .mu .form-group > label { display: block; font-size: .875rem; font-weight: 500; margin-bottom: .3rem; }
+  .mu .form-control { font-size: .9rem; border-color: #ced4da; }
+  .mu-mono { font-family: SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .02em; }
+  .mu-hint { display: block; margin-top: .35rem; font-size: .8rem; color: var(--muted); }
+  /* Hasil pencarian NIK: satu baris status, bukan input abu-abu kosong */
+  .mu-status { display: flex; align-items: center; gap: .4rem; min-height: 1.4rem; margin-top: .4rem; font-size: .85rem; color: var(--muted); }
+  .mu-status.is-found { color: #1d6b2f; font-weight: 500; }
+  .mu-status.is-warn { color: #8a5300; }
+  .mu-status.is-error { color: #a71d2a; }
+  /* Mode ubah: identitas user tampil sebagai teks, NIK tidak bisa diganti */
+  .mu-identity { padding: .7rem .9rem; margin-bottom: 1.1rem; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; }
+  .mu-identity-name { font-weight: 600; }
+  .mu-identity-nik { font-size: .8rem; color: var(--muted); }
+  .mu .modal-footer { padding: .8rem 1.5rem; border-top: 1px solid var(--line); }
+  .mu .modal-footer > * { margin: 0 0 0 .5rem; }
+  /* Biru Bootstrap #007bff hanya 4:1 dengan teks putih; ini 5:1 */
+  .mu .btn-primary { background: #0062cc; border-color: #0062cc; }
+  .mu .btn-primary:hover { background: #0056b3; border-color: #0056b3; }
+</style>
+
+<form id="myForm" class="mu" novalidate>
+  <div class="modal-header">
+    <div>
+      <h5 class="modal-title" id="mu-title">{{ 'Ubah User' if deptUser else 'Tambah User' }}</h5>
+      <p class="mu-sub">{{ 'Ganti role untuk mengubah menu yang dapat diakses.' if deptUser else 'Beri akses aplikasi ke karyawan berdasarkan NIK.' }}</p>
     </div>
-    <div class="form-group row">
-      <label for="txt_kd_role" class="col-sm-2 col-form-label">Pilih Role</label>
-      <div class="col-md-3">
-        <select id="txt_kd_role" name="txt_kd_role" class="form-control" required{% if not is_admin %} disabled{% endif %}>
-          <option value="">pilih Role</option>
-          {% for dept in listRole %}
-          <option value="{{dept.kodeDept}}" {% if deptUser.kdRole == dept.kodeDept %}selected{% endif %}>{{dept.namaDept}}</option>
-          {% endfor %}
-        </select>
-      </div>
+    <button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
+  </div>
+
+  <div class="modal-body">
+    {% if deptUser %}
+    <input type="hidden" id="txt_nik" name="txt_nik" value="{{ deptUser.kodeDept }}">
+    <div class="mu-identity">
+      <div class="mu-identity-name">{{ deptUser.namaDept or '-' }}</div>
+      <div class="mu-identity-nik mu-mono">{{ deptUser.kodeDept }}</div>
     </div>
-    {% if is_admin %}
-    <button type="button" class="btn btn-primary" onclick="simpan()">Simpan</button>
     {% else %}
-    <p class="text-muted small mb-0">Perubahan role hanya dapat dilakukan oleh Admin.</p>
+    <div class="form-group">
+      <label for="txt_nik">NIK</label>
+      <input type="text" class="form-control mu-mono" id="txt_nik" name="txt_nik" maxlength="10" autocomplete="off"
+             placeholder="10 karakter, mis. 0210090341" aria-describedby="nik-feedback" required>
+      <div id="nik-feedback" class="mu-status" role="status" aria-live="polite">Nama karyawan muncul otomatis setelah NIK diisi.</div>
+    </div>
     {% endif %}
+
+    <div class="form-group mb-0">
+      <label for="txt_kd_role">Role</label>
+      <select id="txt_kd_role" name="txt_kd_role" class="form-control" required aria-describedby="role-hint"{% if not is_admin %} disabled{% endif %}>
+        <option value="" disabled {% if not deptUser %}selected{% endif %}>Pilih role</option>
+        {% for dept in listRole %}
+        <option value="{{ dept.kodeDept }}" {% if deptUser and deptUser.kdRole == dept.kodeDept %}selected{% endif %}>{{ dept.namaDept }}</option>
+        {% endfor %}
+      </select>
+      <span class="mu-hint" id="role-hint">
+        {% if is_admin %}Menu yang dapat diakses mengikuti role. Atur menunya di Master Role.{% else %}Perubahan role hanya dapat dilakukan oleh Admin.{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <div class="modal-footer">
+    {% if is_admin %}
+    <button type="button" class="btn btn-light border" data-dismiss="modal">Batal</button>
+    <button type="submit" class="btn btn-primary" id="mu-save">{{ 'Simpan Perubahan' if deptUser else 'Tambah User' }}</button>
+    {% else %}
+    <button type="button" class="btn btn-light border" data-dismiss="modal">Tutup</button>
+    {% endif %}
+  </div>
 </form>
+
 <script>
-  function simpan(){
-    Swal.fire({
-      title: 'Apa Anda Yakin ? ',
-      type: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#3085d6',
-      cancelButtonColor: '#d33',
-      confirmButtonText: 'Ya',
-      cancelButtonText: 'Batal'
-    }).then((result) => {
-      if (result.value) {
-        var formdata = new FormData(document.getElementById('myForm'));
-        $.ajax({
-          url: 'simpan/',
-          type: 'POST',
-          data: formdata,
-          processData: false,
-          contentType: false,
-          headers: {
-            'X-CSRFToken': $('meta[name="csrf-token"]').attr('content')
-          },
-          success: function(response) {
-            if (typeof response === 'string') {
-              response = JSON.parse(response);
-            }
-            Swal.fire({
-              title: response.title,
-              text: response.message,
-              type: response.status
-            }).then(() => {
-              if (response.status === "success") {
-                location.reload();
-              }
-            });
-          },
-          error: function(xhr, status, error) {
-            console.error("Error Status:", status);
-            console.error("Error Message:", error);
-            console.error("Response Text:", xhr.responseText);
-            var res = xhr.responseJSON || {};
-            Swal.fire(res.title || 'Gagal', res.message || 'Terjadi kesalahan saat menyimpan.', 'error');
-          }
-        });
-      }
-    })
-  }
-
   (function () {
+    const form = document.getElementById('myForm');
     const nikInput = document.getElementById('txt_nik');
-    const namaInput = document.getElementById('txt_nama_dept');
-    const feedback = document.getElementById('nik-feedback');
+    const roleSelect = document.getElementById('txt_kd_role');
+    const feedback = document.getElementById('nik-feedback');  // null saat mode ubah
+    const saveBtn = document.getElementById('mu-save');
+    const saveLabel = saveBtn ? saveBtn.textContent : '';
     let lookupTimer;
+    let namaDitemukan = !feedback;  // mode ubah: identitas sudah pasti
 
-    function hideFeedback() {
-      feedback.className = 'alert d-none py-2 mt-2 mb-0';
+    function setStatus(text, state) {
+      feedback.className = 'mu-status' + (state ? ' is-' + state : '');
       feedback.textContent = '';
+      if (state === 'found') {
+        const icon = document.createElement('i');
+        icon.className = 'fas fa-check-circle';
+        icon.setAttribute('aria-hidden', 'true');
+        feedback.appendChild(icon);
+      }
+      feedback.appendChild(document.createTextNode(text));
     }
-
-    function showFeedback(message, type) {
-      feedback.className = 'alert alert-' + type + ' py-2 mt-2 mb-0';
-      feedback.textContent = message;
+    function markInvalid(el, bad) {
+      el.classList.toggle('is-invalid', bad);
+      el.setAttribute('aria-invalid', bad ? 'true' : 'false');
     }
 
     function cariNamaByNIK(nik) {
-      const nikDicari = nik.trim();
-      if (!nikDicari) return;
-
-      fetch('/get-nama-user/' + encodeURIComponent(nikDicari))
+      setStatus('Mencari data karyawan...', '');
+      fetch('/get-nama-user/' + encodeURIComponent(nik))
         .then(function (response) {
           if (!response.ok) throw new Error('Pencarian nama gagal.');
           return response.json();
         })
         .then(function (data) {
-          if (nikInput.value.trim() !== nikDicari) return;
-
+          if (nikInput.value.trim() !== nik) return;
           if (data.status && data.nama) {
-            namaInput.value = data.nama.toUpperCase();
-            hideFeedback();
+            namaDitemukan = true;
+            setStatus(data.nama.toUpperCase(), 'found');
+          } else if (data.message === 'User tidak ditemukan') {
+            setStatus('NIK tidak ditemukan di data karyawan.', 'warn');
           } else {
-            namaInput.value = '';
-            if (data.message === 'User tidak ditemukan') {
-              showFeedback('NIK tidak ditemukan di database karyawan.', 'warning');
-            } else {
-              showFeedback('Nama user tidak dapat diperiksa. Silakan coba lagi.', 'danger');
-            }
+            setStatus('Nama tidak dapat diperiksa. Coba lagi.', 'error');
           }
         })
         .catch(function () {
-          if (nikInput.value.trim() !== nikDicari) return;
-          namaInput.value = '';
-          showFeedback('Gagal mencari nama user. Periksa koneksi lalu coba lagi.', 'danger');
+          if (nikInput.value.trim() !== nik) return;
+          setStatus('Gagal mencari nama. Periksa koneksi lalu coba lagi.', 'error');
         });
     }
 
-    nikInput.addEventListener('input', function () {
-      clearTimeout(lookupTimer);
-      namaInput.value = '';
-      hideFeedback();
+    if (feedback) {
+      nikInput.addEventListener('input', function () {
+        clearTimeout(lookupTimer);
+        namaDitemukan = false;
+        markInvalid(nikInput, false);
+        const nik = nikInput.value.trim();
+        if (!nik) { setStatus('Nama karyawan muncul otomatis setelah NIK diisi.', ''); return; }
+        lookupTimer = setTimeout(function () { cariNamaByNIK(nik); }, 350);
+      });
+      // Fokus ke NIK setelah modal tampil (konten dimuat lewat AJAX)
+      setTimeout(function () { nikInput.focus(); }, 300);
+    }
+    roleSelect.addEventListener('change', function () { markInvalid(roleSelect, false); });
 
-      const nik = nikInput.value.trim();
-      if (nik) {
-        lookupTimer = setTimeout(function () {
-          cariNamaByNIK(nik);
-        }, 350);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!saveBtn) return;
+      const nikBad = !nikInput.value.trim() || !namaDitemukan;
+      const roleBad = !roleSelect.value;
+      if (feedback) markInvalid(nikInput, nikBad);
+      markInvalid(roleSelect, roleBad);
+      if (nikBad) {
+        if (!nikInput.value.trim()) setStatus('NIK wajib diisi.', 'error');
+        nikInput.focus();
+        return;
       }
+      if (roleBad) { roleSelect.focus(); return; }
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Menyimpan...';
+      $.ajax({
+        url: 'simpan/',
+        type: 'POST',
+        data: new FormData(form),
+        processData: false,
+        contentType: false,
+        headers: { 'X-CSRFToken': $('meta[name="csrf-token"]').attr('content') }
+      }).done(function (response) {
+        if (typeof response === 'string') response = JSON.parse(response);
+        if (response.status === 'success') {
+          // Notifikasi ditampilkan master-user.html setelah reload (kalau langsung, ikut hilang saat reload)
+          const nama = feedback ? feedback.textContent.trim() : {{ (deptUser.namaDept if deptUser else '')|tojson }};
+          try {
+            sessionStorage.setItem('mu-toast', JSON.stringify({ msg: feedback
+              ? 'User ' + nama + ' berhasil ditambahkan.'
+              : 'Data user ' + nama + ' berhasil diperbarui.' }));
+          } catch (err) {}
+          location.reload();
+        } else {
+          muToast(response.message || 'Simpan gagal.', 'error');
+        }
+      }).fail(function (xhr) {
+        const res = xhr.responseJSON || {};
+        muToast(res.message || 'Terjadi kesalahan saat menyimpan.', 'error');
+      }).always(function () {
+        saveBtn.disabled = false;
+        saveBtn.textContent = saveLabel;
+      });
     });
   })();
 </script>
