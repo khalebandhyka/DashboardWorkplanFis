@@ -94,8 +94,7 @@
   .rv-foot .page-link { color: var(--text); border-color: var(--line); min-width: 34px; text-align: center; }
   .rv-foot .page-item.active .page-link { background: #007bff; border-color: #007bff; color: #fff; }
 
-  /* Modal: pola "settings form" (judul + penjelasan di kiri, field di kanan) seperti GitHub/Stripe.
-     Data pengajuan = konteks read-only di pita atas, bukan kartu di dalam kartu. */
+  /* Modal: pola "settings form" (judul + penjelasan di kiri, field di kanan). */
   .rv-modal .modal-lg { max-width: 920px; }
   .rv-modal .modal-content { border: 0; border-radius: 8px; }
   .rv-modal .modal-header { align-items: flex-start; padding: 1.1rem 1.5rem 1rem; border-bottom: 0; }
@@ -111,6 +110,11 @@
   .rv-modal .btn-primary { background: #0062cc; border-color: #0062cc; }
   .rv-modal .btn-primary:hover { background: #0056b3; border-color: #0056b3; }
 
+  .rv-invoice-card { display: flex; flex-direction: column; gap: .2rem; margin: 1rem 1.5rem;
+                     padding: .75rem 1rem; border: 1px solid #b8d7f0; border-left: 4px solid #007bff;
+                     border-radius: 6px; background: #f3f8fd; }
+  .rv-invoice-label { font-size: .75rem; font-weight: 600; color: var(--muted); }
+  .rv-invoice-number { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .rv-context { padding: .9rem 1.5rem 1rem; background: var(--soft); border-top: 1px solid var(--line);
                 border-bottom: 1px solid var(--line); }
   /* Deskripsi = paragraf pembuka di bawah judul (bukan field data); ~75 karakter per baris, dipotong 3 baris + tombol buka */
@@ -267,7 +271,7 @@
     <form class="modal-content" id="rv-form" novalidate>
       <div class="modal-header">
         <div class="rv-mh">
-          <div class="rv-eyebrow">Review Pengajuan · <b id="rv-m-faktur"></b> · <span id="rv-m-last"></span></div>
+          <div class="rv-eyebrow">Review Pengajuan · <span id="rv-m-last"></span></div>
           <h5 class="modal-title" id="rv-modal-title"></h5>
           <div class="rv-desc" id="rv-m-desc-wrap">
             <p class="rv-desc-text" id="rv-m-desc"></p>
@@ -278,6 +282,10 @@
       </div>
 
       <div class="modal-body">
+        <div class="rv-invoice-card">
+          <span class="rv-invoice-label">Nomor Faktur</span>
+          <strong class="rv-invoice-number" id="rv-m-faktur"></strong>
+        </div>
         <div class="rv-context">
           <dl class="rv-meta">
             <div><dt>Pengusul</dt><dd id="rv-m-pengusul"></dd></div>
