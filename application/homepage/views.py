@@ -79,7 +79,7 @@ def workplanAdmin():
 
 # Menu "Workplan" di fis_ms_page mengarah ke /workplan/; isinya halaman Data Master.
 # Template workplan.html lama (simulasi) tidak dipakai lagi.
-@dashboard_ap.route('/workplan/')
+@dashboard_ap.route('/monitoring-dan-progres/')
 @login_required
 def dataMaster():
     context = {

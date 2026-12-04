@@ -81,6 +81,16 @@
   .dm-hbar > div { height: 1px; }
 
   .dm-empty { display: none; text-align: center; color: var(--muted); padding: 3rem 1rem; }
+
+  .dm-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+             padding: .75rem 1.25rem; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
+  .dm-foot .pagination { margin: 0; }
+  .dm-foot-left { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; }
+  /* label.dm-size menimpa label:not(...){font-weight:700} bawaan AdminLTE */
+  .dm-foot label.dm-size { display: flex; align-items: center; gap: .5rem; margin: 0; font-weight: 400; }
+  .dm-size select { width: auto; height: 30px; padding: .15rem .5rem; font-size: .85rem; border-color: var(--line); }
+  .dm-foot .page-link { color: var(--text); border-color: var(--line); min-width: 34px; text-align: center; }
+  .dm-foot .page-item.active .page-link { background: #007bff; border-color: #007bff; color: #fff; }
 </style>
 
 <div class="container-fluid pt-3 pb-4 dm">
@@ -179,6 +189,17 @@
       <div class="dm-empty" id="dm-empty">Tidak ada data yang sesuai dengan pencarian/filter.</div>
     </div>
     <div class="dm-hbar" id="dm-hbar" aria-hidden="true"><div id="dm-hbar-in"></div></div>
+    <div class="dm-foot">
+      <div class="dm-foot-left">
+        <span id="dm-info"></span>
+        <label class="dm-size">Baris per halaman
+          <select id="dm-size" class="form-control">
+            <option value="10">10</option><option value="25">25</option><option value="50">50</option>
+          </select>
+        </label>
+      </div>
+      <nav aria-label="Halaman"><ul class="pagination pagination-sm" id="dm-pager"></ul></nav>
+    </div>
   </div>
 </div>
 
@@ -191,25 +212,102 @@ document.addEventListener('DOMContentLoaded', function () {
   var q = document.getElementById('dm-q');
   var fPic = document.getElementById('dm-pic'), fTahun = document.getElementById('dm-tahun');
 
-  function apply() {
+  // Jumlah baris per halaman: pilihan user diingat di browser (localStorage bisa diblokir, maka try/catch)
+  var SIZE_KEY = 'dm-page-size', pageSize = 25;
+  try { var saved = Number(localStorage.getItem(SIZE_KEY)); if ([10, 25, 50].indexOf(saved) !== -1) pageSize = saved; } catch (e) {}
+  // Halaman dibaca dari ?page= agar refresh tidak balik ke halaman 1
+  var urlPage = parseInt(new URLSearchParams(location.search).get('page'), 10);
+  var page = urlPage > 0 ? urlPage : 1, filtered = [];
+  var elInfo = document.getElementById('dm-info'), elPager = document.getElementById('dm-pager'),
+      sizeSel = document.getElementById('dm-size'), card = document.querySelector('.dm-card');
+  sizeSel.value = String(pageSize);
+
+  function node(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  function renderPager(totalPages) {
+    elPager.replaceChildren();
+    if (totalPages <= 1) return;
+    function item(label, target, opts) {
+      var li = node('li', 'page-item' + (opts.active ? ' active' : '') + (opts.disabled ? ' disabled' : ''));
+      var a = node(opts.disabled ? 'span' : 'a', 'page-link', label);
+      if (!opts.disabled) { a.href = '#'; a.dataset.page = target; }
+      if (opts.active) a.setAttribute('aria-current', 'page');
+      if (opts.aria) a.setAttribute('aria-label', opts.aria);
+      li.appendChild(a);
+      elPager.appendChild(li);
+    }
+    item('\u2039', page - 1, { disabled: page === 1, aria: 'Sebelumnya' });
+    var pages = [1, page - 1, page, page + 1, totalPages].filter(function (n, i, a) {
+      return n >= 1 && n <= totalPages && a.indexOf(n) === i;
+    }).sort(function (a, b) { return a - b; });
+    pages.forEach(function (n, i) {
+      if (i && n - pages[i - 1] > 1) item('\u2026', 0, { disabled: true });
+      item(String(n), n, { active: n === page });
+    });
+    item('\u203A', page + 1, { disabled: page === totalPages, aria: 'Berikutnya' });
+  }
+
+  // reset = true: kembali ke halaman 1 (dipakai saat pencarian/filter berubah)
+  function apply(reset) {
+    if (reset) page = 1;
     var kw = q.value.trim().toLowerCase(),
         pic = fPic.value.toLowerCase(),
-        tahun = fTahun.value, n = 0;
-    rows.forEach(function (r) {
-      var ok = (!kw || r.dataset.search.indexOf(kw) > -1)
-            && (!pic || r.dataset.pic.toLowerCase() === pic)
-            && (!tahun || r.dataset.tahun === tahun);
-      r.style.display = ok ? '' : 'none';
-      if (ok) { n++; r.querySelector('.dm-no').textContent = n; }
+        tahun = fTahun.value;
+    filtered = rows.filter(function (r) {
+      return (!kw || r.dataset.search.indexOf(kw) > -1)
+          && (!pic || r.dataset.pic.toLowerCase() === pic)
+          && (!tahun || r.dataset.tahun === tahun);
     });
-    document.getElementById('dm-shown').textContent = n + ' dari ' + rows.length + ' data';
-    document.getElementById('dm-empty').style.display = n ? 'none' : 'block';
+    var totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    page = Math.min(page, totalPages);
+    var start = (page - 1) * pageSize, end = start + pageSize;
+
+    rows.forEach(function (r) { r.style.display = 'none'; });
+    filtered.forEach(function (r, i) {
+      r.querySelector('.dm-no').textContent = i + 1;   // nomor urut berlanjut antar halaman
+      if (i >= start && i < end) r.style.display = '';
+    });
+
+    var url = new URL(location.href);
+    if (page > 1) url.searchParams.set('page', page); else url.searchParams.delete('page');
+    history.replaceState(null, '', url);
+
+    document.getElementById('dm-shown').textContent = filtered.length + ' dari ' + rows.length + ' data';
+    elInfo.textContent = filtered.length
+      ? 'Menampilkan ' + (start + 1) + '\u2013' + Math.min(end, filtered.length) + ' dari ' + filtered.length
+      : '';
+    document.getElementById('dm-empty').style.display = filtered.length ? 'none' : 'block';
+    renderPager(totalPages);
     syncSize();
   }
   var timer;
-  q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(apply, 150); });
-  fPic.addEventListener('change', apply);
-  fTahun.addEventListener('change', apply);
+  q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { apply(true); }, 150); });
+  fPic.addEventListener('change', function () { apply(true); });
+  fTahun.addEventListener('change', function () { apply(true); });
+
+  elPager.addEventListener('click', function (e) {
+    var a = e.target.closest('a[data-page]');
+    if (!a) return;
+    e.preventDefault();
+    page = Number(a.dataset.page);
+    apply();
+    // Pindah halaman dari pager di bawah: bawa layar ke atas tabel (dikurangi tinggi navbar fixed)
+    var top = card.getBoundingClientRect().top + window.pageYOffset - 70;
+    if (window.pageYOffset > top) window.scrollTo(0, top);
+  });
+  sizeSel.addEventListener('change', function () {
+    // Pertahankan baris teratas yang sedang dilihat saat ukuran halaman berubah
+    var first = (page - 1) * pageSize;
+    pageSize = Number(sizeSel.value);
+    page = Math.floor(first / pageSize) + 1;
+    try { localStorage.setItem(SIZE_KEY, pageSize); } catch (e) {}
+    apply();
+  });
 
   function csvCell(v) { return '"' + String(v).replace(/\s*\n\s*/g, ' ').replace(/"/g, '""').trim() + '"'; }
 
@@ -324,8 +422,14 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // Pakai .xlsx; jika library gagal dimuat (mis. tanpa internet), jatuh ke CSV
+  // Export semua baris hasil filter (bukan hanya halaman yang tampil): tampilkan dulu agar teksnya terbaca, lalu kembalikan
   document.getElementById('dm-export').addEventListener('click', function () {
-    if (window.ExcelJS) exportXlsx(); else exportCsv();
+    filtered.forEach(function (r) { r.style.display = ''; });
+    try {
+      if (window.ExcelJS) exportXlsx(); else exportCsv();
+    } finally {
+      apply();
+    }
   });
 
 
