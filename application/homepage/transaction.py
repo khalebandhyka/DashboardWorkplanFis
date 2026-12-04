@@ -16,8 +16,11 @@ from .model import (
 
 STATUS_REVIEW = ('APPROVE', 'HOLD', 'REJECT')
 # Batas panjang = kolom fis_workplan_dtl tempat nilai ini disimpan (kategori, nama_aplikasi, kategori_grup)
-MASTER_KATEGORI_MAX = {'jenis': 50, 'grup': 20, 'aplikasi': 150}
-MASTER_KATEGORI_LABEL = {'jenis': 'Jenis Aplikasi', 'grup': 'Kategori', 'aplikasi': 'Nama Aplikasi'}
+MASTER_KATEGORI_MAX = {'jenis': 50, 'aplikasi': 150}
+MASTER_KATEGORI_LABEL = {'jenis': 'Jenis aplikasi', 'aplikasi': 'Nama aplikasi'}
+KATEGORI_MAX = 20
+# Kategori selalu tersedia walau belum ada aplikasinya; kategori baru cukup diisi di application_fis.af_kategori
+KATEGORI_DEFAULT = ('APLIKASI CORE', 'DIVISIONAL', 'MSM')
 MAX_PRIORITY = 2147483647
 FIXED_LOGIN_PIN = '122333'
 ADMIN_ROLE_NAMES = ('admin', 'administrator')
@@ -385,6 +388,12 @@ def _int(v):
         return 0
 
 
+def _tahun(v):
+    # sr_tahun bisa bertipe angka atau teks; samakan jadi teks "2025" (tanpa ".0" / spasi)
+    s = str(v).strip() if v is not None else ''
+    return s[:-2] if s.endswith('.0') else s
+
+
 def getDataMaster():
     data = getDataMaster_model()
     if not data.get('status'):
@@ -394,7 +403,7 @@ def getDataMaster():
         'no', 'deskripsi', 'dept', 'kategoriGrup', 'pic', 'jenisProject',
         'noSr', 'approvalIt', 'statusSr', 'keterangan',
         'jadwal', 'statusDev', 'targetModul', 'modulDisetujui', 'totalRealisasi'
-    ) + DOK_KEYS + BULAN_KEYS
+    ) + DOK_KEYS + BULAN_KEYS + ('tahun',)
 
     hasil = []
     for row in data['data']:
@@ -402,6 +411,7 @@ def getDataMaster():
         for k in ('targetModul', 'modulDisetujui') + BULAN_KEYS:
             x[k] = _int(x[k])
         x['totalRealisasi'] = sum(x[b] for b in BULAN_KEYS)
+        x['tahun'] = _tahun(x['tahun'])
 
         # Progres (%) = total realisasi / modul disetujui.
         # None jika modul disetujui belum ada (hindari bagi nol dan 0% yang menyesatkan).
@@ -435,8 +445,8 @@ def getMasterKategori():
 
     return {
         'jenis':    [{'id': r[0], 'nama': r[1]} for r in rows('jenis')],
-        'grup':     [{'id': r[0], 'nama': r[0]} for r in rows('grup')],
-        'aplikasi': [{'id': r[0], 'nama': r[1]} for r in rows('aplikasi')],
+        'grup':     sorted(set(KATEGORI_DEFAULT) | {r[0] for r in rows('grup')}),
+        'aplikasi': [{'id': r[0], 'nama': r[1], 'kategori': r[2]} for r in rows('aplikasi')],
     }
 
 
@@ -460,13 +470,26 @@ def SimpanMasterKategori(form):
     if len(nama) > MASTER_KATEGORI_MAX[tipe]:
         return _mk_err('%s maksimal %d karakter.' % (label, MASTER_KATEGORI_MAX[tipe]))
 
-    hasil, id_baru = MasterKategori_model(tipe, 'insert', {'nama': nama})
+    param, aksi = {'nama': nama}, 'insert'
+    if tipe == 'aplikasi':
+        param['kategori'] = _mk_nama(form.get('kategori'))
+        if not param['kategori']:
+            return _mk_err('Kategori wajib diisi.')
+        if len(param['kategori']) > KATEGORI_MAX:
+            return _mk_err('Kategori maksimal %d karakter.' % KATEGORI_MAX)
+        if form.get('id') not in (None, ''):
+            try:
+                param['id'] = int(form.get('id'))
+            except (TypeError, ValueError):
+                return _mk_err('ID nama aplikasi tidak valid.')
+            aksi = 'update'
+
+    hasil = MasterKategori_model(tipe, aksi, param)
     if hasil == 'error':
         return _mk_err('Terjadi kesalahan saat menyimpan.')
     if hasil == 'none':
-        return _mk_err('"%s" sudah ada di %s.' % (nama, label))
-    return {'status': 'success', 'message': '"%s" ditambahkan ke %s.' % (nama, label), 'title': 'Berhasil',
-            'id': id_baru, 'nama': nama}
+        return _mk_err('%s "%s" sudah ada%s.' % (label, nama, ' atau data yang diubah sudah dihapus' if aksi == 'update' else ''))
+    return {'status': 'success', 'message': label + ' berhasil disimpan.', 'title': 'Berhasil'}
 
 
 def HapusMasterKategori(form):
@@ -474,14 +497,12 @@ def HapusMasterKategori(form):
     id_ = str(form.get('id') or '').strip()
     if tipe not in MASTER_KATEGORI_MAX or not id_:
         return _mk_err('Data tidak valid.')
-    if tipe == 'grup':  # id Kategori = namanya sendiri
-        id_ = _mk_nama(id_)
-    hasil, _ = MasterKategori_model(tipe, 'delete', {'id': id_})
+    hasil = MasterKategori_model(tipe, 'delete', {'id': id_})
     if hasil == 'error':
         return _mk_err('Terjadi kesalahan saat menghapus.')
     if hasil == 'none':
         return _mk_err('Data tidak ditemukan, mungkin sudah dihapus.')
-    return {'status': 'success', 'message': 'Dihapus dari ' + MASTER_KATEGORI_LABEL[tipe] + '.', 'title': 'Berhasil'}
+    return {'status': 'success', 'message': MASTER_KATEGORI_LABEL[tipe] + ' berhasil dihapus.', 'title': 'Berhasil'}
 
 
 def SimpanReview(form, idUser):
@@ -503,8 +524,6 @@ def SimpanReview(form, idUser):
     master = getMasterKategori()
 
     errors = []
-    # Approve: semua field klasifikasi wajib. Hold/Tolak: cukup catatan; field lain boleh kosong, tapi kalau diisi tetap harus valid.
-    approve = status == 'APPROVE'
     kapasitas = None
     if kapasitas_raw:
         try:
@@ -513,22 +532,20 @@ def SimpanReview(form, idUser):
             kapasitas = -1
         if not (0 < kapasitas <= 9999):
             errors.append('Kapasitas modul harus angka lebih dari 0.')
-    elif approve:
-        errors.append('Kapasitas modul wajib diisi.')
-    if (approve or jenis_project) and jenis_project not in ('Planned', 'Unplanned'):
+    if jenis_project not in ('Planned', 'Unplanned'):
         errors.append('Jenis project wajib dipilih (Planned atau Unplanned).')
     if status not in STATUS_REVIEW:
         errors.append('Status keputusan wajib dipilih.')
-    if (approve or grup) and grup not in [g['nama'] for g in master['grup']]:
+    if grup not in master['grup']:
         errors.append('Kategori wajib dipilih.')
-    if (approve or nama_aplikasi) and nama_aplikasi not in [a['nama'] for a in master['aplikasi']]:
+    if nama_aplikasi not in [a['nama'] for a in master['aplikasi']]:
         errors.append('Nama aplikasi wajib dipilih.')
-    if (approve or jenis) and jenis not in getJenisAplikasi():
+    if jenis not in getJenisAplikasi():
         errors.append('Jenis aplikasi tidak valid.')
-    if (approve or pic) and pic not in [p['nama'] for p in getPicFis()]:
+    if pic not in [p['nama'] for p in getPicFis()]:
         errors.append('PIC FIS tidak valid.')
-    if not catatan:
-        errors.append('Catatan wajib diisi.')
+    if status in ('HOLD', 'REJECT') and not catatan:
+        errors.append('Catatan wajib diisi untuk keputusan Hold atau Tolak.')
     if len(catatan) > 2000:
         errors.append('Catatan maksimal 2000 karakter.')
     if len(pic_it) > 50 or len(programmer) > 50:
@@ -537,10 +554,10 @@ def SimpanReview(form, idUser):
         return {'status': 'error', 'message': ' '.join(errors), 'title': 'Data belum lengkap'}
 
     return SimpanReview_model({
-        'no': no, 'status': status, 'catatan': catatan,
-        'jenis': jenis or None, 'grup': grup or None, 'pic': pic or None, 'nikUser': idUser,
+        'no': no, 'status': status, 'catatan': catatan or None,
+        'jenis': jenis, 'grup': grup, 'pic': pic, 'nikUser': idUser,
         'picIt': pic_it or None, 'programmer': programmer or None,
-        'kapasitas': kapasitas, 'jenisProject': jenis_project or None, 'namaAplikasi': nama_aplikasi or None,
+        'kapasitas': kapasitas, 'jenisProject': jenis_project, 'namaAplikasi': nama_aplikasi,
     })
 
 

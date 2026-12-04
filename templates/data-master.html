@@ -16,6 +16,7 @@
   .dm-search { position: relative; flex: 1 1 260px; }
   .dm-search .fas { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: #adb5bd; font-size: .8rem; }
   .dm-search input { padding-left: 2rem; }
+  .dm-filters select.form-control:not([size]):not([multiple]) { height: 34px; flex: 0 1 190px; min-width: 150px; }
   .dm-export { height: 34px; font-size: .85rem; }
 
   #dm-wrap { max-height: 70vh; overflow: auto; position: relative; scrollbar-width: none; }
@@ -83,6 +84,14 @@
         <i class="fas fa-search"></i>
         <input type="search" id="dm-q" class="form-control" placeholder="Cari deskripsi / no SR..." aria-label="Cari workplan">
       </div>
+      <select id="dm-pic" class="form-control" aria-label="Filter PIC FIS">
+        <option value="">Semua PIC</option>
+        {% for p in listData|map(attribute='pic')|select|unique|sort %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+      </select>
+      <select id="dm-tahun" class="form-control" aria-label="Filter Tahun">
+        <option value="">Semua Tahun</option>
+        {% for t in listData|map(attribute='tahun')|select|unique|sort(reverse=true) %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+      </select>
       <button type="button" id="dm-export" class="btn btn-success dm-export"><i class="fas fa-file-excel mr-1"></i>Export Excel</button>
     </div>
 
@@ -102,7 +111,7 @@
         </thead>
         <tbody>
         {% for d in listData %}
-          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jenisProject]|select|join(' ')|lower }}">
+          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jenisProject]|select|join(' ')|lower }}" data-pic="{{ d.pic or '' }}" data-tahun="{{ d.tahun or '' }}">
             <td class="dm-c dm-muted dm-no"></td>
             <td class="dm-app">{{ d.deskripsi }}</td>
             <td class="dm-pic">{% if d.pic %}{{ d.pic }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
@@ -122,23 +131,29 @@
         {% endfor %}
         </tbody>
       </table>
-      <div class="dm-empty" id="dm-empty">Tidak ada data yang sesuai dengan pencarian.</div>
+      <div class="dm-empty" id="dm-empty">Tidak ada data yang sesuai dengan pencarian/filter.</div>
     </div>
     <div class="dm-hbar" id="dm-hbar" aria-hidden="true"><div id="dm-hbar-in"></div></div>
   </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var dmRoot = document.querySelector('.dm');
   var tbl = document.getElementById('dm-tbl');
   var rows = Array.prototype.slice.call(tbl.querySelectorAll('tbody tr'));
   var q = document.getElementById('dm-q');
+  var fPic = document.getElementById('dm-pic'), fTahun = document.getElementById('dm-tahun');
 
   function apply() {
-    var kw = q.value.trim().toLowerCase(), n = 0;
+    var kw = q.value.trim().toLowerCase(),
+        pic = fPic.value.toLowerCase(),
+        tahun = fTahun.value, n = 0;
     rows.forEach(function (r) {
-      var ok = !kw || r.dataset.search.indexOf(kw) > -1;
+      var ok = (!kw || r.dataset.search.indexOf(kw) > -1)
+            && (!pic || r.dataset.pic.toLowerCase() === pic)
+            && (!tahun || r.dataset.tahun === tahun);
       r.style.display = ok ? '' : 'none';
       if (ok) { n++; r.querySelector('.dm-no').textContent = n; }
     });
@@ -148,11 +163,13 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   var timer;
   q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(apply, 150); });
+  fPic.addEventListener('change', apply);
+  fTahun.addEventListener('change', apply);
 
   function csvCell(v) { return '"' + String(v).replace(/\s*\n\s*/g, ' ').replace(/"/g, '""').trim() + '"'; }
 
-  // Export baris yang tampil ke CSV (bisa dibuka di Excel)
-  document.getElementById('dm-export').addEventListener('click', function () {
+  // Cadangan: export CSV (dipakai hanya jika library Excel tidak termuat)
+  function exportCsv() {
     var head = Array.prototype.map.call(tbl.tHead.rows[0].cells, function (c) { return c.innerText; });
     var out = [head.map(csvCell).join(',')];
     rows.forEach(function (tr) {
@@ -165,7 +182,98 @@ document.addEventListener('DOMContentLoaded', function () {
     a.download = 'workplan.csv';
     a.click();
     URL.revokeObjectURL(a.href);
+  }
+
+  // ===== Export Excel (.xlsx) dengan frame tabel & header berwarna =====
+  function headerCells() {
+    var occ = [], cells = [];
+    Array.prototype.forEach.call(tbl.tHead.rows, function (tr, r) {
+      occ[r] = occ[r] || [];
+      var c = 0;
+      Array.prototype.forEach.call(tr.cells, function (th) {
+        while (occ[r][c]) c++;
+        var rs = th.rowSpan, cs = th.colSpan;
+        for (var i = 0; i < rs; i++) {
+          occ[r + i] = occ[r + i] || [];
+          for (var j = 0; j < cs; j++) occ[r + i][c + j] = true;
+        }
+        if (!th.hasAttribute('data-noexport')) {
+          cells.push({ r: r, c: c, rs: rs, cs: cs, text: th.innerText.trim(), group: th.classList.contains('dm-group') });
+        }
+        c += cs;
+      });
+    });
+    return cells;
+  }
+
+  function exportXlsx() {
+    var hdr = headerCells(), hRows = tbl.tHead.rows.length, cols = 0, widths = [], i;
+    hdr.forEach(function (h) { cols = Math.max(cols, h.c + h.cs); });
+    for (i = 0; i < cols; i++) widths.push(8);
+
+    var wb = new ExcelJS.Workbook();
+    var ws = wb.addWorksheet('Workplan', { views: [{ state: 'frozen', xSplit: 2, ySplit: hRows }] });
+    var thin = { style: 'thin', color: { argb: 'FFBFBFBF' } };
+    var border = { top: thin, left: thin, bottom: thin, right: thin };
+
+    // Header (mendukung header 2 baris dengan merge)
+    hdr.forEach(function (h) {
+      var cell = ws.getCell(h.r + 1, h.c + 1);
+      cell.value = h.text;
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid',
+                    fgColor: { argb: h.group ? 'FF2E75B6' : (h.r > 0 ? 'FF4F81BD' : 'FF1F4E78') } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      cell.border = border;
+      if (h.rs > 1 || h.cs > 1) ws.mergeCells(h.r + 1, h.c + 1, h.r + h.rs, h.c + h.cs);
+      if (h.cs === 1) widths[h.c] = Math.max(widths[h.c], h.text.length + 4);
+    });
+    for (i = 1; i <= hRows; i++) ws.getRow(i).height = 24;
+
+    // Isi: hanya baris yang tampil (hasil filter)
+    var n = 0;
+    rows.forEach(function (tr) {
+      if (tr.style.display === 'none') return;
+      n++;
+      var row = ws.getRow(hRows + n);
+      for (var c = 0; c < cols; c++) {
+        var td = tr.children[c], cl = td.classList, cell = row.getCell(c + 1), center = true,
+            text = td.dataset.x !== undefined ? td.dataset.x : td.innerText.replace(/\s*\n\s*/g, ', ').trim();
+        if (cl.contains('dm-prog')) {
+          var m = text.match(/(\d+(?:\.\d+)?)\s*%/);
+          if (m) { cell.value = parseFloat(m[1]) / 100; cell.numFmt = '0%'; } else { cell.value = text; }
+        } else if ((cl.contains('dm-num') || cl.contains('dm-bln') || cl.contains('dm-no')) && text !== '' && isFinite(text)) {
+          cell.value = Number(text);
+        } else {
+          cell.value = text;
+          center = cl.contains('dm-c') || cl.contains('dm-jadwal');
+        }
+        cell.alignment = { horizontal: center ? 'center' : 'left', vertical: 'middle', wrapText: true };
+        cell.border = border;
+        if (n % 2 === 0) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F7FC' } };
+        widths[c] = Math.max(widths[c], Math.min(String(text).length + 3, 45));
+      }
+    });
+
+    widths.forEach(function (w, idx) { ws.getColumn(idx + 1).width = Math.min(w, 45); });
+    ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+
+    var d = new Date(), stamp = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    wb.xlsx.writeBuffer().then(function (buf) {
+      var blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'workplan-' + stamp + '.xlsx';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  }
+
+  // Pakai .xlsx; jika library gagal dimuat (mis. tanpa internet), jatuh ke CSV
+  document.getElementById('dm-export').addEventListener('click', function () {
+    if (window.ExcelJS) exportXlsx(); else exportCsv();
   });
+
 
   // Scrollbar horizontal yang selalu terlihat di bawah layar, disinkronkan dengan tabel
   var wrap = document.getElementById('dm-wrap'), bar = document.getElementById('dm-hbar'),

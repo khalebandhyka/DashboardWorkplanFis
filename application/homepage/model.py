@@ -724,7 +724,8 @@ def getDataMaster_model():
             user_manual,
             kap_1, kap_2, kap_3, kap_4,
             kap_5, kap_6, kap_7, kap_8,
-            kap_9, kap_10, kap_11, kap_12
+            kap_9, kap_10, kap_11, kap_12,
+            sr_tahun AS tahun
         FROM fis_workplan_dtl
         ORDER BY no
     """
@@ -774,9 +775,8 @@ def getMasterKategori_model():
         return {
             'jenis':    conn.selectData("select kd_ktg, nama_ktg from fis_katagori order by nama_ktg", {}),
             'grup':     conn.selectData("""select distinct upper(btrim(af_kategori)) from application_fis
-                                           where coalesce(btrim(af_kategori), '') <> '' order by 1""", {}),
-            'aplikasi': conn.selectData("""select af_code, af_name from application_fis
-                                           where coalesce(btrim(af_name), '') <> '' order by af_name""", {}),
+                                           where coalesce(btrim(af_kategori), '') <> ''""", {}),
+            'aplikasi': conn.selectData("select af_code, af_name, af_kategori from application_fis order by af_name", {}),
         }
     except Exception as e:
         Log.error(message="Error Master Kategori : " + str(e))
@@ -786,8 +786,6 @@ def getMasterKategori_model():
 
 
 # Tiap query mengembalikan baris hanya jika berhasil; 0 baris = nama kembar / data tidak ada.
-# application_fis menampung 2 daftar yang tidak berhubungan: af_name (Nama Aplikasi) dan af_kategori (Kategori).
-# Tambah = baris baru yang hanya mengisi kolomnya; hapus = kosongkan selnya, baris yang jadi kosong total dibuang.
 # shortcut: kode baru = max + 1 (tabel lama tanpa sequence), dua admin menambah bersamaan bisa bentrok; pakai sequence jika halaman ini ramai.
 MASTER_KATEGORI_SQL = {
     ('jenis', 'insert'): """insert into fis_katagori (kd_ktg, nama_ktg)
@@ -795,42 +793,33 @@ MASTER_KATEGORI_SQL = {
         where not exists (select 1 from fis_katagori where upper(btrim(nama_ktg)) = %(nama)s)
         returning kd_ktg""",
     ('jenis', 'delete'): "delete from fis_katagori where kd_ktg = %(id)s returning kd_ktg",
-    ('grup', 'insert'): """insert into application_fis (af_code, af_name, af_kategori)
-        select (select coalesce(max(af_code), 0) + 1 from application_fis), null, %(nama)s
-        where not exists (select 1 from application_fis where upper(btrim(af_kategori)) = %(nama)s)
-        returning af_kategori""",
-    ('grup', 'delete'): """with u as (
-            update application_fis set af_kategori = null
-            where upper(btrim(af_kategori)) = %(id)s returning af_code, af_name),
-        d as (delete from application_fis where af_code in (select af_code from u where coalesce(btrim(af_name), '') = ''))
-        select af_code from u""",
     ('aplikasi', 'insert'): """insert into application_fis (af_code, af_name, af_kategori)
-        select (select coalesce(max(af_code), 0) + 1 from application_fis), %(nama)s, null
+        select (select coalesce(max(af_code), 0) + 1 from application_fis), %(nama)s, %(kategori)s
         where not exists (select 1 from application_fis where upper(btrim(af_name)) = %(nama)s)
         returning af_code""",
-    ('aplikasi', 'delete'): """with u as (
-            update application_fis set af_name = null
-            where af_code = %(id)s returning af_code, af_kategori),
-        d as (delete from application_fis where af_code in (select af_code from u where coalesce(btrim(af_kategori), '') = ''))
-        select af_code from u""",
+    ('aplikasi', 'update'): """update application_fis set af_name = %(nama)s, af_kategori = %(kategori)s
+        where af_code = %(id)s
+          and not exists (select 1 from application_fis where upper(btrim(af_name)) = %(nama)s and af_code <> %(id)s)
+        returning af_code""",
+    ('aplikasi', 'delete'): "delete from application_fis where af_code = %(id)s returning af_code",
 }
 
 
 def MasterKategori_model(tipe, aksi, param):
-    """('ok', id) jika berubah dan di-commit, ('none', None) jika tidak ada yang berubah, ('error', None) jika query gagal."""
+    """'ok' jika satu baris berubah dan di-commit, 'none' jika tidak ada yang berubah, 'error' jika query gagal."""
     conn = DatabasePG(globalVar.DB_APL)
     try:
         res = conn.selectData(MASTER_KATEGORI_SQL[(tipe, aksi)], param)
         if not res['status']:
             Log.error(message="Master Kategori %s %s: %s" % (tipe, aksi, res.get('errormsg')))
-            return 'error', None
+            return 'error'
         if not res['data']:
-            return 'none', None
+            return 'none'
         conn.forCommit()
-        return 'ok', res['data'][0][0]
+        return 'ok'
     except Exception as e:
         Log.error(message="Master Kategori %s %s: %s" % (tipe, aksi, e))
-        return 'error', None
+        return 'error'
     finally:
         conn.close()
 
