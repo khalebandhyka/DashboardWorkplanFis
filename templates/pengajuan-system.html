@@ -198,7 +198,7 @@
         <div class="row">
           <div class="col-md-6">
             <div class="form-group">
-              <label for="file-flowchart">Flowchart</label>
+              <label for="file-flowchart">Flowchart <span id="flowchart-required" class="text-danger" hidden>*</span></label>
               <div class="custom-file">
                 <input type="file" class="custom-file-input" id="file-flowchart"
                        accept=".pdf,.png,.jpg,.jpeg">
@@ -210,7 +210,7 @@
           </div>
           <div class="col-md-6">
             <div class="form-group">
-              <label for="file-data-excel">Data Pendukung</label>
+              <label for="file-data-excel">Data Pendukung <span id="data-excel-required" class="text-danger" hidden>*</span></label>
               <div class="custom-file">
                 <input type="file" class="custom-file-input" id="file-data-excel"
                        accept=".xls,.xlsx,.csv">
@@ -302,6 +302,48 @@
         if (input.files.length) names.push(input.files[0].name);
       });
       return names.join('; ');
+    }
+
+    function clearSupportingDocumentValidation() {
+      [
+        ['file-flowchart', 'flowchart-required'],
+        ['file-data-excel', 'data-excel-required']
+      ].forEach(function (ids) {
+        const input = document.getElementById(ids[0]);
+        input.classList.remove('is-invalid');
+        input.removeAttribute('aria-invalid');
+        document.getElementById(ids[1]).hidden = true;
+      });
+    }
+
+    function validateSupportingDocumentsForSubmission() {
+      const missing = [];
+      const documents = [
+        {input: 'file-flowchart', preview: 'flowchart-preview', required: 'flowchart-required', name: 'Flowchart'},
+        {input: 'file-data-excel', preview: 'data-excel-preview', required: 'data-excel-required', name: 'Data Pendukung'}
+      ];
+
+      documents.forEach(function (documentInfo) {
+        const input = document.getElementById(documentInfo.input);
+        const preview = document.getElementById(documentInfo.preview);
+        const hasSavedFile = !preview.hidden && Boolean(preview.href);
+        const hasSelectedFile = input.files.length > 0;
+        document.getElementById(documentInfo.required).hidden = false;
+        input.classList.toggle('is-invalid', !hasSavedFile && !hasSelectedFile);
+        if (!hasSavedFile && !hasSelectedFile) {
+          input.setAttribute('aria-invalid', 'true');
+          missing.push(documentInfo.name);
+        } else {
+          input.removeAttribute('aria-invalid');
+        }
+      });
+
+      if (missing.length) {
+        status.className = 'alert alert-danger mt-3';
+        status.textContent = 'Unggah dokumen berikut sebelum Validasi & Kirim: ' + missing.join(', ') + '.';
+        return false;
+      }
+      return true;
     }
 
     function appendCell(row, value, className) {
@@ -417,6 +459,7 @@
       invoiceNumberHelp.textContent = 'Nomor faktur akan dibuat saat Draft pertama kali disimpan.';
       document.getElementById('draft-dokumen').value = '';
       form.reset();
+      clearSupportingDocumentValidation();
       document.getElementById('nama-pengusul').value = {{ namaPengusul|tojson }};
       document.getElementById('cost-center').value = {{ costCenter|tojson }};
       document.querySelectorAll('.custom-file-label').forEach(function (label) {
@@ -686,8 +729,12 @@
     document.getElementById('open-add-pengajuan').addEventListener('click', function () { openModal(null); });
     draftViewButton.addEventListener('click', function () { showSubmissionView('drafts', true); });
     monitoringViewButton.addEventListener('click', function () { showSubmissionView('monitoring', true); });
-    document.getElementById('simpan-draft').addEventListener('click', saveDraft);
+    document.getElementById('simpan-draft').addEventListener('click', function () {
+      clearSupportingDocumentValidation();
+      saveDraft();
+    });
     document.getElementById('kirim-pengajuan').addEventListener('click', function () {
+      if (!validateSupportingDocumentsForSubmission()) return;
       const no = draftNoInput.value;
       if (no) {
         saveDraft(false).then(function (saved) {
@@ -710,6 +757,10 @@
     document.querySelectorAll('.custom-file-input').forEach(function (input) {
       input.addEventListener('change', function () {
         this.nextElementSibling.textContent = this.files.length ? this.files[0].name : 'Pilih file';
+        if (this.files.length) {
+          this.classList.remove('is-invalid');
+          this.removeAttribute('aria-invalid');
+        }
       });
     });
 
