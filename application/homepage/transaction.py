@@ -503,6 +503,8 @@ def SimpanReview(form, idUser):
     master = getMasterKategori()
 
     errors = []
+    # Approve: semua field klasifikasi wajib. Hold/Tolak: cukup catatan; field lain boleh kosong, tapi kalau diisi tetap harus valid.
+    approve = status == 'APPROVE'
     kapasitas = None
     if kapasitas_raw:
         try:
@@ -511,20 +513,22 @@ def SimpanReview(form, idUser):
             kapasitas = -1
         if not (0 < kapasitas <= 9999):
             errors.append('Kapasitas modul harus angka lebih dari 0.')
-    if jenis_project not in ('Planned', 'Unplanned'):
+    elif approve:
+        errors.append('Kapasitas modul wajib diisi.')
+    if (approve or jenis_project) and jenis_project not in ('Planned', 'Unplanned'):
         errors.append('Jenis project wajib dipilih (Planned atau Unplanned).')
     if status not in STATUS_REVIEW:
         errors.append('Status keputusan wajib dipilih.')
-    if grup not in [g['nama'] for g in master['grup']]:
+    if (approve or grup) and grup not in [g['nama'] for g in master['grup']]:
         errors.append('Kategori wajib dipilih.')
-    if nama_aplikasi not in [a['nama'] for a in master['aplikasi']]:
+    if (approve or nama_aplikasi) and nama_aplikasi not in [a['nama'] for a in master['aplikasi']]:
         errors.append('Nama aplikasi wajib dipilih.')
-    if jenis not in getJenisAplikasi():
+    if (approve or jenis) and jenis not in getJenisAplikasi():
         errors.append('Jenis aplikasi tidak valid.')
-    if pic not in [p['nama'] for p in getPicFis()]:
+    if (approve or pic) and pic not in [p['nama'] for p in getPicFis()]:
         errors.append('PIC FIS tidak valid.')
-    if status in ('HOLD', 'REJECT') and not catatan:
-        errors.append('Catatan wajib diisi untuk keputusan Hold atau Tolak.')
+    if not catatan:
+        errors.append('Catatan wajib diisi.')
     if len(catatan) > 2000:
         errors.append('Catatan maksimal 2000 karakter.')
     if len(pic_it) > 50 or len(programmer) > 50:
@@ -533,10 +537,10 @@ def SimpanReview(form, idUser):
         return {'status': 'error', 'message': ' '.join(errors), 'title': 'Data belum lengkap'}
 
     return SimpanReview_model({
-        'no': no, 'status': status, 'catatan': catatan or None,
-        'jenis': jenis, 'grup': grup, 'pic': pic, 'nikUser': idUser,
+        'no': no, 'status': status, 'catatan': catatan,
+        'jenis': jenis or None, 'grup': grup or None, 'pic': pic or None, 'nikUser': idUser,
         'picIt': pic_it or None, 'programmer': programmer or None,
-        'kapasitas': kapasitas, 'jenisProject': jenis_project, 'namaAplikasi': nama_aplikasi,
+        'kapasitas': kapasitas, 'jenisProject': jenis_project or None, 'namaAplikasi': nama_aplikasi or None,
     })
 
 

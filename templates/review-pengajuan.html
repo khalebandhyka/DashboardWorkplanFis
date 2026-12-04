@@ -67,6 +67,9 @@
   .rv-act.is-done { font-weight: 500; color: var(--muted); }
   .rv-act:hover, .rv-act.is-done:hover { color: #003d80; text-decoration: underline; }
   .rv-act:focus-visible { outline: 2px solid #80bdff; outline-offset: 2px; border-radius: 2px; }
+  /* Sudah ditransfer: bukan aksi, cukup penanda status satu baris */
+  .rv-done { white-space: nowrap; font-size: .8rem; font-weight: 500; color: var(--muted); }
+  .rv-done .fas { margin-right: .3rem; color: #28a745; }
   .rv-table td { padding: .7rem .75rem; border-top: 1px solid var(--line-soft); vertical-align: middle; }
   .rv-table tbody tr:first-child td { border-top: 0; }
   .rv-table tbody tr:hover { background: #fafbfc; }
@@ -223,7 +226,7 @@
           <col style="width: 150px">  <!-- PIC FIS -->
           <col style="width: 80px">   <!-- Prioritas -->
           <col style="width: 104px">  <!-- Status -->
-          <col style="width: 76px">   <!-- Aksi -->
+          <col style="width: 112px">  <!-- Aksi: "Di Workplan" muat satu baris -->
         </colgroup>
         <thead>
           <tr>
@@ -288,7 +291,7 @@
 
         <fieldset class="rv-sec">
           <div>
-            <legend class="rv-sec-title" id="rv-status-label">Keputusan</legend>
+            <legend class="rv-sec-title" id="rv-status-label">Keputusan <span class="text-danger" aria-hidden="true">*</span></legend>
             <p class="rv-sec-desc">Hasil review dan alasannya untuk pengusul.</p>
           </div>
           <div class="rv-fields">
@@ -307,10 +310,10 @@
               </label>
             </div>
             <div class="form-group rv-full">
-              <label for="rv-catatan">Catatan <span class="rv-opt" id="rv-catatan-opt">(opsional)</span></label>
-              <textarea class="form-control" id="rv-catatan" rows="3" maxlength="2000" aria-describedby="rv-catatan-note"></textarea>
+              <label for="rv-catatan">Catatan <span class="text-danger" aria-hidden="true">*</span></label>
+              <textarea class="form-control" id="rv-catatan" rows="3" required maxlength="2000" aria-describedby="rv-catatan-note"></textarea>
               <div class="d-flex justify-content-between">
-                <span class="rv-hint" id="rv-catatan-note">Alasan keputusan atau instruksi untuk tim/pengusul. Wajib untuk Hold dan Tolak.</span>
+                <span class="rv-hint" id="rv-catatan-note">Alasan keputusan atau instruksi untuk tim/pengusul.</span>
                 <span class="rv-hint rv-num ml-3"><span id="rv-catatan-count">0</span>/2000</span>
               </div>
             </div>
@@ -324,21 +327,21 @@
           </div>
           <div class="rv-fields rv-3">
             <div class="form-group">
-              <label for="rv-jenis">Jenis Aplikasi</label>
+              <label for="rv-jenis">Jenis Aplikasi <span class="text-danger rv-req-approve" aria-hidden="true">*</span><span class="rv-opt rv-opt-approve" hidden>(opsional)</span></label>
               <select class="form-control" id="rv-jenis">
                 <option value="">Pilih jenis aplikasi</option>
                 {% for j in listJenisAplikasi %}<option value="{{ j }}">{{ j }}</option>{% endfor %}
               </select>
             </div>
             <div class="form-group">
-              <label for="rv-grup">Kategori</label>
+              <label for="rv-grup">Kategori <span class="text-danger rv-req-approve" aria-hidden="true">*</span><span class="rv-opt rv-opt-approve" hidden>(opsional)</span></label>
               <select class="form-control" id="rv-grup">
                 <option value="">Belum dipilih</option>
                 {% for g in listKategoriGrup %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
               </select>
             </div>
             <div class="form-group">
-              <label for="rv-nama">Nama Aplikasi</label>
+              <label for="rv-nama">Nama Aplikasi <span class="text-danger rv-req-approve" aria-hidden="true">*</span><span class="rv-opt rv-opt-approve" hidden>(opsional)</span></label>
               <select class="form-control" id="rv-nama">
                 <option value="">Pilih nama aplikasi</option>
                 {% for a in listNamaAplikasi %}<option value="{{ a }}">{{ a }}</option>{% endfor %}
@@ -354,7 +357,7 @@
           </div>
           <div class="rv-fields rv-3">
             <div class="form-group">
-              <label for="rv-pic">PIC FIS</label>
+              <label for="rv-pic">PIC FIS <span class="text-danger rv-req-approve" aria-hidden="true">*</span><span class="rv-opt rv-opt-approve" hidden>(opsional)</span></label>
               <select class="form-control" id="rv-pic">
                 <option value="">Pilih PIC</option>
                 {% for pic in listPic %}<option value="{{ pic.nama }}">{{ pic.nama }}</option>{% endfor %}
@@ -381,7 +384,7 @@
           </div>
           <div class="rv-fields">
             <div class="form-group">
-              <label for="rv-jproject">Jenis Project</label>
+              <label for="rv-jproject">Jenis Project <span class="text-danger rv-req-approve" aria-hidden="true">*</span><span class="rv-opt rv-opt-approve" hidden>(opsional)</span></label>
               <select class="form-control" id="rv-jproject">
                 <option value="">Pilih jenis project</option>
                 <option value="Planned">Planned</option>
@@ -389,7 +392,7 @@
               </select>
             </div>
             <div class="form-group">
-              <label for="rv-kapasitas">Kapasitas Modul <span class="rv-opt">(opsional)</span></label>
+              <label for="rv-kapasitas">Kapasitas Modul <span class="text-danger rv-req-approve" aria-hidden="true">*</span><span class="rv-opt rv-opt-approve" hidden>(opsional)</span></label>
               <div class="input-group">
                 <input type="number" class="form-control rv-num" id="rv-kapasitas" min="1" max="9999" step="1"
                        inputmode="numeric" aria-describedby="rv-kapasitas-unit">
@@ -401,7 +404,7 @@
       </div>
 
       <div class="modal-footer">
-        <span class="rv-hint mt-0">Semua field wajib diisi kecuali yang bertanda opsional.</span>
+        <span class="rv-hint mt-0">Field bertanda <span class="text-danger">*</span> wajib diisi.</span>
         <div>
           <button type="button" class="btn btn-light border mr-2" data-dismiss="modal">Batal</button>
           <button type="submit" class="btn btn-primary" id="rv-save">Simpan Keputusan</button>
@@ -550,7 +553,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
       var act = node('td', 'text-center');
       if (p.isTransferred) {
-        act.appendChild(node('span', 'rv-muted', 'Sudah di Workplan'));
+        var done = node('span', 'rv-done', 'Di Workplan');
+        done.title = 'Sudah dipindahkan ke Workplan';
+        var ic = node('i', 'fas fa-check'); ic.setAttribute('aria-hidden', 'true');
+        done.prepend(ic);
+        act.appendChild(done);
       } else {
         var pending = p.status === 'PENDING';
         var btn = node('button', 'rv-act' + (pending ? '' : ' is-done'), pending ? 'Review' : 'Ubah');
@@ -633,11 +640,13 @@ document.addEventListener('DOMContentLoaded', function () {
   function setText(id, val) { document.getElementById(id).textContent = orDash(val); }
   function selectedStatus() { var r = form.querySelector('input[name="status"]:checked'); return r ? r.value : ''; }
   function showError(msg) { errorBox.textContent = msg; errorBox.hidden = !msg; }
-  function updateCatatanRule() {
-    var need = selectedStatus() === 'HOLD' || selectedStatus() === 'REJECT';
-    document.getElementById('rv-catatan-opt').hidden = need;
-    f.catatan.required = need;
-    if (!need) markInvalid(f.catatan, false);
+  // Hold/Tolak: cukup catatan; field klasifikasi jadi opsional (wajib hanya untuk Setujui)
+  var approveOnly = [f.jenis, f.grup, f.nama, f.pic, f.jproject, f.kapasitas];
+  function updateRules() {
+    var opt = selectedStatus() === 'HOLD' || selectedStatus() === 'REJECT';
+    form.querySelectorAll('.rv-opt-approve').forEach(function (s) { s.hidden = !opt; });
+    form.querySelectorAll('.rv-req-approve').forEach(function (s) { s.hidden = opt; });
+    if (opt) approveOnly.forEach(function (n) { if (n !== f.kapasitas || !n.value) markInvalid(n, false); });
   }
   var choices = form.querySelector('.rv-choices');
   function markInvalid(node, bad) {
@@ -708,12 +717,12 @@ document.addEventListener('DOMContentLoaded', function () {
     f.jproject.value = hasOption(f.jproject, current.jenisProject) ? current.jenisProject : '';
     f.catatan.value = current.catatan || '';
     document.getElementById('rv-catatan-count').textContent = f.catatan.value.length;
-    updateCatatanRule();
+    updateRules();
     showError('');
     $('#rv-modal').modal('show');
   });
 
-  form.querySelectorAll('input[name="status"]').forEach(function (r) { r.addEventListener('change', updateCatatanRule); });
+  form.querySelectorAll('input[name="status"]').forEach(function (r) { r.addEventListener('change', updateRules); });
   f.catatan.addEventListener('input', function () {
     document.getElementById('rv-catatan-count').textContent = f.catatan.value.length;
   });
@@ -726,15 +735,16 @@ document.addEventListener('DOMContentLoaded', function () {
                     kapasitas: f.kapasitas.value.trim(), jenisProject: f.jproject.value };
     var kap = Number(payload.kapasitas);
     // Tandai tiap field yang kosong/salah di tempatnya, lalu fokus ke yang pertama
+    var approve = payload.status === 'APPROVE';
     var checks = [
       [!payload.status, 'Keputusan', choices, form.querySelector('input[name="status"]')],
-      [f.catatan.required && !payload.catatan, 'Catatan', f.catatan, f.catatan],
-      [!payload.jenisAplikasi, 'Jenis Aplikasi', f.jenis, f.jenis],
-      [!payload.kategoriGrup, 'Kategori', f.grup, f.grup],
-      [!payload.namaAplikasi, 'Nama Aplikasi', f.nama, f.nama],
-      [!payload.pic, 'PIC FIS', f.pic, f.pic],
-      [!payload.jenisProject, 'Jenis Project', f.jproject, f.jproject],
-      [payload.kapasitas !== '' && !(kap > 0 && kap <= 9999), 'Kapasitas Modul (angka lebih dari 0)', f.kapasitas, f.kapasitas]
+      [!payload.catatan, 'Catatan', f.catatan, f.catatan],
+      [approve && !payload.jenisAplikasi, 'Jenis Aplikasi', f.jenis, f.jenis],
+      [approve && !payload.kategoriGrup, 'Kategori', f.grup, f.grup],
+      [approve && !payload.namaAplikasi, 'Nama Aplikasi', f.nama, f.nama],
+      [approve && !payload.pic, 'PIC FIS', f.pic, f.pic],
+      [approve && !payload.jenisProject, 'Jenis Project', f.jproject, f.jproject],
+      [(approve || payload.kapasitas !== '') && !(kap > 0 && kap <= 9999), 'Kapasitas Modul (angka lebih dari 0)', f.kapasitas, f.kapasitas]
     ];
     var missing = checks.filter(function (c) { return c[0]; });
     checks.forEach(function (c) { markInvalid(c[2], c[0]); });
@@ -768,8 +778,8 @@ document.addEventListener('DOMContentLoaded', function () {
         current.tglReview = res.tglReview;
         current.uReview = {{ session.nik_portal|tojson }};
         current._search = searchText(current);
-        if (!hasOption(el.jenis, current.jenisAplikasi)) el.jenis.add(new Option(current.jenisAplikasi, current.jenisAplikasi));
-        if (!hasOption(el.pic, current.pic)) el.pic.add(new Option(current.pic, current.pic));
+        if (current.jenisAplikasi && !hasOption(el.jenis, current.jenisAplikasi)) el.jenis.add(new Option(current.jenisAplikasi, current.jenisAplikasi));
+        if (current.pic && !hasOption(el.pic, current.pic)) el.pic.add(new Option(current.pic, current.pic));
         render();
         $('#rv-modal').modal('hide');
         Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: res.message,
