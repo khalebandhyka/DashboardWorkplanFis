@@ -872,8 +872,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (current.pic && !hasOption(el.pic, current.pic)) el.pic.add(new Option(current.pic, current.pic));
         render();
         $('#rv-modal').modal('hide');
-        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: res.message,
-                    showConfirmButton: false, timer: 2500 });
+        appToast(res.message);
       })
       .catch(function () { showError('Tidak dapat terhubung ke server. Coba lagi.'); })
       .finally(function () { saveBtn.disabled = false; saveBtn.textContent = 'Simpan Keputusan'; });

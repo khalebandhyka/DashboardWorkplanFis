@@ -695,7 +695,8 @@
       if (response.ok && reloadAfterSuccess) {
         // Pengajuan revisi tetap di tabel Monitoring sampai dikirim ulang
         window.history.replaceState(null, '', result.revisi ? '#monitoring' : '#drafts');
-        setTimeout(function () { window.location.reload(); }, 500);
+        appToast.next(result.message);
+        window.location.reload();
       }
       return { response: response, result: result };
     }
@@ -704,31 +705,25 @@
       const { response, result } = await postJson('/pengajuan-system/draft/kirim/', { no: no });
       if (response.ok) {
         window.history.replaceState(null, '', '#monitoring');
+        appToast.next(result.message);
+        window.location.reload();
+      } else if (reloadOnFailure) {
+        // Gagal kirim revisi: perubahan sudah tersimpan, pengajuan tetap di Monitoring
+        window.history.replaceState(null, '', '#monitoring');
+        appToast.next(result.message, 'error');
         window.location.reload();
       } else {
-        alert(result.message);
-        if (reloadOnFailure) {
-          // Gagal kirim revisi: perubahan sudah tersimpan, pengajuan tetap di Monitoring
-          window.history.replaceState(null, '', '#monitoring');
-          window.location.reload();
-        }
+        appToast(result.message, 'error');
       }
     }
 
     async function deleteDraft(draft) {
-      const confirmation = await Swal.fire({
-        title: 'Hapus Draft?',
+      const confirmed = await appConfirm({
+        title: 'Hapus draft?',
         text: 'Draft "' + draft.namaSystem + '" akan dihapus permanen.',
-        type: 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'Ya, hapus',
-        cancelButtonText: 'Batal',
-        confirmButtonColor: '#dc3545',
-        reverseButtons: true
+        confirmText: 'Hapus',
+        danger: true
       });
-      const confirmed = confirmation.isConfirmed !== undefined
-        ? confirmation.isConfirmed
-        : confirmation.value;
       if (!confirmed) return;
 
       try {
@@ -737,23 +732,13 @@
           { no: draft.no }
         );
         if (response.ok) {
-          await Swal.fire({
-            title: 'Draft Dihapus',
-            text: result.message,
-            type: 'success',
-            timer: 1200,
-            showConfirmButton: false
-          });
+          appToast.next(result.message);
           window.location.reload();
         } else {
-          await Swal.fire('Gagal Menghapus Draft', result.message, 'error');
+          appToast(result.message || 'Draft gagal dihapus.', 'error');
         }
       } catch (error) {
-        await Swal.fire(
-          'Gagal Menghapus Draft',
-          'Tidak dapat terhubung ke server. Silakan coba lagi.',
-          'error'
-        );
+        appToast('Tidak dapat terhubung ke server. Silakan coba lagi.', 'error');
       }
     }
 

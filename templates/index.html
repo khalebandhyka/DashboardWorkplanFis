@@ -81,7 +81,37 @@
     .main-footer { padding: 1rem 1.5rem 1.25rem; border-top: 0; background: transparent; text-align: center;
                    font-size: .875rem; color: #6c757d; }
     .main-footer .ft-sep { margin: 0 .6rem; }
+    /* Toast global (static/js/app-ui.js): kanan atas, satu baris pesan + ikon + tombol tutup */
+    .app-toast { position: fixed; top: 4.25rem; right: 1rem; z-index: 1080; display: flex; align-items: center; gap: .6rem;
+                 max-width: min(420px, calc(100vw - 2rem)); padding: .6rem .6rem .6rem .85rem; font-size: .875rem; color: #1f3d27;
+                 background: #f3faf5; border: 1px solid #b7e1c1; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .08);
+                 opacity: 0; transform: translateY(-6px); transition: opacity .2s, transform .2s; }
+    .app-toast.is-shown { opacity: 1; transform: none; }
+    .app-toast > .fas { flex: none; font-size: 1rem; color: #28a745; }
+    .app-toast.is-error { color: #5c1a20; background: #fdf3f4; border-color: #f1c2c7; }
+    .app-toast.is-error > .fas { color: #dc3545; }
+    .app-toast-msg { flex: 1; line-height: 1.4; }
+    .app-toast-close { flex: none; padding: 0 .3rem; border: 0; background: none; font-size: 1.1rem; line-height: 1; color: #6c757d; }
+    .app-toast-close:hover { color: #212529; }
+    /* Dialog konfirmasi global (appConfirm): bentuk sama dengan modal aplikasi — isi di atas, footer bergaris di bawah */
+    .app-confirm { position: fixed; inset: 0; z-index: 1090; display: flex; align-items: center; justify-content: center;
+                   padding: 1rem; background: rgba(0, 0, 0, .5); opacity: 0; transition: opacity .15s; }
+    .app-confirm.is-shown { opacity: 1; }
+    .app-confirm-box { width: 100%; max-width: 460px; overflow: hidden; background: #fff; border-radius: 8px;
+                       box-shadow: 0 8px 24px rgba(0, 0, 0, .15); transform: scale(.98); transition: transform .15s; }
+    .app-confirm.is-shown .app-confirm-box { transform: none; }
+    .app-confirm-body { padding: 1.25rem 1.5rem 1.35rem; }
+    .app-confirm-title { margin: 0 0 .4rem; font-size: 1.1rem; font-weight: 600; line-height: 1.35; color: #212529; }
+    .app-confirm-text { margin: 0; font-size: .9rem; line-height: 1.55; color: #495057; }
+    .app-confirm-text:empty { display: none; }
+    .app-confirm-actions { display: flex; justify-content: flex-end; gap: .5rem; padding: .75rem 1.5rem;
+                           background: #f8f9fa; border-top: 1px solid #e3e6ea; }
+    .app-confirm-actions .btn { min-width: 84px; font-size: .875rem; }
+    .app-confirm-actions .btn-primary { background: #0062cc; border-color: #0062cc; }
+    .app-confirm-actions .btn-primary:hover { background: #0056b3; border-color: #0056b3; }
+    @media (prefers-reduced-motion: reduce) { .app-toast, .app-confirm, .app-confirm-box { transition: none; } }
   </style>
+  <script src="{{ url_for('static', filename='js/app-ui.js') }}"></script>
 </head>
 <body class="hold-transition  sidebar-mini layout-fixed layout-navbar-fixed">
 <div class="wrapper">

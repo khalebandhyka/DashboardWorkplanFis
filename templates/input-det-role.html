@@ -224,17 +224,12 @@ $(function () {
 });
 
 function simpan() {
-    Swal.fire({
+    appConfirm({
         title: 'Simpan hak akses?',
-        text: 'Perubahan menu akan langsung berlaku untuk user dengan role ini.',
-        type: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#28a745',
-        cancelButtonColor: '#6c757d',
-        confirmButtonText: 'Ya, Simpan',
-        cancelButtonText: 'Batal'
-    }).then((result) => {
-        if (!result.value) return;
+        text: 'Perubahan menu langsung berlaku untuk semua user dengan role ini.',
+        confirmText: 'Simpan'
+    }).then((ok) => {
+        if (!ok) return;
 
         var formdata = new FormData(document.getElementById('myForm'));
         $.ajax({
@@ -250,18 +245,16 @@ function simpan() {
                 if (typeof response === 'string') {
                     response = JSON.parse(response);
                 }
-                Swal.fire({
-                    title: response.title,
-                    text: response.message,
-                    type: response.status
-                }).then(() => {
-                    if (response.status === "success") {
-                        window.location.href = "{{ url_for('pms_v2.masterRole') }}";
-                    }
-                });
+                if (response.status === "success") {
+                    appToast.next(response.message);
+                    window.location.href = "{{ url_for('pms_v2.masterRole') }}";
+                } else {
+                    // status 'info' = role Admin (selalu akses penuh), bukan kegagalan
+                    appToast(response.message, response.status === 'info' ? 'success' : 'error');
+                }
             },
             error: function () {
-                Swal.fire("Error", "Terjadi kesalahan saat menyimpan hak akses.", "error");
+                appToast("Terjadi kesalahan saat menyimpan hak akses.", "error");
             }
         });
     });

@@ -9,34 +9,35 @@
   .mk-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
   .mk-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
 
-  /* Satu kartu, dibagi per baris: label di kiri, isi di kanan. Semua baris berbagi tepi kiri yang sama */
-  .mk-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
-  .mk-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem 2rem; padding: 1.25rem 1.5rem; }
-  .mk-row + .mk-row { border-top: 1px solid var(--rule); }
-  .mk-row h2 { font-size: .95rem; font-weight: 600; margin: 0; line-height: 1.4; }
-  .mk-meta { display: block; margin-top: .15rem; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  @media (max-width: 767.98px) { .mk-row { grid-template-columns: 1fr; gap: .75rem; padding: 1rem; } }
+  /* Tiga panel berdampingan (satu per daftar); di layar sempit menumpuk */
+  .mk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+  @media (max-width: 991.98px) { .mk-grid { grid-template-columns: 1fr; } }
+  .mk-panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .mk-panel-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+                   padding: .8rem 1rem; border-bottom: 1px solid var(--rule); }
+  .mk-panel-head h2 { display: flex; align-items: baseline; gap: .5rem; margin: 0; font-size: .95rem; font-weight: 600; }
+  .mk-meta { font-size: .8rem; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .mk-panel-body { padding: 1rem; }
 
-  /* Form tambah: daftar tujuan, nilai, Tambah dalam satu baris */
-  .mk-add { display: flex; flex-wrap: wrap; gap: .5rem; }
-  .mk-seg { display: inline-flex; flex: none; padding: 3px; background: var(--soft); border-radius: 6px; }
-  .mk-seg input { position: absolute; opacity: 0; pointer-events: none; }
-  .mk-seg label { display: flex; align-items: center; margin: 0; padding: 0 .8rem; height: 30px; border-radius: 4px;
-                  font-size: .85rem; font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap;
-                  transition: background-color .15s ease, color .15s ease; }
-  .mk-seg label:hover { color: var(--text); }
-  .mk-seg input:checked + label { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
-  .mk-seg input:focus-visible + label { outline: 2px solid #80bdff; outline-offset: 1px; }
-  .mk-add .form-control { flex: 1 1 220px; min-width: 0; height: 36px; font-size: .875rem; border-color: #d1d5db; border-radius: 6px; }
-  .mk-add .btn { flex: none; height: 36px; padding: 0 1.1rem; font-size: .875rem; font-weight: 500; border-radius: 6px; }
+  /* "+ Tambah" di header panel membuka kolom isian di atas daftar chip */
+  .mk-open { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .35rem; border: 0; border-radius: 4px;
+             background: none; font-size: .825rem; font-weight: 600; color: #0056b3; white-space: nowrap; }
+  .mk-open:hover { background: #e8f1ff; }
+  .mk-open:focus-visible { outline: 2px solid #80bdff; outline-offset: 1px; }
+  .mk-open .fas { font-size: .7rem; }
+  .mk-add { margin-bottom: .85rem; padding-bottom: .85rem; border-bottom: 1px dashed var(--line); }
+  .mk-editor { display: flex; gap: .4rem; }
+  .mk-editor .form-control { flex: 1; min-width: 0; height: 32px; font-size: .85rem; border-color: #d1d5db; border-radius: 6px;
+                             text-transform: uppercase; }
+  .mk-editor .form-control::placeholder { text-transform: none; }
+  .mk-editor .btn { flex: none; height: 32px; padding: 0 .85rem; font-size: .825rem; font-weight: 500; border-radius: 6px; }
   /* Biru Bootstrap #007bff hanya 4:1 dengan teks putih; satu tingkat lebih gelap lolos 4.5:1 */
-  .mk-add .btn-primary { background-color: #0062cc; border-color: #0062cc; }
-  .mk-add .btn-primary:hover { background-color: #0056b3; border-color: #0056b3; }
-  .mk-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; margin-top: .5rem; font-size: .8rem; }
-  .mk-hint { color: var(--muted); }
-  .mk-status { font-weight: 500; }
-  .mk-status.is-ok { color: #1e7e34; }
-  .mk-status.is-error { color: #c82333; }
+  .mk-editor .btn-primary { background-color: #0062cc; border-color: #0062cc; }
+  .mk-editor .btn-primary:hover { background-color: #0056b3; border-color: #0056b3; }
+  .mk-hint { display: flex; justify-content: space-between; gap: .5rem; margin-top: .35rem; font-size: .78rem; color: var(--muted); }
+  .mk-hint.is-error { color: #c82333; }
+  .mk-cancel { padding: 0; border: 0; background: none; font-size: .78rem; color: var(--muted); }
+  .mk-cancel:hover { color: var(--text); text-decoration: underline; }
 
   /* Isi tiap daftar sebagai chip yang mengalir; × menghapus */
   .mk-chips { display: flex; flex-wrap: wrap; align-content: flex-start; gap: .5rem; margin: 0; padding: 0; list-style: none; }
@@ -62,37 +63,30 @@
 <div class="container-fluid pt-3 pb-4 mk">
   <div class="mk-head">
     <h1>Master Kategori</h1>
-    <p>Pilihan Jenis Aplikasi, Kategori, dan Nama Aplikasi pada form Review Pengajuan.</p>
+    <p>Pilihan Jenis Aplikasi, Kategori, dan Nama Aplikasi pada form Review Pengajuan. Tambah lewat tombol di tiap panel, hapus dengan ×.</p>
   </div>
 
-  <div class="mk-card">
-    <form class="mk-row" id="mk-form" novalidate>
-      <h2 id="mk-add-title">Tambah pilihan</h2>
-      <div>
-        <div class="mk-add">
-          <div class="mk-seg" role="radiogroup" aria-labelledby="mk-add-title">
-            {% for key, label in daftar %}
-            <input type="radio" name="tipe" id="mk-t-{{ key }}" value="{{ key }}"{% if loop.first %} checked{% endif %}>
-            <label for="mk-t-{{ key }}">{{ label }}</label>
-            {% endfor %}
-          </div>
-          <input type="text" class="form-control" id="mk-nama" autocomplete="off" aria-label="Nilai baru" aria-describedby="mk-hint mk-status">
-          <button type="submit" class="btn btn-primary" id="mk-save">Tambah</button>
-        </div>
-        <div class="mk-foot">
-          <span class="mk-hint" id="mk-hint"></span>
-          <span class="mk-status" id="mk-status" role="status" aria-live="polite"></span>
-        </div>
-      </div>
-    </form>
-
+  <div class="mk-grid">
     {% for key, label in daftar %}
-    <section class="mk-row" aria-labelledby="mk-h-{{ key }}">
-      <div>
-        <h2 id="mk-h-{{ key }}">{{ label }}</h2>
-        <span class="mk-meta" id="mk-n-{{ key }}"></span>
+    <section class="mk-panel" data-tipe="{{ key }}" aria-labelledby="mk-h-{{ key }}">
+      <div class="mk-panel-head">
+        <h2 id="mk-h-{{ key }}">{{ label }} <span class="mk-meta" id="mk-n-{{ key }}"></span></h2>
+        <button type="button" class="mk-open" aria-controls="mk-add-{{ key }}" aria-expanded="false">
+          <i class="fas fa-plus" aria-hidden="true"></i>Tambah
+        </button>
       </div>
-      <div>
+      <div class="mk-panel-body">
+        <form class="mk-add" id="mk-add-{{ key }}" data-tipe="{{ key }}" novalidate hidden>
+          <div class="mk-editor">
+            <input type="text" class="form-control" maxlength="{{ maxLen[key] }}" autocomplete="off"
+                   placeholder="{{ label }} baru" aria-label="{{ label }} baru" aria-describedby="mk-hint-{{ key }}">
+            <button type="submit" class="btn btn-primary">Simpan</button>
+          </div>
+          <div class="mk-hint">
+            <span id="mk-hint-{{ key }}" data-text="Maks. {{ maxLen[key] }} karakter, otomatis huruf besar.">Maks. {{ maxLen[key] }} karakter, otomatis huruf besar.</span>
+            <button type="button" class="mk-cancel">Batal (Esc)</button>
+          </div>
+        </form>
         <ul class="mk-chips" id="mk-list-{{ key }}" data-tipe="{{ key }}">
           {% for r in master[key] %}
           <li class="mk-chip" data-id="{{ r.id }}" data-nama="{{ r.nama }}">
@@ -110,26 +104,9 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-  var MAX = {{ maxLen|tojson }};
   var LABEL = { jenis: 'Jenis Aplikasi', grup: 'Kategori', aplikasi: 'Nama Aplikasi' };
   var URL_SIMPAN = {{ url_for('pms_v2.simpanMasterKategori')|tojson }};
   var URL_HAPUS = {{ url_for('pms_v2.hapusMasterKategori')|tojson }};
-  var form = document.getElementById('mk-form'), input = document.getElementById('mk-nama'),
-      saveBtn = document.getElementById('mk-save'), statusEl = document.getElementById('mk-status');
-
-  function tipe() { return form.querySelector('input[name="tipe"]:checked').value; }
-  function say(msg, ok) { statusEl.textContent = msg; statusEl.className = 'mk-status ' + (ok ? 'is-ok' : 'is-error'); }
-  function syncTipe() {
-    var t = tipe();
-    input.placeholder = LABEL[t] + ' baru';
-    input.setAttribute('aria-label', LABEL[t] + ' baru');
-    input.maxLength = MAX[t];
-    document.getElementById('mk-hint').textContent = 'Disimpan dalam huruf besar, maksimal ' + MAX[t] + ' karakter.';
-  }
-  form.querySelectorAll('input[name="tipe"]').forEach(function (r) {
-    r.addEventListener('change', function () { syncTipe(); say(''); input.focus(); });
-  });
-  syncTipe();
 
   function refresh() {
     document.querySelectorAll('.mk-chips').forEach(function (list) {
@@ -160,48 +137,83 @@ document.addEventListener('DOMContentLoaded', function () {
     return li;
   }
 
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var t = tipe(), nama = input.value.trim();
-    if (!nama) { say(LABEL[t] + ' wajib diisi.'); input.focus(); return; }
-    saveBtn.disabled = true;
-    post(URL_SIMPAN, { tipe: t, nama: nama })
-      .then(function (res) {
-        if (res.status !== 'success') { say(res.message); return; }
-        var list = document.getElementById('mk-list-' + t), chip = makeChip(t, res.id, res.nama);
-        var after = Array.prototype.filter.call(list.children, function (x) { return x.dataset.nama > res.nama; })[0];
-        list.insertBefore(chip, after || null);
-        chip.classList.add('is-new');
-        input.value = '';
-        refresh();
-        say(res.message, true);
-      })
-      .catch(function () { say('Tidak dapat terhubung ke server. Coba lagi.'); })
-      .finally(function () { saveBtn.disabled = false; input.focus(); });
+  // Tiap panel punya form tambah sendiri; hanya satu yang terbuka pada satu waktu
+  function parts(form) {
+    var panel = form.closest('.mk-panel');
+    return { open: panel.querySelector('.mk-open'), input: form.querySelector('input'),
+             save: form.querySelector('[type="submit"]'), hint: form.querySelector('.mk-hint span') };
+  }
+  function say(form, msg) {
+    var p = parts(form);
+    p.hint.textContent = msg || p.hint.dataset.text;
+    p.hint.parentNode.classList.toggle('is-error', !!msg);
+    p.input.classList.toggle('is-invalid', !!msg);
+    p.input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  }
+  function setOpen(form, open, keepFocus) {
+    var p = parts(form);
+    form.hidden = !open;
+    p.open.setAttribute('aria-expanded', String(open));
+    if (open) {
+      document.querySelectorAll('.mk-add').forEach(function (f) { if (f !== form && !f.hidden) setOpen(f, false, true); });
+      p.input.focus();
+    } else {
+      p.input.value = ''; say(form, '');
+      if (!keepFocus) p.open.focus();
+    }
+  }
+
+  document.querySelectorAll('.mk-add').forEach(function (form) {
+    var p = parts(form);
+    p.open.addEventListener('click', function () { setOpen(form, form.hidden); });
+    form.querySelector('.mk-cancel').addEventListener('click', function () { setOpen(form, false); });
+    p.input.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); setOpen(form, false); } });
+    p.input.addEventListener('input', function () { say(form, ''); });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var t = form.dataset.tipe, nama = p.input.value.trim();
+      if (!nama) { say(form, LABEL[t] + ' wajib diisi.'); p.input.focus(); return; }
+      p.save.disabled = true;
+      post(URL_SIMPAN, { tipe: t, nama: nama })
+        .then(function (res) {
+          // Pesan server soal nama (kembar/terlalu panjang) tampil di bawah kolom isian
+          if (res.status !== 'success') { say(form, res.message); return; }
+          var list = document.getElementById('mk-list-' + t), chip = makeChip(t, res.id, res.nama);
+          var after = Array.prototype.filter.call(list.children, function (x) { return x.dataset.nama > res.nama; })[0];
+          list.insertBefore(chip, after || null);
+          chip.classList.add('is-new');
+          p.input.value = '';
+          refresh();
+          appToast(res.message);
+        })
+        .catch(function () { appToast('Tidak dapat terhubung ke server. Coba lagi.', 'error'); })
+        // Kolom tetap terbuka agar bisa menambah beberapa sekaligus
+        .finally(function () { p.save.disabled = false; p.input.focus(); });
+    });
   });
 
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('.mk-del');
     if (!btn) return;
     var chip = btn.closest('.mk-chip'), t = chip.parentNode.dataset.tipe, nama = chip.dataset.nama;
-    Swal.fire({
+    appConfirm({
       title: 'Hapus "' + nama + '"?',
       text: 'Tidak lagi muncul sebagai pilihan ' + LABEL[t] + '. Pengajuan yang sudah memakainya tidak berubah.',
-      type: 'warning', showCancelButton: true, confirmButtonColor: '#d33',
-      confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal'
-    }).then(function (r) {
-      if (!r.value) return;
+      confirmText: 'Hapus', danger: true
+    }).then(function (ok) {
+      if (!ok) return;
       post(URL_HAPUS, { tipe: t, id: chip.dataset.id })
         .then(function (res) {
-          if (res.status !== 'success') { Swal.fire('Gagal', res.message, 'error'); return; }
+          if (res.status !== 'success') { appToast(res.message, 'error'); return; }
           // Fokus pindah ke chip sebelah agar pengguna keyboard tidak kehilangan posisi
           var next = chip.nextElementSibling || chip.previousElementSibling;
           chip.remove();
           refresh();
-          (next ? next.querySelector('.mk-del') : input).focus();
-          say('"' + nama + '" dihapus dari ' + LABEL[t] + '.', true);
+          (next ? next.querySelector('.mk-del') : document.querySelector('.mk-panel[data-tipe="' + t + '"] .mk-open')).focus();
+          appToast('"' + nama + '" dihapus dari ' + LABEL[t] + '.');
         })
-        .catch(function () { Swal.fire('Gagal', 'Tidak dapat terhubung ke server. Coba lagi.', 'error'); });
+        .catch(function () { appToast('Tidak dapat terhubung ke server. Coba lagi.', 'error'); });
     });
   });
 });

@@ -268,10 +268,20 @@ def user_logout():
 @login_required
 @role_required
 def masterRole():
+    roles = transaction.getRole('a')
+    if not isinstance(roles, list):  # getRole mengembalikan dict saat gagal
+        roles = []
+    users = transaction.getUserAkses('a')
+    jumlah_user = {}
+    for u in (users if isinstance(users, list) else []):
+        key = str(u['kdRole'])
+        jumlah_user[key] = jumlah_user.get(key, 0) + 1
     context = {
         'submenu': 'ms_role',
         'menu': '38',
-        'listDept': transaction.getRole('a'),
+        'listDept': roles,
+        'aksesRole': transaction.getRingkasanAksesRole(r['kodeDept'] for r in roles),
+        'jumlahUser': jumlah_user,
         'is_admin': transaction.isAdminUser(session['nik_portal']),
     }
     return render_template('master-role.html', **context)

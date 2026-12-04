@@ -166,20 +166,18 @@
       }).done(function (response) {
         if (typeof response === 'string') response = JSON.parse(response);
         if (response.status === 'success') {
-          // Notifikasi ditampilkan master-user.html setelah reload (kalau langsung, ikut hilang saat reload)
+          // Notifikasi tampil setelah reload (appToast.next), kalau langsung ikut hilang saat reload
           const nama = feedback ? feedback.textContent.trim() : {{ (deptUser.namaDept if deptUser else '')|tojson }};
-          try {
-            sessionStorage.setItem('mu-toast', JSON.stringify({ msg: feedback
-              ? 'User ' + nama + ' berhasil ditambahkan.'
-              : 'Data user ' + nama + ' berhasil diperbarui.' }));
-          } catch (err) {}
+          appToast.next(feedback
+            ? 'User ' + nama + ' berhasil ditambahkan.'
+            : 'Data user ' + nama + ' berhasil diperbarui.');
           location.reload();
         } else {
-          muToast(response.message || 'Simpan gagal.', 'error');
+          appToast(response.message || 'Simpan gagal.', 'error');
         }
       }).fail(function (xhr) {
         const res = xhr.responseJSON || {};
-        muToast(res.message || 'Terjadi kesalahan saat menyimpan.', 'error');
+        appToast(res.message || 'Terjadi kesalahan saat menyimpan.', 'error');
       }).always(function () {
         saveBtn.disabled = false;
         saveBtn.textContent = saveLabel;
