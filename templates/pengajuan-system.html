@@ -405,12 +405,14 @@
       document.getElementById('monitoring-empty').hidden = monitoring.length > 0;
       const labels = {
         APPROVED: 'Approved',
+        REVISI: 'Perlu Revisi',
         PENDING: 'Pending',
         HOLD: 'Hold',
         REJECTED: 'Rejected'
       };
       const badgeClasses = {
         APPROVED: 'badge-success',
+        REVISI: 'badge-info',
         PENDING: 'badge-secondary',
         HOLD: 'badge-warning',
         REJECTED: 'badge-danger'
@@ -434,10 +436,11 @@
 
         const actionCell = document.createElement('td');
         actionCell.className = 'text-center';
-        if (item.status === 'REJECTED') {
+        // Hanya status Revisi yang bisa diperbaiki & dikirim ulang; Ditolak bersifat final
+        if (item.status === 'REVISI') {
           const editButton = document.createElement('button');
           editButton.type = 'button';
-          editButton.className = 'btn btn-sm btn-outline-primary';
+          editButton.className = 'btn btn-sm btn-primary';
           editButton.innerHTML = '<i class="fas fa-edit"></i> Revisi';
           editButton.addEventListener('click', function () { openModal(item); });
           actionCell.appendChild(editButton);
@@ -478,17 +481,27 @@
       status.className = 'alert alert-secondary mt-3';
       status.textContent = 'Draft dapat disimpan meskipun dokumen atau seluruh field belum lengkap.';
       document.getElementById('pengajuan-modal-title').textContent = 'Tambah Pengajuan System';
+      setButtonLabels(false);
       updateWordCounts();
+    }
+
+    function setButtonLabels(isRevisi) {
+      document.getElementById('simpan-draft').innerHTML = isRevisi
+        ? '<i class="fas fa-save mr-1"></i>Simpan Perubahan'
+        : '<i class="fas fa-save mr-1"></i>Simpan Draft';
+      document.getElementById('kirim-pengajuan').innerHTML = isRevisi
+        ? '<i class="fas fa-paper-plane mr-1"></i>Kirim Revisi'
+        : '<i class="fas fa-paper-plane mr-1"></i>Validasi &amp; Kirim';
     }
 
     function openModal(draft) {
       resetModal();
       if (draft) {
-        const isRejected = draft.status === 'REJECTED';
+        const isRevisi = draft.status === 'REVISI';
         draftNoInput.value = draft.no;
         invoiceNumberInput.value = draft.noFaktur || '';
         invoiceNumberHelp.textContent = draft.noFaktur
-          ? (isRejected ? 'Nomor faktur tetap untuk pengajuan ini.' : 'Nomor faktur tetap untuk Draft ini.')
+          ? (isRevisi ? 'Nomor faktur tetap untuk pengajuan ini.' : 'Nomor faktur tetap untuk Draft ini.')
           : 'Nomor faktur akan dibuat saat Draft pertama kali disimpan.';
         document.getElementById('draft-dokumen').value = draft.dokumen || '';
         systemNameInput.value = draft.namaSystem || '';
@@ -504,14 +517,26 @@
           document.getElementById('legacy-file-warning').hidden = false;
           document.getElementById('legacy-file-names').textContent = draft.legacyDokumen;
         }
-        document.getElementById('pengajuan-modal-title').textContent = isRejected
-          ? 'Revisi Pengajuan Ditolak'
+        document.getElementById('pengajuan-modal-title').textContent = isRevisi
+          ? 'Revisi Pengajuan System'
           : 'Edit Pengajuan Draft';
-        status.className = 'alert ' + (isRejected ? 'alert-warning' : 'alert-info') + ' mt-3';
-        status.textContent = isRejected
-          ? 'Perbaiki pengajuan yang ditolak. Simpan Draft untuk melanjutkan nanti atau Validasi & Kirim untuk mengajukan ulang.'
-            + (draft.catatanReview ? ' Catatan reviewer: ' + draft.catatanReview : '')
-          : 'Edit data Draft, lalu simpan perubahan atau kirim untuk review.';
+        setButtonLabels(isRevisi);
+        status.className = 'alert ' + (isRevisi ? 'alert-warning' : 'alert-info') + ' mt-3';
+        if (isRevisi) {
+          // Catatan reviewer ditonjolkan: itulah daftar yang harus dilengkapi pengusul
+          const note = document.createElement('div');
+          note.style.whiteSpace = 'pre-line';
+          note.textContent = draft.catatanReview || '-';
+          const title = document.createElement('strong');
+          title.textContent = 'Catatan reviewer:';
+          const help = document.createElement('div');
+          help.className = 'mt-2 small';
+          help.textContent = 'Lengkapi sesuai catatan di atas, lalu klik Kirim Revisi untuk direview ulang. '
+            + 'Simpan Perubahan jika ingin melanjutkan nanti.';
+          status.replaceChildren(title, note, help);
+        } else {
+          status.textContent = 'Edit data Draft, lalu simpan perubahan atau kirim untuk review.';
+        }
       }
       $('#pengajuan-modal').modal('show');
       updateWordCounts();
@@ -661,10 +686,13 @@
       if (response.ok && result.noFaktur) {
         draftNoInput.value = result.no;
         invoiceNumberInput.value = result.noFaktur;
-        invoiceNumberHelp.textContent = 'Nomor faktur tetap untuk Draft ini.';
+        invoiceNumberHelp.textContent = result.revisi
+          ? 'Nomor faktur tetap untuk pengajuan ini.'
+          : 'Nomor faktur tetap untuk Draft ini.';
       }
       if (response.ok && reloadAfterSuccess) {
-        window.history.replaceState(null, '', '#drafts');
+        // Pengajuan revisi tetap di tabel Monitoring sampai dikirim ulang
+        window.history.replaceState(null, '', result.revisi ? '#monitoring' : '#drafts');
         setTimeout(function () { window.location.reload(); }, 500);
       }
       return { response: response, result: result };
@@ -678,7 +706,8 @@
       } else {
         alert(result.message);
         if (reloadOnFailure) {
-          window.history.replaceState(null, '', '#drafts');
+          // Gagal kirim revisi: perubahan sudah tersimpan, pengajuan tetap di Monitoring
+          window.history.replaceState(null, '', '#monitoring');
           window.location.reload();
         }
       }
@@ -739,10 +768,7 @@
       if (no) {
         saveDraft(false).then(function (saved) {
           if (saved.response.ok) {
-            const isRejected = monitoring.some(function (item) {
-              return item.no === Number(no) && item.status === 'REJECTED';
-            });
-            sendDraft(Number(no), isRejected);
+            sendDraft(Number(no), Boolean(saved.result && saved.result.revisi));
           }
         });
       } else {

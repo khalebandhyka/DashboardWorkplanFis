@@ -14,13 +14,10 @@ from .model import (
     isAdminUser_model, getMasterKategori_model, MasterKategori_model
 )
 
-STATUS_REVIEW = ('APPROVE', 'HOLD', 'REJECT')
+STATUS_REVIEW = ('APPROVE', 'REVISI', 'HOLD', 'REJECT')
 # Batas panjang = kolom fis_workplan_dtl tempat nilai ini disimpan (kategori, nama_aplikasi, kategori_grup)
-MASTER_KATEGORI_MAX = {'jenis': 50, 'aplikasi': 150}
-MASTER_KATEGORI_LABEL = {'jenis': 'Jenis aplikasi', 'aplikasi': 'Nama aplikasi'}
-KATEGORI_MAX = 20
-# Kategori selalu tersedia walau belum ada aplikasinya; kategori baru cukup diisi di application_fis.af_kategori
-KATEGORI_DEFAULT = ('APLIKASI CORE', 'DIVISIONAL', 'MSM')
+MASTER_KATEGORI_MAX = {'jenis': 50, 'grup': 20, 'aplikasi': 150}
+MASTER_KATEGORI_LABEL = {'jenis': 'Jenis Aplikasi', 'grup': 'Kategori', 'aplikasi': 'Nama Aplikasi'}
 MAX_PRIORITY = 2147483647
 FIXED_LOGIN_PIN = '122333'
 ADMIN_ROLE_NAMES = ('admin', 'administrator')
@@ -445,8 +442,8 @@ def getMasterKategori():
 
     return {
         'jenis':    [{'id': r[0], 'nama': r[1]} for r in rows('jenis')],
-        'grup':     sorted(set(KATEGORI_DEFAULT) | {r[0] for r in rows('grup')}),
-        'aplikasi': [{'id': r[0], 'nama': r[1], 'kategori': r[2]} for r in rows('aplikasi')],
+        'grup':     [{'id': r[0], 'nama': r[0]} for r in rows('grup')],
+        'aplikasi': [{'id': r[0], 'nama': r[1]} for r in rows('aplikasi')],
     }
 
 
@@ -470,26 +467,13 @@ def SimpanMasterKategori(form):
     if len(nama) > MASTER_KATEGORI_MAX[tipe]:
         return _mk_err('%s maksimal %d karakter.' % (label, MASTER_KATEGORI_MAX[tipe]))
 
-    param, aksi = {'nama': nama}, 'insert'
-    if tipe == 'aplikasi':
-        param['kategori'] = _mk_nama(form.get('kategori'))
-        if not param['kategori']:
-            return _mk_err('Kategori wajib diisi.')
-        if len(param['kategori']) > KATEGORI_MAX:
-            return _mk_err('Kategori maksimal %d karakter.' % KATEGORI_MAX)
-        if form.get('id') not in (None, ''):
-            try:
-                param['id'] = int(form.get('id'))
-            except (TypeError, ValueError):
-                return _mk_err('ID nama aplikasi tidak valid.')
-            aksi = 'update'
-
-    hasil = MasterKategori_model(tipe, aksi, param)
+    hasil, id_baru = MasterKategori_model(tipe, 'insert', {'nama': nama})
     if hasil == 'error':
         return _mk_err('Terjadi kesalahan saat menyimpan.')
     if hasil == 'none':
-        return _mk_err('%s "%s" sudah ada%s.' % (label, nama, ' atau data yang diubah sudah dihapus' if aksi == 'update' else ''))
-    return {'status': 'success', 'message': label + ' berhasil disimpan.', 'title': 'Berhasil'}
+        return _mk_err('"%s" sudah ada di %s.' % (nama, label))
+    return {'status': 'success', 'message': '"%s" ditambahkan ke %s.' % (nama, label), 'title': 'Berhasil',
+            'id': id_baru, 'nama': nama}
 
 
 def HapusMasterKategori(form):
@@ -497,12 +481,14 @@ def HapusMasterKategori(form):
     id_ = str(form.get('id') or '').strip()
     if tipe not in MASTER_KATEGORI_MAX or not id_:
         return _mk_err('Data tidak valid.')
-    hasil = MasterKategori_model(tipe, 'delete', {'id': id_})
+    if tipe == 'grup':  # id Kategori = namanya sendiri
+        id_ = _mk_nama(id_)
+    hasil, _ = MasterKategori_model(tipe, 'delete', {'id': id_})
     if hasil == 'error':
         return _mk_err('Terjadi kesalahan saat menghapus.')
     if hasil == 'none':
         return _mk_err('Data tidak ditemukan, mungkin sudah dihapus.')
-    return {'status': 'success', 'message': MASTER_KATEGORI_LABEL[tipe] + ' berhasil dihapus.', 'title': 'Berhasil'}
+    return {'status': 'success', 'message': 'Dihapus dari ' + MASTER_KATEGORI_LABEL[tipe] + '.', 'title': 'Berhasil'}
 
 
 def SimpanReview(form, idUser):
@@ -521,9 +507,15 @@ def SimpanReview(form, idUser):
     kapasitas_raw = str(form.get('kapasitas') if form.get('kapasitas') is not None else '').strip()
     jenis_project = (form.get('jenisProject') or '').strip()
     nama_aplikasi = (form.get('namaAplikasi') or '').strip()
+    # Nama sistem & deskripsi pengajuan hanya dikirim kalau reviewer membuka mode ubah
+    ubah_teks = 'namaSystem' in form
+    nama_system = (form.get('namaSystem') or '').strip()
+    deskripsi = (form.get('deskripsi') or '').strip()
     master = getMasterKategori()
 
     errors = []
+    # Catatan selalu opsional. Approve: semua field klasifikasi wajib. Hold/Tolak: field klasifikasi boleh kosong, tapi kalau diisi tetap harus valid.
+    approve = status == 'APPROVE'
     kapasitas = None
     if kapasitas_raw:
         try:
@@ -532,20 +524,28 @@ def SimpanReview(form, idUser):
             kapasitas = -1
         if not (0 < kapasitas <= 9999):
             errors.append('Kapasitas modul harus angka lebih dari 0.')
-    if jenis_project not in ('Planned', 'Unplanned'):
+    elif approve:
+        errors.append('Kapasitas modul wajib diisi.')
+    if (approve or jenis_project) and jenis_project not in ('Planned', 'Unplanned'):
         errors.append('Jenis project wajib dipilih (Planned atau Unplanned).')
     if status not in STATUS_REVIEW:
         errors.append('Status keputusan wajib dipilih.')
-    if grup not in master['grup']:
+    if (approve or grup) and grup not in [g['nama'] for g in master['grup']]:
         errors.append('Kategori wajib dipilih.')
-    if nama_aplikasi not in [a['nama'] for a in master['aplikasi']]:
+    if (approve or nama_aplikasi) and nama_aplikasi not in [a['nama'] for a in master['aplikasi']]:
         errors.append('Nama aplikasi wajib dipilih.')
-    if jenis not in getJenisAplikasi():
+    if (approve or jenis) and jenis not in getJenisAplikasi():
         errors.append('Jenis aplikasi tidak valid.')
-    if pic not in [p['nama'] for p in getPicFis()]:
+    if (approve or pic) and pic not in [p['nama'] for p in getPicFis()]:
         errors.append('PIC FIS tidak valid.')
-    if status in ('HOLD', 'REJECT') and not catatan:
-        errors.append('Catatan wajib diisi untuk keputusan Hold atau Tolak.')
+    if ubah_teks and not nama_system:
+        errors.append('Nama sistem / pengajuan wajib diisi.')
+    if countWords(nama_system) > 75:
+        errors.append('Nama sistem / pengajuan maksimal 75 kata.')
+    if countWords(deskripsi) > 255:
+        errors.append('Deskripsi maksimal 255 kata.')
+    if status == 'REVISI' and not catatan:
+        errors.append('Catatan wajib diisi untuk Revisi agar pengusul tahu apa yang harus diperbaiki.')
     if len(catatan) > 2000:
         errors.append('Catatan maksimal 2000 karakter.')
     if len(pic_it) > 50 or len(programmer) > 50:
@@ -555,9 +555,10 @@ def SimpanReview(form, idUser):
 
     return SimpanReview_model({
         'no': no, 'status': status, 'catatan': catatan or None,
-        'jenis': jenis, 'grup': grup, 'pic': pic, 'nikUser': idUser,
+        'jenis': jenis or None, 'grup': grup or None, 'pic': pic or None, 'nikUser': idUser,
         'picIt': pic_it or None, 'programmer': programmer or None,
-        'kapasitas': kapasitas, 'jenisProject': jenis_project, 'namaAplikasi': nama_aplikasi,
+        'kapasitas': kapasitas, 'jenisProject': jenis_project or None, 'namaAplikasi': nama_aplikasi or None,
+        'ubahTeks': ubah_teks, 'namaSystem': nama_system, 'deskripsi': deskripsi or None,
     })
 
 
@@ -590,8 +591,9 @@ def getPengusulProfile(nik):
         return {'status': False, 'message': 'Failed to retrieve data'}
 
 
-def getDraftPengajuan(nik):
-    data = getDraftPengajuan_model({'nik': nik})
+def getDraftPengajuan(nik, revisi=False):
+    # revisi=True ikut mengambil pengajuan berstatus REVISI (dipakai saat kirim ulang)
+    data = getDraftPengajuan_model({'nik': nik, 'revisi': revisi})
     if not data.get('status'):
         Log.error("getDraftPengajuan: " + str(data.get('msg') or data.get('message')))
         return []
@@ -608,7 +610,7 @@ def getDraftPengajuan(nik):
         item['dokumen'] = ''
         hasil.append(item)
 
-    files = getDraftFiles_model({'nik': nik})
+    files = getDraftFiles_model({'nik': nik, 'revisi': revisi})
     if not files.get('status'):
         Log.error("getDraftPengajuan files: " + str(files.get('msg') or files.get('message')))
         return []
@@ -643,6 +645,7 @@ def getMonitoringPengajuan(nik):
     )
     status_map = {
         'APPROVE': 'APPROVED',
+        'REVISI': 'REVISI',
         'HOLD': 'HOLD',
         'REJECT': 'REJECTED',
     }
@@ -806,7 +809,7 @@ def kirimDraftPengajuan(no, nik):
         no = int(no)
     except (TypeError, ValueError):
         return {'status': 'error', 'message': 'ID draft tidak valid.', 'title': 'Gagal'}
-    draft = next((item for item in getDraftPengajuan(nik) if item['no'] == no), None)
+    draft = next((item for item in getDraftPengajuan(nik, revisi=True) if item['no'] == no), None)
     if not draft:
         return {'status': 'error', 'message': 'Draft tidak ditemukan.', 'title': 'Gagal'}
     if draft.get('prioritas') is not None and draft['prioritas'] > 0:

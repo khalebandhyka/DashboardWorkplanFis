@@ -22,7 +22,7 @@ PRIORITY_CONFLICT_SQL = """select exists (
           %(no)s::numeric is not null
           and id=%(no)s::numeric
           and nik_pengusul=%(nik)s
-          and status_review='DRAFT'
+          and status_review in ('DRAFT', 'REVISI')
       )
 )"""
 
@@ -348,7 +348,8 @@ def getDraftPengajuan_model(param):
                         prioritas_user, tgl_input, nik_pengusul, dept_pengaju,
                         keterangan, NULL::text as nm_file_upload
                  from public.penampung_pengajuan
-                 where status_review='DRAFT' and status_sinkronisasi='BELUM'
+                 where (status_review='DRAFT' or (%(revisi)s and status_review='REVISI'))
+                   and status_sinkronisasi='BELUM'
                    and nik_pengusul=%(nik)s
                  order by id desc"""
         data = conn.selectData(sql, param)
@@ -391,7 +392,8 @@ def getDraftFiles_model(param):
                  from public.penampung_pengajuan_file
                  where pengajuan_id in (
                      select id from public.penampung_pengajuan
-                     where status_review='DRAFT' and status_sinkronisasi='BELUM'
+                     where (status_review='DRAFT' or (%(revisi)s and status_review='REVISI'))
+                       and status_sinkronisasi='BELUM'
                        and nik_pengusul=%(nik)s
                  )
                  order by pengajuan_id, kategori"""
@@ -463,7 +465,7 @@ def simpanDraftPengajuan_model(param):
                          where exists (
                              select 1 from public.penampung_pengajuan
                              where id=%(no)s and nik_pengusul=%(nik)s and no_faktur is null
-                               and status_review in ('DRAFT', 'REJECT')
+                               and status_review in ('DRAFT', 'REVISI')
                                and status_sinkronisasi='BELUM'
                          )
                          on conflict (tahun)
@@ -480,12 +482,12 @@ def simpanDraftPengajuan_model(param):
                                      '/SD/MUI-FIS/SZ01/' || tahun::text
                               from next_faktur)
                          ),
-                         status_review='DRAFT', catatan_review=NULL, u_review=NULL, tgl_review=NULL,
+                         -- Revisi tetap berstatus REVISI (catatan reviewer dipertahankan) sampai dikirim ulang
                          tgl_input=coalesce(tgl_input, now()), tgl_update=now(), u_update=%(nik)s
                      where id=%(no)s and nik_pengusul=%(nik)s
-                       and status_review in ('DRAFT', 'REJECT')
+                       and status_review in ('DRAFT', 'REVISI')
                        and status_sinkronisasi='BELUM'
-                     returning id, no_faktur"""
+                     returning id, no_faktur, status_review"""
         else:
             sql = """with next_faktur as (
                          insert into public.fis_workplan_faktur_seq (tahun, nomor_terakhir)
@@ -503,7 +505,7 @@ def simpanDraftPengajuan_model(param):
                             lpad(nomor_terakhir::text, 4, '0') || '/SD/MUI-FIS/SZ01/' || tahun::text,
                             'DRAFT', now(), now(), %(nik)s
                      from next_faktur
-                     returning id, no_faktur"""
+                     returning id, no_faktur, status_review"""
         data = conn.selectData(sql, param)
         if not data.get('status'):
             conn.close()
@@ -517,6 +519,7 @@ def simpanDraftPengajuan_model(param):
             }
         pengajuan_id = data['data'][0][0]
         no_faktur = data['data'][0][1]
+        is_revisi = data['data'][0][2] == 'REVISI'
 
         for category, uploaded_file in (param.get('files') or {}).items():
             file_param = {
@@ -549,8 +552,10 @@ def simpanDraftPengajuan_model(param):
         conn.close()
         return {
             'status': 'success',
-            'message': 'Draft berhasil disimpan.',
+            'message': ('Perubahan revisi disimpan. Klik Kirim Revisi jika sudah lengkap.'
+                        if is_revisi else 'Draft berhasil disimpan.'),
             'title': 'Berhasil',
+            'revisi': is_revisi,
             'no': int(pengajuan_id),
             'noFaktur': no_faktur,
         }
@@ -566,7 +571,7 @@ def kirimDraftPengajuan_model(param):
                  set status_review='PENDING', tgl_kirim=now(),
                      tgl_update=now(), u_update=%(nik)s
                  where id=%(no)s and nik_pengusul=%(nik)s
-                   and status_review='DRAFT' and status_sinkronisasi='BELUM'
+                   and status_review in ('DRAFT', 'REVISI') and status_sinkronisasi='BELUM'
                  returning id"""
         data = conn.selectData(sql, param)
         if not data.get('status') or not data.get('data'):
@@ -775,8 +780,9 @@ def getMasterKategori_model():
         return {
             'jenis':    conn.selectData("select kd_ktg, nama_ktg from fis_katagori order by nama_ktg", {}),
             'grup':     conn.selectData("""select distinct upper(btrim(af_kategori)) from application_fis
-                                           where coalesce(btrim(af_kategori), '') <> ''""", {}),
-            'aplikasi': conn.selectData("select af_code, af_name, af_kategori from application_fis order by af_name", {}),
+                                           where coalesce(btrim(af_kategori), '') <> '' order by 1""", {}),
+            'aplikasi': conn.selectData("""select af_code, af_name from application_fis
+                                           where coalesce(btrim(af_name), '') <> '' order by af_name""", {}),
         }
     except Exception as e:
         Log.error(message="Error Master Kategori : " + str(e))
@@ -786,6 +792,8 @@ def getMasterKategori_model():
 
 
 # Tiap query mengembalikan baris hanya jika berhasil; 0 baris = nama kembar / data tidak ada.
+# application_fis menampung 2 daftar yang tidak berhubungan: af_name (Nama Aplikasi) dan af_kategori (Kategori).
+# Tambah = baris baru yang hanya mengisi kolomnya; hapus = kosongkan selnya, baris yang jadi kosong total dibuang.
 # shortcut: kode baru = max + 1 (tabel lama tanpa sequence), dua admin menambah bersamaan bisa bentrok; pakai sequence jika halaman ini ramai.
 MASTER_KATEGORI_SQL = {
     ('jenis', 'insert'): """insert into fis_katagori (kd_ktg, nama_ktg)
@@ -793,33 +801,42 @@ MASTER_KATEGORI_SQL = {
         where not exists (select 1 from fis_katagori where upper(btrim(nama_ktg)) = %(nama)s)
         returning kd_ktg""",
     ('jenis', 'delete'): "delete from fis_katagori where kd_ktg = %(id)s returning kd_ktg",
+    ('grup', 'insert'): """insert into application_fis (af_code, af_name, af_kategori)
+        select (select coalesce(max(af_code), 0) + 1 from application_fis), null, %(nama)s
+        where not exists (select 1 from application_fis where upper(btrim(af_kategori)) = %(nama)s)
+        returning af_kategori""",
+    ('grup', 'delete'): """with u as (
+            update application_fis set af_kategori = null
+            where upper(btrim(af_kategori)) = %(id)s returning af_code, af_name),
+        d as (delete from application_fis where af_code in (select af_code from u where coalesce(btrim(af_name), '') = ''))
+        select af_code from u""",
     ('aplikasi', 'insert'): """insert into application_fis (af_code, af_name, af_kategori)
-        select (select coalesce(max(af_code), 0) + 1 from application_fis), %(nama)s, %(kategori)s
+        select (select coalesce(max(af_code), 0) + 1 from application_fis), %(nama)s, null
         where not exists (select 1 from application_fis where upper(btrim(af_name)) = %(nama)s)
         returning af_code""",
-    ('aplikasi', 'update'): """update application_fis set af_name = %(nama)s, af_kategori = %(kategori)s
-        where af_code = %(id)s
-          and not exists (select 1 from application_fis where upper(btrim(af_name)) = %(nama)s and af_code <> %(id)s)
-        returning af_code""",
-    ('aplikasi', 'delete'): "delete from application_fis where af_code = %(id)s returning af_code",
+    ('aplikasi', 'delete'): """with u as (
+            update application_fis set af_name = null
+            where af_code = %(id)s returning af_code, af_kategori),
+        d as (delete from application_fis where af_code in (select af_code from u where coalesce(btrim(af_kategori), '') = ''))
+        select af_code from u""",
 }
 
 
 def MasterKategori_model(tipe, aksi, param):
-    """'ok' jika satu baris berubah dan di-commit, 'none' jika tidak ada yang berubah, 'error' jika query gagal."""
+    """('ok', id) jika berubah dan di-commit, ('none', None) jika tidak ada yang berubah, ('error', None) jika query gagal."""
     conn = DatabasePG(globalVar.DB_APL)
     try:
         res = conn.selectData(MASTER_KATEGORI_SQL[(tipe, aksi)], param)
         if not res['status']:
             Log.error(message="Master Kategori %s %s: %s" % (tipe, aksi, res.get('errormsg')))
-            return 'error'
+            return 'error', None
         if not res['data']:
-            return 'none'
+            return 'none', None
         conn.forCommit()
-        return 'ok'
+        return 'ok', res['data'][0][0]
     except Exception as e:
         Log.error(message="Master Kategori %s %s: %s" % (tipe, aksi, e))
-        return 'error'
+        return 'error', None
     finally:
         conn.close()
 
@@ -832,6 +849,8 @@ def SimpanReview_model(param):
                      kategori_grup=%(grup)s, pic_fis=%(pic)s, pic_it=%(picIt)s,
                      programmer=%(programmer)s, kapasitas_modul=%(kapasitas)s,
                      jenis_project=%(jenisProject)s, nama_aplikasi=%(namaAplikasi)s,
+                     deskripsi=CASE WHEN %(ubahTeks)s THEN %(namaSystem)s ELSE deskripsi END,
+                     keterangan=CASE WHEN %(ubahTeks)s THEN %(deskripsi)s ELSE keterangan END,
                      u_review=%(nikUser)s, tgl_review=now(),
                      tgl_update=now(), u_update=%(nikUser)s
                  WHERE id=%(no)s AND status_sinkronisasi='BELUM'

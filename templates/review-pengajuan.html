@@ -11,9 +11,9 @@
   .rv-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
 
   /* Kartu ringkasan status */
-  .rv-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
-  /* Layar sempit: Total selebar baris, 4 status di bawahnya (tanpa sel yatim) */
-  @media (max-width: 991.98px) { .rv-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rv-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+  /* Layar sempit: Total selebar baris, 5 status di bawahnya (tanpa sel yatim) */
+  @media (max-width: 991.98px) { .rv-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
                                  .rv-stat.rv-c-ALL { grid-column: 1 / -1; } }
   @media (max-width: 575.98px) { .rv-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; } }
   .rv-stat { position: relative; overflow: hidden; display: block; width: 100%; padding: .85rem 1.1rem; text-align: left;
@@ -32,6 +32,7 @@
   .rv-c-ALL     { --c: #17a2b8; --bg: #e8f6f8; --ink: #0c5f6c; }
   .rv-c-PENDING { --c: #6c757d; --bg: #f1f3f5; --ink: #495057; }
   .rv-c-APPROVE { --c: #28a745; --bg: #e9f6ec; --ink: #1d6b2f; }
+  .rv-c-REVISI  { --c: #6f42c1; --bg: #f1ebfa; --ink: #59359a; }
   .rv-c-HOLD    { --c: #d39e00; --bg: #fff6dc; --ink: #7a5a00; }
   .rv-c-REJECT  { --c: #dc3545; --bg: #fcebec; --ink: #a71d2a; }
 
@@ -79,6 +80,8 @@
   .rv-app-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
                  white-space: pre-line; font-weight: 500; line-height: 1.35; }
 
+  /* Pending yang pernah direview = dikirim ulang setelah Revisi */
+  .rv-resubmit { display: block; margin-top: .2rem; font-size: .72rem; color: var(--muted); white-space: nowrap; }
   .rv-badge { display: inline-block; min-width: 72px; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem;
               font-weight: 600; text-align: center; background: var(--bg); color: var(--ink); }
 
@@ -126,6 +129,19 @@
                   color: #0056b3; }
   .rv-desc-more:hover { text-decoration: underline; }
   .rv-desc-more:focus-visible { outline: 2px solid #80bdff; outline-offset: 2px; }
+  /* Ubah nama & deskripsi: tautan kecil di header; editor menggantikan judul di tempat yang sama */
+  .rv-mh { flex: 1; }
+  /* Aksi header di kanan atas: [Ubah] [×], sejajar baris eyebrow */
+  .rv-mh-actions { display: flex; align-items: center; gap: .5rem; margin-left: 1rem; flex-shrink: 0; }
+  .rv-modal .rv-mh-actions .close { margin: 0; padding: .25rem .4rem; }
+  .rv-edit-btn { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .65rem; font-size: .8125rem;
+                 font-weight: 500; color: var(--text); background: #fff; border: 1px solid #ced4da; border-radius: 4px; }
+  .rv-edit-btn .fas { font-size: .7rem; color: var(--muted); }
+  .rv-edit-btn:hover { background: var(--soft); border-color: #adb5bd; }
+  .rv-edit-btn:focus-visible { outline: 2px solid #80bdff; outline-offset: 2px; }
+  .rv-editor { display: grid; gap: .75rem; margin-top: .5rem; max-width: 640px; }
+  .rv-editor .form-group { margin: 0; }
+  .rv-editor-foot { display: flex; justify-content: space-between; gap: 1rem; }
   .rv-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 0; }
   @media (max-width: 767.98px) { .rv-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .rv-meta dt { font-size: .75rem; font-weight: 400; color: var(--muted); margin-bottom: .1rem; }
@@ -152,7 +168,8 @@
   .rv-num { font-variant-numeric: tabular-nums; }
 
   /* Keputusan: radio card dengan akibatnya tertulis, bukan tombol ikon */
-  .rv-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+  .rv-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+  @media (max-width: 767.98px) { .rv-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 575.98px) { .rv-choices { grid-template-columns: 1fr; } }
   .rv-choice { position: relative; margin: 0; cursor: pointer; }
   .rv-choice input { position: absolute; top: .9rem; left: .85rem; margin: 0; accent-color: var(--c); }
@@ -179,6 +196,7 @@
       ('ALL', 'Total Pengajuan'),
       ('PENDING', 'Menunggu Review'),
       ('APPROVE', 'Disetujui'),
+      ('REVISI', 'Perlu Revisi'),
       ('HOLD', 'Hold'),
       ('REJECT', 'Ditolak')] %}
     <button type="button" class="rv-stat rv-c-{{ key }} {% if key == 'ALL' %}active{% endif %}" data-filter="{{ key }}"
@@ -277,8 +295,26 @@
             <p class="rv-desc-text" id="rv-m-desc"></p>
             <button type="button" class="rv-desc-more" id="rv-m-desc-more" aria-controls="rv-m-desc" aria-expanded="false" hidden>Tampilkan semua</button>
           </div>
+          <div class="rv-editor" id="rv-m-editor" hidden>
+            <div class="form-group">
+              <label for="rv-e-judul">Nama Sistem / Pengajuan <span class="text-danger" aria-hidden="true">*</span></label>
+              <input type="text" class="form-control" id="rv-e-judul" autocomplete="off">
+              <span class="rv-hint rv-num text-right"><span id="rv-e-judul-count">0</span>/75 kata</span>
+            </div>
+            <div class="form-group">
+              <label for="rv-e-desc">Deskripsi <span class="rv-opt">(opsional)</span></label>
+              <textarea class="form-control" id="rv-e-desc" rows="4"></textarea>
+              <div class="rv-editor-foot">
+                <span class="rv-hint">Tersimpan bersama keputusan. <button type="button" class="rv-desc-more" id="rv-e-cancel">Batalkan perubahan</button></span>
+                <span class="rv-hint rv-num"><span id="rv-e-desc-count">0</span>/255 kata</span>
+              </div>
+            </div>
+          </div>
         </div>
-        <button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
+        <div class="rv-mh-actions">
+          <button type="button" class="rv-edit-btn" id="rv-m-edit" title="Ubah nama sistem dan deskripsi pengajuan" aria-label="Ubah nama sistem dan deskripsi pengajuan"><i class="fas fa-pen" aria-hidden="true"></i>Ubah</button>
+          <button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
+        </div>
       </div>
 
       <div class="modal-body">
@@ -308,6 +344,10 @@
                 <input type="radio" name="status" value="APPROVE">
                 <span class="rv-choice-box"><b>Setujui</b><small>Lanjut ke pengembangan</small></span>
               </label>
+              <label class="rv-choice rv-c-REVISI">
+                <input type="radio" name="status" value="REVISI">
+                <span class="rv-choice-box"><b>Revisi</b><small>Dikembalikan ke pengusul untuk dilengkapi</small></span>
+              </label>
               <label class="rv-choice rv-c-HOLD">
                 <input type="radio" name="status" value="HOLD">
                 <span class="rv-choice-box"><b>Hold</b><small>Ditunda, perlu tindak lanjut</small></span>
@@ -318,10 +358,10 @@
               </label>
             </div>
             <div class="form-group rv-full">
-              <label for="rv-catatan">Catatan <span class="text-danger" aria-hidden="true">*</span></label>
-              <textarea class="form-control" id="rv-catatan" rows="3" required maxlength="2000" aria-describedby="rv-catatan-note"></textarea>
+              <label for="rv-catatan">Catatan <span class="text-danger" id="rv-catatan-req" aria-hidden="true" hidden>*</span></label>
+              <textarea class="form-control" id="rv-catatan" rows="3" maxlength="2000" aria-describedby="rv-catatan-note"></textarea>
               <div class="d-flex justify-content-between">
-                <span class="rv-hint" id="rv-catatan-note">Alasan keputusan atau instruksi untuk tim/pengusul.</span>
+                <span class="rv-hint" id="rv-catatan-note">Alasan keputusan atau instruksi untuk tim/pengusul. Wajib untuk Revisi: tulis apa yang harus dilengkapi.</span>
                 <span class="rv-hint rv-num ml-3"><span id="rv-catatan-count">0</span>/2000</span>
               </div>
             </div>
@@ -430,7 +470,7 @@ document.addEventListener('DOMContentLoaded', function () {
   try { var saved = Number(localStorage.getItem(SIZE_KEY)); if ([10, 25, 50].indexOf(saved) !== -1) pageSize = saved; } catch (e) {}
   // Halaman dibaca dari ?page= agar refresh / kembali dari halaman lain tidak balik ke halaman 1
   var urlPage = parseInt(new URLSearchParams(location.search).get('page'), 10);
-  var STATUS_LABEL = { PENDING: 'Pending', APPROVE: 'Disetujui', HOLD: 'Hold', REJECT: 'Ditolak' };
+  var STATUS_LABEL = { PENDING: 'Pending', APPROVE: 'Disetujui', REVISI: 'Revisi', HOLD: 'Hold', REJECT: 'Ditolak' };
   var items = JSON.parse(document.getElementById('rv-data').textContent);
   var byNo = {};
   function searchText(p) {
@@ -492,7 +532,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function renderCounts() {
-    var c = { ALL: 0, PENDING: 0, APPROVE: 0, HOLD: 0, REJECT: 0 };
+    var c = { ALL: 0, PENDING: 0, APPROVE: 0, REVISI: 0, HOLD: 0, REJECT: 0 };
     items.forEach(function (p) { if (matches(p, true)) { c.ALL++; c[p.status]++; } });
     Object.keys(c).forEach(function (k) { document.querySelector('[data-count="' + k + '"]').textContent = c[k]; });
   }
@@ -557,6 +597,7 @@ document.addEventListener('DOMContentLoaded', function () {
       tr.appendChild(cell('text-right', p.prioritas));
       var st = node('td', 'text-center');
       st.appendChild(node('span', 'rv-badge rv-c-' + p.status, STATUS_LABEL[p.status]));
+      if (p.status === 'PENDING' && p.tglReview) st.appendChild(node('span', 'rv-resubmit', 'Hasil revisi'));
       tr.appendChild(st);
 
       var act = node('td', 'text-center');
@@ -648,10 +689,14 @@ document.addEventListener('DOMContentLoaded', function () {
   function setText(id, val) { document.getElementById(id).textContent = orDash(val); }
   function selectedStatus() { var r = form.querySelector('input[name="status"]:checked'); return r ? r.value : ''; }
   function showError(msg) { errorBox.textContent = msg; errorBox.hidden = !msg; }
-  // Hold/Tolak: cukup catatan; field klasifikasi jadi opsional (wajib hanya untuk Setujui)
+  // Revisi/Hold/Tolak: field klasifikasi jadi opsional (wajib hanya untuk Setujui)
   var approveOnly = [f.jenis, f.grup, f.nama, f.pic, f.jproject, f.kapasitas];
   function updateRules() {
-    var opt = selectedStatus() === 'HOLD' || selectedStatus() === 'REJECT';
+    var opt = ['REVISI', 'HOLD', 'REJECT'].indexOf(selectedStatus()) !== -1;
+    // Revisi tanpa catatan tidak berguna: pengusul harus tahu apa yang diperbaiki
+    var needNote = selectedStatus() === 'REVISI';
+    document.getElementById('rv-catatan-req').hidden = !needNote;
+    if (!needNote) markInvalid(f.catatan, false);
     form.querySelectorAll('.rv-opt-approve').forEach(function (s) { s.hidden = !opt; });
     form.querySelectorAll('.rv-req-approve').forEach(function (s) { s.hidden = opt; });
     if (opt) approveOnly.forEach(function (n) { if (n !== f.kapasitas || !n.value) markInvalid(n, false); });
@@ -679,6 +724,36 @@ document.addEventListener('DOMContentLoaded', function () {
     descMore.textContent = open ? 'Tampilkan lebih sedikit' : 'Tampilkan semua';
   });
 
+  // ---------- Ubah nama sistem & deskripsi pengajuan ----------
+  // Hanya dikirim ke server kalau editor dibuka; tanpa itu data pengusul tidak disentuh
+  var ed = { box: document.getElementById('rv-m-editor'), btn: document.getElementById('rv-m-edit'),
+             judul: document.getElementById('rv-e-judul'), desc: document.getElementById('rv-e-desc'),
+             title: document.getElementById('rv-modal-title'), descWrap: document.getElementById('rv-m-desc-wrap'),
+             orig: { judul: '', desc: '' } };
+  function countWords(v) { v = (v || '').trim(); return v ? v.split(/\s+/).length : 0; }
+  function updateWordCount() {
+    document.getElementById('rv-e-judul-count').textContent = countWords(ed.judul.value);
+    document.getElementById('rv-e-desc-count').textContent = countWords(ed.desc.value);
+  }
+  function isEditing() { return !ed.box.hidden; }
+  function setEditing(on) {
+    ed.box.hidden = !on;
+    ed.btn.hidden = on;
+    ed.title.hidden = on;
+    ed.descWrap.hidden = on || !descEl.textContent;
+    if (!on) {
+      ed.judul.value = ed.orig.judul;
+      ed.desc.value = ed.orig.desc;
+      markInvalid(ed.judul, false); markInvalid(ed.desc, false);
+    }
+    updateWordCount();
+  }
+  ed.btn.addEventListener('click', function () { setEditing(true); ed.judul.focus(); });
+  document.getElementById('rv-e-cancel').addEventListener('click', function () { setEditing(false); ed.btn.focus(); });
+  [ed.judul, ed.desc].forEach(function (n) {
+    n.addEventListener('input', function () { updateWordCount(); markInvalid(n, false); });
+  });
+
   // Bootstrap 4 tidak mengembalikan fokus ke tombol pembuka; baris bisa sudah dirender ulang
   var openerNo = null;
   $('#rv-modal').on('hidden.bs.modal', function () {
@@ -698,7 +773,8 @@ document.addEventListener('DOMContentLoaded', function () {
     setText('rv-modal-title', lines[0]);
     var desc = [lines.slice(1).join('\n').trim(), (current.keterangan || '').trim()].filter(Boolean).join('\n\n');
     descEl.textContent = desc;
-    document.getElementById('rv-m-desc-wrap').hidden = !desc;
+    ed.orig = { judul: lines[0], desc: desc };
+    setEditing(false);
     descEl.classList.add('is-clamped');
     descMore.hidden = true;
     descMore.setAttribute('aria-expanded', 'false');
@@ -742,11 +818,16 @@ document.addEventListener('DOMContentLoaded', function () {
                     picIt: f.picIt.value.trim(), programmer: f.programmer.value.trim(),
                     kapasitas: f.kapasitas.value.trim(), jenisProject: f.jproject.value };
     var kap = Number(payload.kapasitas);
+    var editing = isEditing();
+    if (editing) { payload.namaSystem = ed.judul.value.trim(); payload.deskripsi = ed.desc.value.trim(); }
     // Tandai tiap field yang kosong/salah di tempatnya, lalu fokus ke yang pertama
     var approve = payload.status === 'APPROVE';
     var checks = [
+      [editing && !payload.namaSystem, 'Nama Sistem / Pengajuan', ed.judul, ed.judul],
+      [editing && countWords(payload.namaSystem) > 75, 'Nama Sistem / Pengajuan (maks. 75 kata)', ed.judul, ed.judul],
+      [editing && countWords(payload.deskripsi) > 255, 'Deskripsi (maks. 255 kata)', ed.desc, ed.desc],
       [!payload.status, 'Keputusan', choices, form.querySelector('input[name="status"]')],
-      [!payload.catatan, 'Catatan', f.catatan, f.catatan],
+      [payload.status === 'REVISI' && !payload.catatan, 'Catatan (wajib untuk Revisi)', f.catatan, f.catatan],
       [approve && !payload.jenisAplikasi, 'Jenis Aplikasi', f.jenis, f.jenis],
       [approve && !payload.kategoriGrup, 'Kategori', f.grup, f.grup],
       [approve && !payload.namaAplikasi, 'Nama Aplikasi', f.nama, f.nama],
@@ -781,6 +862,7 @@ document.addEventListener('DOMContentLoaded', function () {
         current.programmer = payload.programmer;
         current.kapasitas = payload.kapasitas === '' ? null : kap;
         current.jenisProject = payload.jenisProject;
+        if (editing) { current.deskripsi = payload.namaSystem; current.keterangan = payload.deskripsi || null; }
         addSuggestion('picIt', payload.picIt);
         addSuggestion('programmer', payload.programmer);
         current.tglReview = res.tglReview;
