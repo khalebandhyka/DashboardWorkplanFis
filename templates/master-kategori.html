@@ -3,167 +3,142 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/sweetalert2.min.css') }}">
 <script src="{{ url_for('static', filename='js/sweetalert2.min.js') }}" defer></script>
 <style>
-  /* Gaya sama dengan Master Role / Master User (kelas dm-*) */
-  .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; color: var(--text); }
-  .dm-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
-  .dm-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
-  .dm-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
-  .dm-tabs { padding: 0 1.25rem; border-bottom: 1px solid var(--line); }
-  .dm-tabs .nav-link { padding: .85rem 0; margin-right: 1.75rem; margin-bottom: -1px; border-bottom: 2px solid transparent;
-                       color: var(--muted); font-size: .9rem; font-weight: 500; }
-  .dm-tabs .nav-link:hover { color: var(--text); }
-  .dm-tabs .nav-link.active { color: var(--text); font-weight: 600; border-bottom-color: #007bff; }
-  .dm-count { display: inline-block; margin-left: .35rem; padding: 0 .45rem; border-radius: 999px; background: var(--line-soft);
-              color: var(--muted); font-size: .75rem; font-weight: 600; }
-  .dm-desc { margin: 0; padding: .75rem 1.25rem 0; color: var(--muted); font-size: .8rem; }
-  .dm-filters { display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem 1.25rem; border-bottom: 1px solid var(--line); }
-  .dm-filters .form-control { height: 34px; font-size: .85rem; border-color: var(--line); }
-  .dm-search { position: relative; flex: 1 1 260px; }
-  .dm-search .fas { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: #adb5bd; font-size: .8rem; }
-  .dm-search input { padding-left: 2rem; }
-  .dm-btn { height: 34px; font-size: .85rem; }
-  .dm-wrap { max-height: 65vh; overflow: auto; }
-  .dm-table { width: 100%; margin: 0; font-size: .875rem; border-collapse: separate; border-spacing: 0; }
-  .dm-table th { background: var(--soft); color: var(--muted); font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em;
-                 padding: .6rem .8rem; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: left; position: sticky; top: 0; z-index: 3; }
-  .dm-table td { background: #fff; padding: .6rem .8rem; border-top: 1px solid var(--line-soft); vertical-align: middle; }
-  .dm-table tbody tr:first-child td { border-top: 0; }
-  .dm-table tbody tr:hover td { background: #fafbfc; }
-  .dm-table .dm-no { width: 56px; text-align: center; color: #adb5bd; }
-  .dm-name { font-weight: 500; }
-  .dm-table .dm-act { width: 110px; text-align: center; white-space: nowrap; }
-  .dm-act .btn { padding: .15rem .5rem; font-size: .8rem; }
-  .dm-empty { text-align: center; color: var(--muted); padding: 3rem 1rem; }
+  /* Palet & garis sama dengan halaman master lain (data-master / master-role) */
+  .mk { --line: #e3e6ea; --rule: #eef0f2; --muted: #5f6368; --text: #212529; --soft: #f4f5f7; color: var(--text); }
+  .mk-head { margin-bottom: 1rem; }
+  .mk-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
+  .mk-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
+
+  /* Satu kartu, dibagi per baris: label di kiri, isi di kanan. Semua baris berbagi tepi kiri yang sama */
+  .mk-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .mk-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem 2rem; padding: 1.25rem 1.5rem; }
+  .mk-row + .mk-row { border-top: 1px solid var(--rule); }
+  .mk-row h2 { font-size: .95rem; font-weight: 600; margin: 0; line-height: 1.4; }
+  .mk-meta { display: block; margin-top: .15rem; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  @media (max-width: 767.98px) { .mk-row { grid-template-columns: 1fr; gap: .75rem; padding: 1rem; } }
+
+  /* Form tambah: daftar tujuan, nilai, Tambah dalam satu baris */
+  .mk-add { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .mk-seg { display: inline-flex; flex: none; padding: 3px; background: var(--soft); border-radius: 6px; }
+  .mk-seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .mk-seg label { display: flex; align-items: center; margin: 0; padding: 0 .8rem; height: 30px; border-radius: 4px;
+                  font-size: .85rem; font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap;
+                  transition: background-color .15s ease, color .15s ease; }
+  .mk-seg label:hover { color: var(--text); }
+  .mk-seg input:checked + label { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+  .mk-seg input:focus-visible + label { outline: 2px solid #80bdff; outline-offset: 1px; }
+  .mk-add .form-control { flex: 1 1 220px; min-width: 0; height: 36px; font-size: .875rem; border-color: #d1d5db; border-radius: 6px; }
+  .mk-add .btn { flex: none; height: 36px; padding: 0 1.1rem; font-size: .875rem; font-weight: 500; border-radius: 6px; }
+  /* Biru Bootstrap #007bff hanya 4:1 dengan teks putih; satu tingkat lebih gelap lolos 4.5:1 */
+  .mk-add .btn-primary { background-color: #0062cc; border-color: #0062cc; }
+  .mk-add .btn-primary:hover { background-color: #0056b3; border-color: #0056b3; }
+  .mk-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; margin-top: .5rem; font-size: .8rem; }
+  .mk-hint { color: var(--muted); }
+  .mk-status { font-weight: 500; }
+  .mk-status.is-ok { color: #1e7e34; }
+  .mk-status.is-error { color: #c82333; }
+
+  /* Isi tiap daftar sebagai chip yang mengalir; × menghapus */
+  .mk-chips { display: flex; flex-wrap: wrap; align-content: flex-start; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+  .mk-chip { display: inline-flex; align-items: center; gap: .15rem; max-width: 100%; height: 30px; padding: 0 .2rem 0 .7rem;
+             background: var(--soft); border: 1px solid transparent; border-radius: 6px; font-size: .825rem; font-weight: 500;
+             transition: border-color .15s ease; }
+  .mk-chip:hover { border-color: var(--line); }
+  .mk-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mk-del { flex: none; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
+            border: 0; border-radius: 4px; background: none; color: #8a9097; font-size: .7rem;
+            transition: color .15s ease, background-color .15s ease; }
+  .mk-del:hover, .mk-del:focus-visible { color: #c82333; background: #fcebec; }
+  .mk-del:focus-visible { outline: 2px solid #f1aeb5; outline-offset: 0; }
+  /* Chip yang baru ditambahkan disorot sebentar agar langsung ketemu */
+  .mk-chip.is-new { animation: mk-new 1.8s ease-out; }
+  @keyframes mk-new { from { background: #dbe9ff; } to { background: var(--soft); } }
+  @media (prefers-reduced-motion: reduce) { .mk-chip.is-new { animation: none; } }
+  .mk-empty { margin: 0; padding-top: .3rem; font-size: .85rem; color: var(--muted); }
 </style>
 
-{% set tabs = [
-  ('jenis',    'Jenis Aplikasi', 'Pilihan Jenis Aplikasi di form Review Pengajuan.'),
-  ('aplikasi', 'Nama Aplikasi',  'Pilihan Nama Aplikasi di form Review Pengajuan. Kategori aplikasi juga menjadi pilihan Kategori di form review (DIVISIONAL, MSM, APLIKASI CORE selalu tersedia).'),
-] %}
+{% set daftar = [('jenis', 'Jenis Aplikasi'), ('grup', 'Kategori'), ('aplikasi', 'Nama Aplikasi')] %}
 
-<div class="container-fluid pt-3 pb-4 dm">
-  <div class="dm-head mb-3">
+<div class="container-fluid pt-3 pb-4 mk">
+  <div class="mk-head">
     <h1>Master Kategori</h1>
-    <p>Daftar Jenis Aplikasi dan Nama Aplikasi (beserta kategorinya) yang dipakai pada form Review Pengajuan.</p>
+    <p>Pilihan Jenis Aplikasi, Kategori, dan Nama Aplikasi pada form Review Pengajuan.</p>
   </div>
 
-  <div class="dm-card">
-    <ul class="nav dm-tabs" role="tablist">
-      {% for key, label, desc in tabs %}
-      <li class="nav-item">
-        <a class="nav-link{% if loop.first %} active{% endif %}" id="tab-{{ key }}" data-toggle="tab" href="#mk-{{ key }}" role="tab"
-           aria-controls="mk-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ label }}<span class="dm-count">{{ master[key]|length }}</span></a>
-      </li>
-      {% endfor %}
-    </ul>
-
-    <div class="tab-content">
-      {% for key, label, desc in tabs %}
-      <div class="tab-pane{% if loop.first %} show active{% endif %}" id="mk-{{ key }}" role="tabpanel" aria-labelledby="tab-{{ key }}" data-tipe="{{ key }}">
-        <p class="dm-desc">{{ desc }}</p>
-        <div class="dm-filters">
-          <div class="dm-search">
-            <i class="fas fa-search" aria-hidden="true"></i>
-            <input type="search" class="form-control mk-q" placeholder="Cari {{ label|lower }}..." aria-label="Cari {{ label|lower }}">
-          </div>
-          <button type="button" class="btn btn-success dm-btn mk-add"><i class="fas fa-plus mr-1" aria-hidden="true"></i>Tambah {{ label }}</button>
-        </div>
-        <div class="dm-wrap">
-          <table class="dm-table">
-            <thead>
-              <tr>
-                <th class="dm-no">No</th>
-                <th>{{ label }}</th>
-                {% if key == 'aplikasi' %}<th>Kategori</th>{% endif %}
-                <th class="dm-act">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-            {% for r in master[key] %}
-              <tr data-search="{{ (r.nama ~ ' ' ~ (r.kategori or ''))|lower }}">
-                <td class="dm-no"></td>
-                <td class="dm-name">{{ r.nama }}</td>
-                {% if key == 'aplikasi' %}<td>{{ r.kategori or '-' }}</td>{% endif %}
-                <td class="dm-act">
-                  {% if key == 'aplikasi' %}
-                  <button type="button" class="btn btn-outline-secondary mk-edit" data-id="{{ r.id }}" data-nama="{{ r.nama }}"
-                          data-kategori="{{ r.kategori or '' }}" title="Ubah" aria-label="Ubah {{ r.nama }}"><i class="fas fa-edit"></i></button>
-                  {% endif %}
-                  <button type="button" class="btn btn-outline-danger mk-del" data-id="{{ r.id }}" data-nama="{{ r.nama }}"
-                          title="Hapus" aria-label="Hapus {{ r.nama }}"><i class="fas fa-trash"></i></button>
-                </td>
-              </tr>
+  <div class="mk-card">
+    <form class="mk-row" id="mk-form" novalidate>
+      <h2 id="mk-add-title">Tambah pilihan</h2>
+      <div>
+        <div class="mk-add">
+          <div class="mk-seg" role="radiogroup" aria-labelledby="mk-add-title">
+            {% for key, label in daftar %}
+            <input type="radio" name="tipe" id="mk-t-{{ key }}" value="{{ key }}"{% if loop.first %} checked{% endif %}>
+            <label for="mk-t-{{ key }}">{{ label }}</label>
             {% endfor %}
-            </tbody>
-          </table>
-          <div class="dm-empty" hidden></div>
+          </div>
+          <input type="text" class="form-control" id="mk-nama" autocomplete="off" aria-label="Nilai baru" aria-describedby="mk-hint mk-status">
+          <button type="submit" class="btn btn-primary" id="mk-save">Tambah</button>
         </div>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-</div>
-
-<div class="modal fade" id="mk-modal" tabindex="-1" role="dialog" aria-labelledby="mk-modal-title" aria-hidden="true">
-  <div class="modal-dialog" role="document">
-    <form class="modal-content" id="mk-form" novalidate>
-      <div class="modal-header">
-        <h5 class="modal-title" id="mk-modal-title"></h5>
-        <button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
-      </div>
-      <div class="modal-body">
-        <div class="alert alert-danger" id="mk-error" role="alert" hidden></div>
-        <div class="form-group">
-          <label for="mk-nama" id="mk-nama-label"></label>
-          <input type="text" class="form-control" id="mk-nama" autocomplete="off" aria-describedby="mk-nama-hint">
-          <small class="form-text text-muted" id="mk-nama-hint">Disimpan dalam huruf besar.</small>
+        <div class="mk-foot">
+          <span class="mk-hint" id="mk-hint"></span>
+          <span class="mk-status" id="mk-status" role="status" aria-live="polite"></span>
         </div>
-        <div class="form-group mb-0" id="mk-kategori-wrap">
-          <label for="mk-kategori">Kategori</label>
-          <input type="text" class="form-control" id="mk-kategori" list="mk-list-kategori" maxlength="{{ kategoriMax }}"
-                 autocomplete="off" aria-describedby="mk-kategori-hint">
-          <datalist id="mk-list-kategori">
-            {% for g in master.grup %}<option value="{{ g }}">{% endfor %}
-          </datalist>
-          <small class="form-text text-muted" id="mk-kategori-hint">Pilih dari daftar, atau ketik kategori baru.</small>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-light" data-dismiss="modal">Batal</button>
-        <button type="submit" class="btn btn-primary" id="mk-save">Simpan</button>
       </div>
     </form>
+
+    {% for key, label in daftar %}
+    <section class="mk-row" aria-labelledby="mk-h-{{ key }}">
+      <div>
+        <h2 id="mk-h-{{ key }}">{{ label }}</h2>
+        <span class="mk-meta" id="mk-n-{{ key }}"></span>
+      </div>
+      <div>
+        <ul class="mk-chips" id="mk-list-{{ key }}" data-tipe="{{ key }}">
+          {% for r in master[key] %}
+          <li class="mk-chip" data-id="{{ r.id }}" data-nama="{{ r.nama }}">
+            <span title="{{ r.nama }}">{{ r.nama }}</span>
+            <button type="button" class="mk-del" aria-label="Hapus {{ r.nama }} dari {{ label }}"><i class="fas fa-times" aria-hidden="true"></i></button>
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="mk-empty" hidden>Belum ada pilihan.</p>
+      </div>
+    </section>
+    {% endfor %}
   </div>
 </div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var MAX = {{ maxLen|tojson }};
-  var LABEL = { jenis: 'Jenis Aplikasi', aplikasi: 'Nama Aplikasi' };
+  var LABEL = { jenis: 'Jenis Aplikasi', grup: 'Kategori', aplikasi: 'Nama Aplikasi' };
   var URL_SIMPAN = {{ url_for('pms_v2.simpanMasterKategori')|tojson }};
   var URL_HAPUS = {{ url_for('pms_v2.hapusMasterKategori')|tojson }};
+  var form = document.getElementById('mk-form'), input = document.getElementById('mk-nama'),
+      saveBtn = document.getElementById('mk-save'), statusEl = document.getElementById('mk-status');
 
-  // Pencarian + nomor urut per tab
-  document.querySelectorAll('.tab-pane').forEach(function (pane) {
-    var rows = pane.querySelectorAll('tbody tr'), q = pane.querySelector('.mk-q'), empty = pane.querySelector('.dm-empty');
-    function apply() {
-      var kw = q.value.trim().toLowerCase(), n = 0;
-      rows.forEach(function (tr) {
-        var ok = !kw || tr.dataset.search.indexOf(kw) > -1;
-        tr.hidden = !ok;
-        if (ok) tr.querySelector('.dm-no').textContent = ++n;
-      });
-      empty.textContent = rows.length ? 'Tidak ada data yang sesuai dengan pencarian.' : 'Belum ada data.';
-      empty.hidden = n > 0;
-    }
-    q.addEventListener('input', apply);
-    apply();
+  function tipe() { return form.querySelector('input[name="tipe"]:checked').value; }
+  function say(msg, ok) { statusEl.textContent = msg; statusEl.className = 'mk-status ' + (ok ? 'is-ok' : 'is-error'); }
+  function syncTipe() {
+    var t = tipe();
+    input.placeholder = LABEL[t] + ' baru';
+    input.setAttribute('aria-label', LABEL[t] + ' baru');
+    input.maxLength = MAX[t];
+    document.getElementById('mk-hint').textContent = 'Disimpan dalam huruf besar, maksimal ' + MAX[t] + ' karakter.';
+  }
+  form.querySelectorAll('input[name="tipe"]').forEach(function (r) {
+    r.addEventListener('change', function () { syncTipe(); say(''); input.focus(); });
   });
+  syncTipe();
 
-  // Tab aktif disimpan di URL (#aplikasi) agar setelah simpan/hapus (reload) tetap di tab yang sama
-  var startTab = location.hash.slice(1);
-  if (LABEL[startTab]) $('#tab-' + startTab).tab('show');
-  $('.dm-tabs a').on('shown.bs.tab', function (e) { history.replaceState(null, '', '#' + e.target.id.slice(4)); });
+  function refresh() {
+    document.querySelectorAll('.mk-chips').forEach(function (list) {
+      var n = list.children.length;
+      document.getElementById('mk-n-' + list.dataset.tipe).textContent = n + ' pilihan';
+      list.nextElementSibling.hidden = n > 0;
+    });
+  }
+  refresh();
 
   function post(url, body) {
     return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -173,68 +148,62 @@ document.addEventListener('DOMContentLoaded', function () {
         });
       });
   }
-  function selesai(res) {
-    Swal.fire({ title: res.title, text: res.message, type: 'success', timer: 1200, showConfirmButton: false })
-      .then(function () { location.reload(); });
+
+  function makeChip(t, id, nama) {
+    var li = document.createElement('li'), span = document.createElement('span'), btn = document.createElement('button');
+    li.className = 'mk-chip'; li.dataset.id = id; li.dataset.nama = nama;
+    span.textContent = nama; span.title = nama;
+    btn.type = 'button'; btn.className = 'mk-del';
+    btn.setAttribute('aria-label', 'Hapus ' + nama + ' dari ' + LABEL[t]);
+    btn.innerHTML = '<i class="fas fa-times" aria-hidden="true"></i>';
+    li.appendChild(span); li.appendChild(btn);
+    return li;
   }
-
-  // ---------- Modal tambah / ubah ----------
-  var form = document.getElementById('mk-form'), nama = document.getElementById('mk-nama'),
-      kategori = document.getElementById('mk-kategori'), errBox = document.getElementById('mk-error'),
-      saveBtn = document.getElementById('mk-save'), state = null;
-  function showErr(msg) { errBox.textContent = msg; errBox.hidden = !msg; }
-
-  function openModal(tipe, btn) {
-    state = { tipe: tipe, id: btn && btn.classList.contains('mk-edit') ? btn.dataset.id : '' };
-    document.getElementById('mk-modal-title').textContent = (state.id ? 'Ubah ' : 'Tambah ') + LABEL[tipe];
-    document.getElementById('mk-nama-label').textContent = LABEL[tipe];
-    nama.maxLength = MAX[tipe];
-    nama.value = state.id ? btn.dataset.nama : '';
-    kategori.value = state.id ? btn.dataset.kategori : '';
-    document.getElementById('mk-kategori-wrap').hidden = tipe !== 'aplikasi';
-    showErr('');
-    $('#mk-modal').modal('show');
-  }
-  $('#mk-modal').on('shown.bs.modal', function () { nama.focus(); });
-
-  document.addEventListener('click', function (e) {
-    var add = e.target.closest('.mk-add'), edit = e.target.closest('.mk-edit'), del = e.target.closest('.mk-del');
-    if (add) openModal(add.closest('.tab-pane').dataset.tipe);
-    if (edit) openModal('aplikasi', edit);
-    if (del) hapus(del);
-  });
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    var body = { tipe: state.tipe, id: state.id, nama: nama.value.trim(), kategori: kategori.value.trim() };
-    if (!body.nama) { showErr(LABEL[state.tipe] + ' wajib diisi.'); nama.focus(); return; }
-    if (state.tipe === 'aplikasi' && !body.kategori) { showErr('Kategori wajib diisi.'); kategori.focus(); return; }
+    var t = tipe(), nama = input.value.trim();
+    if (!nama) { say(LABEL[t] + ' wajib diisi.'); input.focus(); return; }
     saveBtn.disabled = true;
-    post(URL_SIMPAN, body)
+    post(URL_SIMPAN, { tipe: t, nama: nama })
       .then(function (res) {
-        if (res.status !== 'success') { showErr(res.message); return; }
-        $('#mk-modal').modal('hide');
-        selesai(res);
+        if (res.status !== 'success') { say(res.message); return; }
+        var list = document.getElementById('mk-list-' + t), chip = makeChip(t, res.id, res.nama);
+        var after = Array.prototype.filter.call(list.children, function (x) { return x.dataset.nama > res.nama; })[0];
+        list.insertBefore(chip, after || null);
+        chip.classList.add('is-new');
+        input.value = '';
+        refresh();
+        say(res.message, true);
       })
-      .catch(function () { showErr('Tidak dapat terhubung ke server. Coba lagi.'); })
-      .finally(function () { saveBtn.disabled = false; });
+      .catch(function () { say('Tidak dapat terhubung ke server. Coba lagi.'); })
+      .finally(function () { saveBtn.disabled = false; input.focus(); });
   });
 
-  // ---------- Hapus ----------
-  function hapus(btn) {
-    var tipe = btn.closest('.tab-pane').dataset.tipe;
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('.mk-del');
+    if (!btn) return;
+    var chip = btn.closest('.mk-chip'), t = chip.parentNode.dataset.tipe, nama = chip.dataset.nama;
     Swal.fire({
-      title: 'Hapus ' + LABEL[tipe] + '?',
-      text: '"' + btn.dataset.nama + '" dihapus dari pilihan. Pengajuan yang sudah memakai nilai ini tidak ikut berubah.',
+      title: 'Hapus "' + nama + '"?',
+      text: 'Tidak lagi muncul sebagai pilihan ' + LABEL[t] + '. Pengajuan yang sudah memakainya tidak berubah.',
       type: 'warning', showCancelButton: true, confirmButtonColor: '#d33',
       confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal'
     }).then(function (r) {
       if (!r.value) return;
-      post(URL_HAPUS, { tipe: tipe, id: btn.dataset.id })
-        .then(function (res) { if (res.status === 'success') selesai(res); else Swal.fire('Gagal', res.message, 'error'); })
+      post(URL_HAPUS, { tipe: t, id: chip.dataset.id })
+        .then(function (res) {
+          if (res.status !== 'success') { Swal.fire('Gagal', res.message, 'error'); return; }
+          // Fokus pindah ke chip sebelah agar pengguna keyboard tidak kehilangan posisi
+          var next = chip.nextElementSibling || chip.previousElementSibling;
+          chip.remove();
+          refresh();
+          (next ? next.querySelector('.mk-del') : input).focus();
+          say('"' + nama + '" dihapus dari ' + LABEL[t] + '.', true);
+        })
         .catch(function () { Swal.fire('Gagal', 'Tidak dapat terhubung ke server. Coba lagi.', 'error'); });
     });
-  }
+  });
 });
 </script>
 {% endblock content %}
