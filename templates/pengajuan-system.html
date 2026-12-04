@@ -312,7 +312,8 @@
         const input = document.getElementById(ids[0]);
         input.classList.remove('is-invalid');
         input.removeAttribute('aria-invalid');
-        document.getElementById(ids[1]).hidden = true;
+        const requiredMarker = document.getElementById(ids[1]);
+        if (requiredMarker) requiredMarker.hidden = true;
       });
     }
 
@@ -328,7 +329,8 @@
         const preview = document.getElementById(documentInfo.preview);
         const hasSavedFile = !preview.hidden && Boolean(preview.href);
         const hasSelectedFile = input.files.length > 0;
-        document.getElementById(documentInfo.required).hidden = false;
+        const requiredMarker = document.getElementById(documentInfo.required);
+        if (requiredMarker) requiredMarker.hidden = false;
         input.classList.toggle('is-invalid', !hasSavedFile && !hasSelectedFile);
         if (!hasSavedFile && !hasSelectedFile) {
           input.setAttribute('aria-invalid', 'true');
