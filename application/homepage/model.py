@@ -346,7 +346,7 @@ def getDraftPengajuan_model(param):
     try:
         sql = """select id, no_faktur, deskripsi, nama_pengusul, cost_centre,
                         prioritas_user, tgl_input, nik_pengusul, dept_pengaju,
-                        keterangan, NULL::text as nm_file_upload
+                        keterangan, NULL::text as nm_file_upload, tahun_dev
                  from public.penampung_pengajuan
                  where (status_review='DRAFT' or (%(revisi)s and status_review='REVISI'))
                    and status_sinkronisasi='BELUM'
@@ -366,7 +366,8 @@ def getMonitoringPengajuan_model(param):
         sql = """select p.id, p.no_faktur, p.deskripsi, p.keterangan, p.nama_pengusul,
                         p.status_review, p.catatan_review, p.prioritas_user,
                         NULL::text as nm_file_upload,
-                        flow.id, flow.nama_file, pendukung.id, pendukung.nama_file
+                        flow.id, flow.nama_file, pendukung.id, pendukung.nama_file,
+                        p.tahun_dev, p.tgl_review
                  from public.penampung_pengajuan p
                  left join public.penampung_pengajuan_file flow
                    on flow.pengajuan_id=p.id
@@ -476,6 +477,7 @@ def simpanDraftPengajuan_model(param):
                      set deskripsi=%(namaSystem)s, keterangan=%(deskripsi)s, prioritas_user=%(prioritas)s,
                          nama_pengusul=%(nama)s, nik_pengusul=%(nik)s,
                          dept_pengaju=%(dept)s, cost_centre=%(costCenter)s,
+                         tahun_dev=%(tahunDev)s,
                          no_faktur=coalesce(
                              public.penampung_pengajuan.no_faktur,
                              (select lpad(nomor_terakhir::text, 4, '0') ||
@@ -498,10 +500,10 @@ def simpanDraftPengajuan_model(param):
                      )
                      insert into public.penampung_pengajuan
                      (deskripsi, keterangan, prioritas_user, nama_pengusul, nik_pengusul,
-                      dept_pengaju, cost_centre, no_faktur, status_review, tgl_input,
+                      dept_pengaju, cost_centre, tahun_dev, no_faktur, status_review, tgl_input,
                       tgl_update, u_update)
                      select %(namaSystem)s, %(deskripsi)s, %(prioritas)s, %(nama)s, %(nik)s,
-                            %(dept)s, %(costCenter)s,
+                            %(dept)s, %(costCenter)s, %(tahunDev)s,
                             lpad(nomor_terakhir::text, 4, '0') || '/SD/MUI-FIS/SZ01/' || tahun::text,
                             'DRAFT', now(), now(), %(nik)s
                      from next_faktur
@@ -672,13 +674,13 @@ def getReviewPengajuan_model():
                     kategori, kategori_grup, prioritas_user, status_review, catatan_review,
                     pic_fis, jenis_project, keterangan, u_review,
                     to_char(tgl_review, 'DD Mon YYYY HH24:MI'), pic_it, programmer,
-                    kapasitas_modul, status_sinkronisasi, nama_aplikasi
+                    kapasitas_modul, status_sinkronisasi, nama_aplikasi, tahun_dev
              from (
                  select id as no, no_faktur, deskripsi, nik_pengusul, nama_pengusul,
                         dept_pengaju, cost_centre, kategori, kategori_grup, prioritas_user,
                         status_review, catatan_review, pic_fis, jenis_project,
                         keterangan, u_review, tgl_review, pic_it, programmer, kapasitas_modul,
-                        status_sinkronisasi, nama_aplikasi
+                        status_sinkronisasi, nama_aplikasi, tahun_dev
                  from public.penampung_pengajuan
                  where status_review <> 'DRAFT'
              ) p
@@ -848,7 +850,16 @@ def SimpanReview_model(param):
                  SET status_review=%(status)s, catatan_review=%(catatan)s, kategori=%(jenis)s,
                      kategori_grup=%(grup)s, pic_fis=%(pic)s, pic_it=%(picIt)s,
                      programmer=%(programmer)s, kapasitas_modul=%(kapasitas)s,
-                     jenis_project=%(jenisProject)s, nama_aplikasi=%(namaAplikasi)s,
+                     jenis_project=CASE
+                         WHEN %(status)s='APPROVE' AND tahun_dev IS NOT NULL
+                           AND substring(no_faktur from '([0-9]{4})$') IS NOT NULL
+                         THEN CASE
+                             WHEN tahun_dev > substring(no_faktur from '([0-9]{4})$')::integer
+                             THEN 'Planned' ELSE 'Unplanned'
+                         END
+                         ELSE %(jenisProject)s
+                     END,
+                     nama_aplikasi=%(namaAplikasi)s,
                      deskripsi=CASE WHEN %(ubahTeks)s THEN %(namaSystem)s ELSE deskripsi END,
                      keterangan=CASE WHEN %(ubahTeks)s THEN %(deskripsi)s ELSE keterangan END,
                      u_review=%(nikUser)s, tgl_review=now(),
@@ -860,7 +871,7 @@ def SimpanReview_model(param):
                            kategori, kategori_grup, pic_fis, no_sr, jenis_project,
                            pic_it, programmer, kapasitas_modul, catatan_review,
                            u_review, to_char(tgl_review, 'DD Mon YYYY HH24:MI'),
-                           tgl_input, nama_aplikasi"""
+                           tgl_input, nama_aplikasi, tahun_dev"""
         upd = conn.selectData(sql, param)
         if not upd.get('status'):
             conn.close()
@@ -880,13 +891,13 @@ def SimpanReview_model(param):
                 """INSERT INTO public.fis_workplan_dtl
                    (deskripsi, keterangan, prioritas_user, nama_pengusul, nik_pengusul,
                     dept_pengaju, cost_centre, no_faktur, status_review, catatan_review,
-                    kategori, kategori_grup, pic_fis, no_sr, jenis_project, pic_it,
+                    kategori, kategori_grup, pic_fis, no_sr, jenis_project, tahun_dev, pic_it,
                     programmer, kapasitas_modul, u_review, tgl_review, tgl_input,
                     nama_aplikasi, nm_file_upload)
                    VALUES
                    (%(deskripsi)s, %(keterangan)s, %(prioritas)s, %(nama)s, %(nik)s,
                     %(dept)s, %(costCenter)s, %(noFaktur)s, 'APPROVE', %(catatan)s,
-                    %(jenis)s, %(grup)s, %(pic)s, %(noSr)s, %(jenisProject)s,
+                    %(jenis)s, %(grup)s, %(pic)s, %(noSr)s, %(jenisProject)s, %(tahunDev)s,
                     %(picIt)s, %(programmer)s, %(kapasitas)s, %(uReview)s,
                     now(), %(tglInput)s, %(namaAplikasi)s,
                     (SELECT string_agg(nama_file, '; ' ORDER BY kategori)
@@ -906,6 +917,7 @@ def SimpanReview_model(param):
                     'pic': row[11],
                     'noSr': row[12],
                     'jenisProject': row[13],
+                    'tahunDev': row[22],
                     'picIt': row[14],
                     'programmer': row[15],
                     'kapasitas': row[16],
@@ -963,7 +975,8 @@ def SimpanReview_model(param):
             return {'status': 'error', 'message': 'Perubahan review gagal disimpan.', 'title': 'Gagal'}
         conn.close()
         return {'status': 'success', 'message': 'Keputusan review berhasil disimpan!',
-                'title': 'Berhasil', 'tglReview': row[19], 'workplanNo': main_no}
+                'title': 'Berhasil', 'tglReview': row[19], 'workplanNo': main_no,
+                'jenisProject': row[13]}
     except Exception as e:
         Log.error(message="Simpan Review Pengajuan: " + str(e))
         return {'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'}

@@ -373,7 +373,7 @@ def getReviewPengajuan():
     keys = ('no', 'noFaktur', 'deskripsi', 'nikPengusul', 'namaPengusul', 'dept', 'costCenter',
             'jenisAplikasi', 'kategoriGrup', 'prioritas', 'status', 'catatan',
             'pic', 'jenisProject', 'keterangan', 'uReview', 'tglReview', 'picIt', 'programmer',
-            'kapasitas', 'statusSinkronisasi', 'namaAplikasi')
+            'kapasitas', 'statusSinkronisasi', 'namaAplikasi', 'yearDev')
     hasil = []
     for row in data['data']:
         x = dict(zip(keys, row))
@@ -556,9 +556,9 @@ def SimpanReview(form, idUser):
     if (approve or pic) and pic not in [p['nama'] for p in getPicFis()]:
         errors.append('PIC FIS tidak valid.')
     if ubah_teks and not nama_system:
-        errors.append('Nama sistem / pengajuan wajib diisi.')
+        errors.append('Nama Pengajuan wajib diisi.')
     if countWords(nama_system) > 75:
-        errors.append('Nama sistem / pengajuan maksimal 75 kata.')
+        errors.append('Nama Pengajuan maksimal 75 kata.')
     if countWords(deskripsi) > 255:
         errors.append('Deskripsi maksimal 255 kata.')
     if status == 'REVISI' and not catatan:
@@ -615,7 +615,7 @@ def getDraftPengajuan(nik, revisi=False):
         Log.error("getDraftPengajuan: " + str(data.get('msg') or data.get('message')))
         return []
     keys = ('no', 'noFaktur', 'namaSystem', 'namaPengusul', 'costCenter', 'prioritas',
-            'tglInput', 'nikPengusul', 'departemen', 'deskripsi', 'legacyDokumen')
+            'tglInput', 'nikPengusul', 'departemen', 'deskripsi', 'legacyDokumen', 'yearDev')
     hasil = []
     for row in data['data']:
         item = dict(zip(keys, row))
@@ -659,6 +659,7 @@ def getMonitoringPengajuan(nik):
         'no', 'noFaktur', 'namaSystem', 'deskripsi', 'namaPengusul', 'statusReview',
         'catatanReview', 'prioritas', 'legacyDokumen',
         'flowchartFileId', 'flowchartName', 'dataExcelFileId', 'dataExcelName',
+        'yearDev', 'tglReview',
     )
     status_map = {
         'APPROVE': 'APPROVED',
@@ -683,6 +684,7 @@ def getMonitoringPengajuan(nik):
         )
         item['flowchartName'] = item['flowchartName'] or ''
         item['dataExcelName'] = item['dataExcelName'] or ''
+        item['tglReview'] = str(item['tglReview']) if item['tglReview'] else ''
         item['dokumen'] = '; '.join(
             name for name in (item['flowchartName'], item['dataExcelName']) if name
         )
@@ -764,6 +766,7 @@ def simpanDraftPengajuan(form, nik):
     deskripsi = (form.get('deskripsi') or '').strip()
     nama = (form.get('nama') or '').strip()
     prioritas = form.get('prioritas')
+    year_dev_raw = str(form.get('tahunDev') or '').strip()
     costCenter = (form.get('costCenter') or '').strip()
     departemen = (form.get('departemen') or '').strip()
     files = form.get('files') or {}
@@ -772,11 +775,14 @@ def simpanDraftPengajuan(form, nik):
     if len(nama) == 0:
         return {'status': 'error', 'message': 'Nama pengusul tidak tersedia.', 'title': 'Gagal'}
     if not namaSystem:
-        return {'status': 'error', 'message': 'Nama sistem / pengajuan wajib diisi.', 'title': 'Gagal'}
+        return {'status': 'error', 'message': 'Nama Pengajuan wajib diisi.', 'title': 'Gagal'}
     if countWords(namaSystem) > 75:
-        return {'status': 'error', 'message': 'Nama sistem / pengajuan maksimal 75 kata.', 'title': 'Gagal'}
+        return {'status': 'error', 'message': 'Nama Pengajuan maksimal 75 kata.', 'title': 'Gagal'}
     if countWords(deskripsi) > 255:
         return {'status': 'error', 'message': 'Deskripsi maksimal 255 kata.', 'title': 'Gagal'}
+    if year_dev_raw and year_dev_raw not in ('2026', '2027', '2028', '2029'):
+        return {'status': 'error', 'message': 'Tahun Dev harus dipilih antara 2026 dan 2029.', 'title': 'Gagal'}
+    year_dev = int(year_dev_raw) if year_dev_raw else None
     if isinstance(prioritas, bool) or (
         isinstance(prioritas, float) and not prioritas.is_integer()
     ):
@@ -817,6 +823,7 @@ def simpanDraftPengajuan(form, nik):
         'no': no, 'namaSystem': namaSystem, 'deskripsi': deskripsi or None, 'prioritas': prioritas,
         'nama': nama, 'nik': nik, 'dept': departemen or None,
         'costCenter': costCenter or None, 'files': files,
+        'tahunDev': year_dev,
         'tahunFaktur': datetime.now().year,
     })
 
@@ -846,6 +853,8 @@ def kirimDraftPengajuan(no, nik):
         missing.append('Deskripsi')
     if draft.get('prioritas') is None or draft['prioritas'] < 1:
         missing.append('Prioritas berupa bilangan bulat positif')
+    if draft.get('yearDev') is None:
+        missing.append('Tahun Dev')
     if not draft.get('flowchartName'):
         missing.append('Flowchart')
     if not draft.get('dataExcelName'):

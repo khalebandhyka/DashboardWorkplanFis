@@ -47,6 +47,15 @@
     outline: 3px solid rgba(0, 123, 255, .3);
     outline-offset: 2px;
   }
+  .revision-resubmitted {
+    background: #fff3cd;
+    border: 1px solid #ffe08a;
+    color: #856404;
+    display: inline-block;
+    font-weight: 600;
+    margin-top: .25rem;
+    padding: .25rem .45rem;
+  }
 </style>
 
 <div class="row mt-3">
@@ -171,7 +180,7 @@
         </div>
 
         <div class="form-group">
-          <label for="nama-sistem">Nama Sistem / Pengajuan <span class="text-danger">*</span></label>
+          <label for="nama-sistem">Nama Pengajuan <span class="text-danger">*</span></label>
           <input type="text" class="form-control" id="nama-sistem"
                  placeholder="Contoh: Pengembangan sistem monitoring" required>
           <small id="system-name-word-count" class="form-text text-muted" aria-live="polite"></small>
@@ -183,6 +192,18 @@
                     placeholder="Jelaskan kebutuhan atau proses yang ingin dikembangkan"
                     aria-describedby="description-word-count" required></textarea>
           <small id="description-word-count" class="form-text text-muted" aria-live="polite"></small>
+        </div>
+
+        <div class="form-group">
+          <label for="tahun-dev">Tahun Dev <span class="text-danger">*</span></label>
+          <select class="form-control" id="tahun-dev">
+            <option value="">Pilih Tahun Dev</option>
+            <option value="2026">2026</option>
+            <option value="2027">2027</option>
+            <option value="2028">2028</option>
+            <option value="2029">2029</option>
+          </select>
+          <small class="form-text text-muted">Wajib dipilih sebelum pengajuan dikirim.</small>
         </div>
 
         <div class="form-group">
@@ -433,6 +454,12 @@
         badge.className = 'badge ' + (badgeClasses[item.status] || 'badge-secondary');
         badge.textContent = labels[item.status] || 'Pending';
         statusCell.appendChild(badge);
+        if (item.status === 'PENDING' && item.tglReview) {
+          const revised = document.createElement('span');
+          revised.className = 'badge revision-resubmitted';
+          revised.textContent = 'Sudah Direvisi';
+          statusCell.appendChild(revised);
+        }
         row.appendChild(statusCell);
         appendCell(row, item.catatanReview);
 
@@ -508,6 +535,7 @@
         document.getElementById('draft-dokumen').value = draft.dokumen || '';
         systemNameInput.value = draft.namaSystem || '';
         descriptionInput.value = draft.deskripsi || '';
+        document.getElementById('tahun-dev').value = draft.yearDev == null ? '' : String(draft.yearDev);
         priorityInput.value = draft.prioritas == null ? '' : draft.prioritas;
         const flowchartLabel = document.querySelector('label[for="file-flowchart"]');
         const excelLabel = document.querySelector('label[for="file-data-excel"]');
@@ -563,6 +591,7 @@
         no: draftNoInput.value || null,
         namaSystem: systemNameInput.value.trim(),
         deskripsi: descriptionInput.value.trim(),
+        tahunDev: document.getElementById('tahun-dev').value,
         prioritas: priorityInput.value,
         nama: document.getElementById('nama-pengusul').value.trim(),
         costCenter: document.getElementById('cost-center').value.trim(),
@@ -649,7 +678,7 @@
       const data = payload();
       if (countWords(data.namaSystem) > MAX_SYSTEM_NAME_WORDS) {
         status.className = 'alert alert-danger mt-3';
-        status.textContent = 'Nama sistem / pengajuan maksimal 75 kata.';
+        status.textContent = 'Nama Pengajuan maksimal 75 kata.';
         return { response: { ok: false } };
       }
       if (countWords(data.deskripsi) > MAX_DESCRIPTION_WORDS) {
@@ -750,6 +779,13 @@
       saveDraft();
     });
     document.getElementById('kirim-pengajuan').addEventListener('click', function () {
+      const yearDevInput = document.getElementById('tahun-dev');
+      if (!yearDevInput.value) {
+        status.className = 'alert alert-danger mt-3';
+        status.textContent = 'Tahun Dev wajib dipilih sebelum pengajuan dikirim.';
+        yearDevInput.focus();
+        return;
+      }
       if (!validateSupportingDocumentsForSubmission()) return;
       const no = draftNoInput.value;
       if (no) {

@@ -81,7 +81,9 @@
                  white-space: pre-line; font-weight: 500; line-height: 1.35; }
 
   /* Pending yang pernah direview = dikirim ulang setelah Revisi */
-  .rv-resubmit { display: block; margin-top: .2rem; font-size: .72rem; color: var(--muted); white-space: nowrap; }
+  .rv-resubmit { display: block; width: max-content; margin: .25rem auto 0; padding: .2rem .45rem;
+                 border: 1px solid #ffe08a; border-radius: 999px; background: #fff3cd;
+                 color: #856404; font-size: .72rem; font-weight: 600; white-space: nowrap; }
   .rv-badge { display: inline-block; min-width: 72px; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem;
               font-weight: 600; text-align: center; background: var(--bg); color: var(--ink); }
 
@@ -297,7 +299,7 @@
           </div>
           <div class="rv-editor" id="rv-m-editor" hidden>
             <div class="form-group">
-              <label for="rv-e-judul">Nama Sistem / Pengajuan <span class="text-danger" aria-hidden="true">*</span></label>
+              <label for="rv-e-judul">Nama Pengajuan <span class="text-danger" aria-hidden="true">*</span></label>
               <input type="text" class="form-control" id="rv-e-judul" autocomplete="off">
               <span class="rv-hint rv-num text-right"><span id="rv-e-judul-count">0</span>/75 kata</span>
             </div>
@@ -328,6 +330,7 @@
             <div><dt>Departemen</dt><dd id="rv-m-dept"></dd></div>
             <div><dt>Cost Center</dt><dd id="rv-m-cc"></dd></div>
             <div><dt>Prioritas User</dt><dd id="rv-m-prioritas"></dd></div>
+            <div><dt>Tahun Dev</dt><dd id="rv-m-tahun-dev"></dd></div>
           </dl>
         </div>
 
@@ -432,7 +435,7 @@
           </div>
           <div class="rv-fields">
             <div class="form-group">
-              <label for="rv-jproject">Jenis Project <span class="text-danger rv-req-approve" aria-hidden="true">*</span><span class="rv-opt rv-opt-approve" hidden>(opsional)</span></label>
+              <label for="rv-jproject">Jenis Project <span class="rv-hint">(otomatis berdasarkan Tahun Dev dan tahun No. Faktur)</span> <span class="text-danger rv-req-approve" aria-hidden="true">*</span><span class="rv-opt rv-opt-approve" hidden>(opsional)</span></label>
               <select class="form-control" id="rv-jproject">
                 <option value="">Pilih jenis project</option>
                 <option value="Planned">Planned</option>
@@ -495,6 +498,11 @@ document.addEventListener('DOMContentLoaded', function () {
     return Object.keys(s).sort();
   }
   function hasOption(sel, val) { return Array.prototype.some.call(sel.options, function (o) { return o.value === val; }); }
+  function projectFromYearDev(item) {
+    var match = /\/(\d{4})$/.exec(item.noFaktur || '');
+    if (!match || isEmpty(item.yearDev)) return '';
+    return Number(item.yearDev) > Number(match[1]) ? 'Planned' : 'Unplanned';
+  }
   uniq('dept').forEach(function (v) { el.dept.add(new Option(v, v)); });
   uniq('jenisAplikasi').forEach(function (v) { el.jenis.add(new Option(v, v)); });
   uniq('pic').forEach(function (v) { el.pic.add(new Option(v, v)); });
@@ -597,7 +605,7 @@ document.addEventListener('DOMContentLoaded', function () {
       tr.appendChild(cell('text-right', p.prioritas));
       var st = node('td', 'text-center');
       st.appendChild(node('span', 'rv-badge rv-c-' + p.status, STATUS_LABEL[p.status]));
-      if (p.status === 'PENDING' && p.tglReview) st.appendChild(node('span', 'rv-resubmit', 'Hasil revisi'));
+      if (p.status === 'PENDING' && p.tglReview) st.appendChild(node('span', 'rv-resubmit', 'Sudah Direvisi'));
       tr.appendChild(st);
 
       var act = node('td', 'text-center');
@@ -700,6 +708,9 @@ document.addEventListener('DOMContentLoaded', function () {
     form.querySelectorAll('.rv-opt-approve').forEach(function (s) { s.hidden = !opt; });
     form.querySelectorAll('.rv-req-approve').forEach(function (s) { s.hidden = opt; });
     if (opt) approveOnly.forEach(function (n) { if (n !== f.kapasitas || !n.value) markInvalid(n, false); });
+    var autoProject = current ? projectFromYearDev(current) : '';
+    f.jproject.disabled = selectedStatus() === 'APPROVE' && Boolean(autoProject);
+    if (selectedStatus() === 'APPROVE' && autoProject) f.jproject.value = autoProject;
   }
   var choices = form.querySelector('.rv-choices');
   function markInvalid(node, bad) {
@@ -784,6 +795,7 @@ document.addEventListener('DOMContentLoaded', function () {
     setText('rv-m-dept', current.dept);
     setText('rv-m-cc', current.costCenter);
     setText('rv-m-prioritas', current.prioritas);
+    setText('rv-m-tahun-dev', current.yearDev);
     document.getElementById('rv-m-last').textContent = current.tglReview
       ? 'Terakhir direview oleh ' + (current.uReview || '-') + ', ' + current.tglReview
       : 'Belum pernah direview';
@@ -798,7 +810,8 @@ document.addEventListener('DOMContentLoaded', function () {
     f.picIt.value = current.picIt || '';
     f.programmer.value = current.programmer || '';
     f.kapasitas.value = isEmpty(current.kapasitas) ? '' : current.kapasitas;
-    f.jproject.value = hasOption(f.jproject, current.jenisProject) ? current.jenisProject : '';
+    var autoProject = projectFromYearDev(current);
+    f.jproject.value = autoProject || (hasOption(f.jproject, current.jenisProject) ? current.jenisProject : '');
     f.catatan.value = current.catatan || '';
     document.getElementById('rv-catatan-count').textContent = f.catatan.value.length;
     updateRules();
@@ -823,8 +836,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // Tandai tiap field yang kosong/salah di tempatnya, lalu fokus ke yang pertama
     var approve = payload.status === 'APPROVE';
     var checks = [
-      [editing && !payload.namaSystem, 'Nama Sistem / Pengajuan', ed.judul, ed.judul],
-      [editing && countWords(payload.namaSystem) > 75, 'Nama Sistem / Pengajuan (maks. 75 kata)', ed.judul, ed.judul],
+      [editing && !payload.namaSystem, 'Nama Pengajuan', ed.judul, ed.judul],
+      [editing && countWords(payload.namaSystem) > 75, 'Nama Pengajuan (maks. 75 kata)', ed.judul, ed.judul],
       [editing && countWords(payload.deskripsi) > 255, 'Deskripsi (maks. 255 kata)', ed.desc, ed.desc],
       [!payload.status, 'Keputusan', choices, form.querySelector('input[name="status"]')],
       [payload.status === 'REVISI' && !payload.catatan, 'Catatan (wajib untuk Revisi)', f.catatan, f.catatan],
@@ -861,7 +874,7 @@ document.addEventListener('DOMContentLoaded', function () {
         current.picIt = payload.picIt;
         current.programmer = payload.programmer;
         current.kapasitas = payload.kapasitas === '' ? null : kap;
-        current.jenisProject = payload.jenisProject;
+        current.jenisProject = res.jenisProject || payload.jenisProject;
         if (editing) { current.deskripsi = payload.namaSystem; current.keterangan = payload.deskripsi || null; }
         addSuggestion('picIt', payload.picIt);
         addSuggestion('programmer', payload.programmer);
