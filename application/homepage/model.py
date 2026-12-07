@@ -29,6 +29,9 @@ PRIORITY_CONFLICT_SQL = """select exists (
 # Kunci transaksi supaya perubahan/penghapusan akun Admin tidak berjalan bersamaan
 ADMIN_GUARD_LOCK_SQL = "select pg_advisory_xact_lock(hashtext('fis_admin_guard'))"
 
+# Kolom catatan progress per bulan di fis_workplan_dtl: progress_01 = Januari ... progress_12 = Desember
+PROGRESS_COLS = ['progress_%02d' % i for i in range(1, 13)]
+
 
 def getMenu_model(param):
     conn = DatabasePG(globalVar.DB_APL)
@@ -739,6 +742,47 @@ def getDataMaster_model():
     except Exception as e:
         Log.error(message=f"Error Data Master : {e}")
         return {"status": False, "message": "Failed to retrieve data"}
+    finally:
+        conn.close()
+
+
+def getProgressBulanan_model():
+    # Catatan progress per bulan: progress_01 (Januari) sampai progress_12 (Desember)
+    conn = DatabasePG(globalVar.DB_APL)
+    sql = "select no, " + ", ".join(PROGRESS_COLS) + " from public.fis_workplan_dtl"
+    try:
+        return conn.selectData(sql, {})
+    except Exception as e:
+        Log.error(message="getProgressBulanan_model: " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+    finally:
+        conn.close()
+
+
+def simpanProgressBulanan_model(param):
+    # param: no, bulan {1..12: teks, kosong = dikosongkan di database}, nik
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        sets = ", ".join("%s=%%(p%02d)s" % (col, i) for i, col in enumerate(PROGRESS_COLS, 1))
+        params = {'no': param['no']}
+        for i in range(1, 13):
+            params['p%02d' % i] = param['bulan'].get(i) or None
+
+        sql = ("update public.fis_workplan_dtl set " + sets +
+               " where no=%(no)s returning no")
+        data = conn.selectData(sql, params)
+        if not data.get('status'):
+            return {'status': 'error', 'message': 'Progress gagal disimpan.', 'title': 'Gagal'}
+        if not data.get('data'):
+            return {'status': 'error', 'message': 'Workplan tidak ditemukan.', 'title': 'Gagal'}
+
+        committed = conn.forCommit()
+        if not committed.get('status'):
+            return {'status': 'error', 'message': 'Progress gagal disimpan.', 'title': 'Gagal'}
+        return {'status': 'success', 'message': 'Progress berhasil disimpan.', 'title': 'Berhasil'}
+    except Exception as e:
+        Log.error(message="simpanProgressBulanan_model: " + str(e))
+        return {'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'}
     finally:
         conn.close()
 

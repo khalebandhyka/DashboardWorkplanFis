@@ -29,6 +29,7 @@ def role_required(f):
                 '/ms-user/hapus/': '/ms-user/',
                 '/master-kategori/simpan/': '/master-kategori/',
                 '/master-kategori/hapus/': '/master-kategori/',
+                '/workplan-admin/progress/simpan/': '/workplan-admin/',
             }.get(current_path, current_path)
             if permission_path not in allowed_urls:
                 abort(403)
@@ -73,8 +74,17 @@ def workplanAdmin():
     context = {
         'submenu': 'workplan_admin',
         'listData': transaction.getDataMaster(),
+        'progress': transaction.getProgressBulanan(),
     }
     return render_template('workplan-admin.html', **context)
+
+
+@dashboard_ap.route('/workplan-admin/progress/simpan/', methods=['POST'])
+@login_required
+@role_required
+def simpanProgressBulanan():
+    result = transaction.SimpanProgressBulanan(request.get_json(silent=True) or {}, session['nik_portal'])
+    return jsonify(result), (200 if result['status'] == 'success' else 400)
 
 
 # Menu "Workplan" di fis_ms_page mengarah ke /workplan/; isinya halaman Data Master.
@@ -248,20 +258,24 @@ def simpanReviewPengajuan():
 @dashboard_ap.route('/login', methods=['POST', 'GET'])
 def ceklogin():
     if request.method == 'POST':
-        nik = request.form['sks_nik']
-        password = request.form['sks_pin']
-        if len(nik) != 10 or nik == '':
+        nik = (request.form.get('sks_nik') or '').strip()
+        password = request.form.get('sks_pin') or ''
+        if len(nik) != 10:
             flash('NIK Tidak Sesuai!')
             return render_template('login.html')
-        result = transaction.cek_login(nik, password)
-    return result
+        # cek_login mengembalikan redirect ke Home jika berhasil (pola Post/Redirect/Get),
+        # atau render login.html + flash jika gagal.
+        return transaction.cek_login(nik, password)
+    # GET: kalau sudah login langsung ke Home, kalau belum tampilkan form login
+    if 'nik_portal' in session:
+        return redirect(url_for('pms_v2.main'))
+    return render_template('login.html')
 
 
 @dashboard_ap.route('/logout/', methods=['POST', 'GET'])
 def user_logout():
-    if 'nik_portal' in session:
-        session.clear()
-    return render_template('login.html')
+    session.clear()
+    return redirect(url_for('pms_v2.ceklogin'))
 
 
 @dashboard_ap.route('/msrole/', methods=['POST', 'GET'])

@@ -1,7 +1,7 @@
 import json
 from datetime import datetime
 from common.satconnectserver2.satlog import Logger
-from flask import flash, render_template, session
+from flask import flash, render_template, session, redirect, url_for
 from .model import (
     Get_listMenu_model, HapusRole_model, HapusUser_model, SimpanRolePage_model, SimpanUser_model,
     get_nama_user_model, getMenu_model, getRole_model,
@@ -11,7 +11,8 @@ from .model import (
     getDraftFiles_model, getWorkplanFile_model,
     cekPrioritasPengajuan_model, simpanDraftPengajuan_model,
     kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model,
-    isAdminUser_model, getMasterKategori_model, MasterKategori_model
+    isAdminUser_model, getMasterKategori_model, MasterKategori_model,
+    getProgressBulanan_model, simpanProgressBulanan_model
 )
 
 STATUS_REVIEW = ('APPROVE', 'REVISI', 'HOLD', 'REJECT')
@@ -21,6 +22,8 @@ MASTER_KATEGORI_LABEL = {'jenis': 'Jenis Aplikasi', 'grup': 'Kategori', 'aplikas
 MAX_PRIORITY = 2147483647
 FIXED_LOGIN_PIN = '122333'
 ADMIN_ROLE_NAMES = ('admin', 'administrator')
+# Batas karakter catatan progress per bulan (sesuaikan dengan tipe kolom progress_01..progress_12)
+PROGRESS_MAX = 2000
 
 Log = Logger()
 
@@ -70,7 +73,7 @@ def cek_login(nik, pin):
     session['email'] = '-'
     session['divisi'] = '-'
     session.permanent = True
-    return render_template('home.html')
+    return redirect(url_for('pms_v2.main'))
 
 
 # Ikon menu dari database (kd_page -> Font Awesome solid); halaman baru tanpa entri memakai lingkaran
@@ -81,7 +84,6 @@ SUBMENU_ICON = {
     'sum_qtd': 'fa-chart-bar',
     'pengajuan_sys': 'fa-file-upload',
     'review_pengajuan': 'fa-clipboard-check',
-    'workplan': 'fa-table',
     'workplan': 'fa-table',
     'workplan_admin': 'fa-user-lock',
     'det_role': 'fa-user-cog',
@@ -438,6 +440,44 @@ def getDataMaster():
             x[k] = _flag(x[k])
         hasil.append(x)
     return hasil
+
+
+def getProgressBulanan():
+    """Catatan progress per bulan: {'<no workplan>': {'1': teks Januari, ..., '12': teks Desember}}.
+    Bulan yang kosong tidak dimasukkan."""
+    data = getProgressBulanan_model()
+    if not data.get('status'):
+        Log.error("getProgressBulanan: " + str(data.get('msg') or data.get('message')))
+        return {}
+    hasil = {}
+    for row in data['data']:
+        isi = {}
+        for i in range(1, 13):          # row[1] = progress_01 (Januari) ... row[12] = progress_12 (Desember)
+            v = row[i]
+            if v is not None and str(v).strip():
+                isi[str(i)] = str(v)
+        hasil[str(int(row[0]))] = isi
+    return hasil
+
+
+def SimpanProgressBulanan(form, idUser):
+    try:
+        no = int(form.get('no'))
+    except (TypeError, ValueError):
+        return {'status': 'error', 'message': 'Workplan tidak valid.', 'title': 'Gagal'}
+    raw = form.get('bulan')
+    if not isinstance(raw, dict):
+        return {'status': 'error', 'message': 'Data progress tidak valid.', 'title': 'Gagal'}
+    bulan = {}
+    for k in range(1, 13):
+        v = raw.get(str(k))
+        v = v.strip() if isinstance(v, str) else ''
+        if len(v) > PROGRESS_MAX:
+            return {'status': 'error',
+                    'message': 'Progress bulan ke-%d maksimal %d karakter.' % (k, PROGRESS_MAX),
+                    'title': 'Gagal'}
+        bulan[k] = v
+    return simpanProgressBulanan_model({'no': no, 'bulan': bulan, 'nik': str(idUser)})
 
 
 def getPicFis():
