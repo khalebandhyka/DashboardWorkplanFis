@@ -423,6 +423,21 @@ def getWorkplanFile_model(param):
         return {'status': False, 'message': 'Failed to retrieve file'}
 
 
+def getReviewPengajuanFile_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        sql = """select f.nama_file, f.isi
+                 from public.penampung_pengajuan_file f
+                 join public.penampung_pengajuan p on p.id=f.pengajuan_id
+                 where f.id=%(id)s and p.status_review <> 'DRAFT'"""
+        data = conn.selectData(sql, param)
+        conn.close()
+        return data
+    except Exception as e:
+        Log.error(message="getReviewPengajuanFile_model: " + str(e))
+        return {'status': False, 'message': 'Failed to retrieve review file'}
+
+
 def simpanDraftPengajuan_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
@@ -677,14 +692,23 @@ def getReviewPengajuan_model():
                     kategori, kategori_grup, prioritas_user, status_review, catatan_review,
                     pic_fis, jenis_project, keterangan, u_review,
                     to_char(tgl_review, 'DD Mon YYYY HH24:MI'), pic_it, programmer,
-                    kapasitas_modul, status_sinkronisasi, nama_aplikasi, tahun_dev
+                    kapasitas_modul, status_sinkronisasi, nama_aplikasi, tahun_dev,
+                    flowchart_file_id, flowchart_file_name, data_file_id, data_file_name
              from (
                  select id as no, no_faktur, deskripsi, nik_pengusul, nama_pengusul,
                         dept_pengaju, cost_centre, kategori, kategori_grup, prioritas_user,
                         status_review, catatan_review, pic_fis, jenis_project,
                         keterangan, u_review, tgl_review, pic_it, programmer, kapasitas_modul,
-                        status_sinkronisasi, nama_aplikasi, tahun_dev
-                 from public.penampung_pengajuan
+                        status_sinkronisasi, nama_aplikasi, tahun_dev,
+                        (select f.id from public.penampung_pengajuan_file f
+                         where f.pengajuan_id=staged.id and f.kategori='FLOWCHART') as flowchart_file_id,
+                        (select f.nama_file from public.penampung_pengajuan_file f
+                         where f.pengajuan_id=staged.id and f.kategori='FLOWCHART') as flowchart_file_name,
+                        (select f.id from public.penampung_pengajuan_file f
+                         where f.pengajuan_id=staged.id and f.kategori='DATA_PENDUKUNG') as data_file_id,
+                        (select f.nama_file from public.penampung_pengajuan_file f
+                         where f.pengajuan_id=staged.id and f.kategori='DATA_PENDUKUNG') as data_file_name
+                 from public.penampung_pengajuan staged
                  where status_review <> 'DRAFT'
              ) p
              order by (status_review <> 'PENDING'), prioritas_user nulls last, no desc"""

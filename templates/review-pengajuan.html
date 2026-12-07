@@ -160,6 +160,12 @@
   @media (max-width: 575.98px) { .rv-fields, .rv-fields.rv-3 { grid-template-columns: 1fr; } }
   .rv-full { grid-column: 1 / -1; }
   .rv-fields .form-group { margin: 0; }
+  .rv-documents { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; }
+  .rv-document-link { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; padding: .45rem .65rem;
+                      border: 1px solid var(--line); border-radius: 5px; background: var(--soft); color: #0056b3;
+                      overflow-wrap: anywhere; }
+  .rv-document-link:hover { border-color: #80bdff; color: #003d80; text-decoration: none; }
+  .rv-document-link:focus-visible { outline: 2px solid #80bdff; outline-offset: 2px; }
 
   /* Label tanpa bold berat; field opsional diberi penanda, bukan bintang di semua field wajib (GOV.UK) */
   .rv-modal .form-group > label { display: block; font-size: .875rem; font-weight: 500; margin-bottom: .3rem; }
@@ -233,6 +239,13 @@
         <option value="Planned">Planned</option>
         <option value="Unplanned">Unplanned</option>
         <option value="__none">Belum ditentukan</option>
+      </select>
+      <select id="rv-f-year-dev" class="form-control" aria-label="Filter Tahun Dev">
+        <option value="">Semua Tahun Dev</option>
+        <option value="2026">2026</option>
+        <option value="2027">2027</option>
+        <option value="2028">2028</option>
+        <option value="2029">2029</option>
       </select>
       <button type="button" class="btn btn-light border rv-reset" id="rv-reset" hidden>Reset</button>
     </div>
@@ -335,6 +348,14 @@
         </div>
 
         <div class="alert alert-danger mx-4 mt-3 mb-0" id="rv-error" role="alert" hidden></div>
+
+        <fieldset class="rv-sec">
+          <div>
+            <legend class="rv-sec-title">Dokumen Pendukung</legend>
+            <p class="rv-sec-desc">File yang diunggah oleh pengusul.</p>
+          </div>
+          <div class="rv-documents" id="rv-documents" aria-live="polite"></div>
+        </fieldset>
 
         <fieldset class="rv-sec">
           <div>
@@ -482,14 +503,16 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   items.forEach(function (p) { byNo[p.no] = p; p._search = searchText(p); });
 
-  var state = { status: 'ALL', q: '', dept: '', jenis: '', grup: '', pic: '', jproject: '', page: urlPage > 0 ? urlPage : 1 };
+  var state = { status: 'ALL', q: '', dept: '', jenis: '', grup: '', pic: '', jproject: '',
+    yearDev: '', page: urlPage > 0 ? urlPage : 1 };
   var el = {
     body: document.getElementById('rv-body'), info: document.getElementById('rv-info'),
     shown: document.getElementById('rv-shown'), pager: document.getElementById('rv-pager'),
     reset: document.getElementById('rv-reset'),
     q: document.getElementById('rv-q'), dept: document.getElementById('rv-f-dept'),
     jenis: document.getElementById('rv-f-jenis'), grup: document.getElementById('rv-f-grup'),
-    pic: document.getElementById('rv-f-pic'), jproject: document.getElementById('rv-f-jproject')
+    pic: document.getElementById('rv-f-pic'), jproject: document.getElementById('rv-f-jproject'),
+    yearDev: document.getElementById('rv-f-year-dev')
   };
 
   function uniq(key) {
@@ -536,7 +559,8 @@ document.addEventListener('DOMContentLoaded', function () {
       (!state.jenis || p.jenisAplikasi === state.jenis) &&
       (!state.grup || (state.grup === '__none' ? !p.kategoriGrup : p.kategoriGrup === state.grup)) &&
       (!state.pic || p.pic === state.pic) &&
-      (!state.jproject || (state.jproject === '__none' ? !p.jenisProject : p.jenisProject === state.jproject));
+      (!state.jproject || (state.jproject === '__none' ? !p.jenisProject : p.jenisProject === state.jproject)) &&
+      (!state.yearDev || String(p.yearDev || '') === state.yearDev);
   }
 
   function renderCounts() {
@@ -629,7 +653,7 @@ document.addEventListener('DOMContentLoaded', function () {
     el.info.textContent = list.length
       ? 'Menampilkan ' + (start + 1) + '–' + (start + pageItems.length) + ' dari ' + list.length
       : '';
-    el.reset.hidden = !(state.q || state.dept || state.jenis || state.grup || state.pic || state.jproject);
+    el.reset.hidden = !(state.q || state.dept || state.jenis || state.grup || state.pic || state.jproject || state.yearDev);
     renderCounts();
     renderPager(totalPages);
   }
@@ -650,11 +674,11 @@ document.addEventListener('DOMContentLoaded', function () {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(function () { state.q = el.q.value.trim().toLowerCase(); state.page = 1; render(); }, 150);
   });
-  ['dept', 'jenis', 'grup', 'pic', 'jproject'].forEach(function (k) {
+  ['dept', 'jenis', 'grup', 'pic', 'jproject', 'yearDev'].forEach(function (k) {
     el[k].addEventListener('change', function () { state[k] = el[k].value; state.page = 1; render(); });
   });
   el.reset.addEventListener('click', function () {
-    ['q', 'dept', 'jenis', 'grup', 'pic', 'jproject'].forEach(function (k) { el[k].value = ''; state[k] = ''; });
+    ['q', 'dept', 'jenis', 'grup', 'pic', 'jproject', 'yearDev'].forEach(function (k) { el[k].value = ''; state[k] = ''; });
     state.page = 1; render();
   });
   el.pager.addEventListener('click', function (e) {
@@ -796,6 +820,25 @@ document.addEventListener('DOMContentLoaded', function () {
     setText('rv-m-cc', current.costCenter);
     setText('rv-m-prioritas', current.prioritas);
     setText('rv-m-tahun-dev', current.yearDev);
+    var documents = document.getElementById('rv-documents');
+    documents.replaceChildren();
+    [
+      { id: current.flowchartFileId, name: current.flowchartName },
+      { id: current.dataExcelFileId, name: current.dataExcelName }
+    ].forEach(function (file) {
+      if (!file.id || !file.name) return;
+      var link = node('a', 'rv-document-link', file.name);
+      link.href = '/review-pengajuan/file/' + encodeURIComponent(file.id) + '/';
+      link.target = '_blank';
+      link.rel = 'noopener';
+      var icon = node('i', 'fas fa-file-alt');
+      icon.setAttribute('aria-hidden', 'true');
+      link.prepend(icon);
+      documents.appendChild(link);
+    });
+    if (!documents.children.length) {
+      documents.appendChild(node('span', 'rv-hint', 'Belum ada dokumen pendukung yang diunggah.'));
+    }
     document.getElementById('rv-m-last').textContent = current.tglReview
       ? 'Terakhir direview oleh ' + (current.uReview || '-') + ', ' + current.tglReview
       : 'Belum pernah direview';

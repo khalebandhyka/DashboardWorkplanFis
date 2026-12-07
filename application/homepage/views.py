@@ -210,6 +210,26 @@ def bukaFilePengajuan(file_id):
     return response
 
 
+@dashboard_ap.route('/review-pengajuan/file/<int:file_id>/')
+@login_required
+def bukaFileReviewPengajuan(file_id):
+    file_data = transaction.getReviewPengajuanFile(file_id)
+    if file_data['status'] == 'not_found':
+        abort(404)
+    if file_data['status'] != 'success':
+        abort(500)
+
+    mimetype = mimetypes.guess_type(file_data['nama'])[0] or 'application/octet-stream'
+    response = send_file(
+        io.BytesIO(bytes(file_data['isi'])),
+        mimetype=mimetype,
+        as_attachment=False,
+        download_name=file_data['nama'],
+    )
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
 @dashboard_ap.route('/review-pengajuan/')
 @login_required
 def reviewPengajuan():

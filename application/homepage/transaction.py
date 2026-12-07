@@ -9,6 +9,7 @@ from .model import (
     getReviewPengajuan_model, getPicFis_model, getJenisAplikasi_model, SimpanReview_model,
     getDraftPengajuan_model, getMonitoringPengajuan_model,
     getDraftFiles_model, getWorkplanFile_model,
+    getReviewPengajuanFile_model,
     cekPrioritasPengajuan_model, simpanDraftPengajuan_model,
     kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model,
     isAdminUser_model, getMasterKategori_model, MasterKategori_model,
@@ -375,7 +376,8 @@ def getReviewPengajuan():
     keys = ('no', 'noFaktur', 'deskripsi', 'nikPengusul', 'namaPengusul', 'dept', 'costCenter',
             'jenisAplikasi', 'kategoriGrup', 'prioritas', 'status', 'catatan',
             'pic', 'jenisProject', 'keterangan', 'uReview', 'tglReview', 'picIt', 'programmer',
-            'kapasitas', 'statusSinkronisasi', 'namaAplikasi', 'yearDev')
+            'kapasitas', 'statusSinkronisasi', 'namaAplikasi', 'yearDev',
+            'flowchartFileId', 'flowchartName', 'dataExcelFileId', 'dataExcelName')
     hasil = []
     for row in data['data']:
         x = dict(zip(keys, row))
@@ -385,6 +387,10 @@ def getReviewPengajuan():
             x['kapasitas'] = int(k) if k.is_integer() else k
         x['status'] = x['status'] or 'PENDING'
         x['isTransferred'] = x['statusSinkronisasi'] == 'TERKIRIM'
+        for key in ('flowchartFileId', 'dataExcelFileId'):
+            x[key] = int(x[key]) if x[key] is not None else None
+        x['flowchartName'] = x['flowchartName'] or ''
+        x['dataExcelName'] = x['dataExcelName'] or ''
         hasil.append(x)
     return hasil
 
@@ -742,6 +748,25 @@ def getWorkplanFile(file_id, nik):
     if not data.get('status'):
         Log.error("getWorkplanFile: " + str(data.get('msg') or data.get('message')))
         return {'status': 'error', 'message': 'Gagal mengambil file dari database.'}
+    if not data.get('data'):
+        return {'status': 'not_found'}
+    return {
+        'status': 'success',
+        'nama': data['data'][0][0],
+        'isi': data['data'][0][1],
+    }
+
+
+def getReviewPengajuanFile(file_id):
+    try:
+        file_id = int(file_id)
+    except (TypeError, ValueError):
+        return {'status': 'not_found'}
+
+    data = getReviewPengajuanFile_model({'id': file_id})
+    if not data.get('status'):
+        Log.error("getReviewPengajuanFile: " + str(data.get('msg') or data.get('message')))
+        return {'status': 'error', 'message': 'Gagal mengambil dokumen pengajuan.'}
     if not data.get('data'):
         return {'status': 'not_found'}
     return {
