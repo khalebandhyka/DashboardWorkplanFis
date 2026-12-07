@@ -91,6 +91,41 @@
   .dm-size select { width: auto; height: 30px; padding: .15rem .5rem; font-size: .85rem; border-color: var(--line); }
   .dm-foot .page-link { color: var(--text); border-color: var(--line); min-width: 34px; text-align: center; }
   .dm-foot .page-item.active .page-link { background: #007bff; border-color: #007bff; color: #fff; }
+
+    /* ===== Modal Progress Bulanan (tombol mata) ===== */
+  .dm-modal { --line: #e3e6ea; --muted: #6c757d; --text: #212529; --soft: #f8f9fa;
+              display: none; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2000;
+              align-items: center; justify-content: center; padding: 1rem; background: rgba(33, 37, 41, .5); }
+  .dm-modal.open { display: flex; }
+  .dm-dialog { display: flex; flex-direction: column; width: 100%; max-width: 960px; max-height: calc(100vh - 2rem);
+               background: #fff; border: 1px solid var(--line); border-radius: 8px; color: var(--text); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+  .dm-dialog-head { display: flex; align-items: center; justify-content: space-between; padding: .9rem 1.25rem; border-bottom: 1px solid var(--line); }
+  .dm-dialog-head h2 { font-size: 1rem; font-weight: 600; margin: 0; }
+  .dm-x { width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 1rem; cursor: pointer; }
+  .dm-x:hover { background: #f1f3f5; color: var(--text); }
+  .dm-dialog-body { padding: 1.25rem; overflow-y: auto; }
+  .dm-sum { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: .9rem 1rem; margin-bottom: 1rem; }
+  .dm-sum-title { font-size: 1rem; font-weight: 600; line-height: 1.35; margin: 0 0 .4rem; }
+  .dm-sum-meta { display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; font-size: .85rem; color: var(--muted); }
+  .dm-sum-meta b { color: var(--text); font-weight: 600; }
+  .dm-months { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
+  .dm-month { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem .75rem; }
+  .dm-month.edited { border-color: #17a2b8; }
+  .dm-month-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: .35rem; }
+  .dm-month-name { font-size: .8rem; font-weight: 600; color: var(--muted); }
+  .dm-pen { width: 26px; height: 26px; border: 0; border-radius: 50%; background: transparent; color: #adb5bd; font-size: .75rem; cursor: pointer; }
+  .dm-pen:hover { background: #f1f3f5; color: #17a2b8; }
+  .dm-month textarea { display: block; width: 100%; min-height: 92px; resize: vertical; padding: .45rem .6rem; border: 1px solid var(--line);
+                       border-radius: 6px; background: var(--soft); color: var(--text); font-size: .85rem; line-height: 1.4; }
+  .dm-month textarea:focus { outline: 0; border-color: #17a2b8; background: #fff; box-shadow: 0 0 0 .15rem rgba(23, 162, 184, .2); }
+  .dm-dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 1.25rem; border-top: 1px solid var(--line); }
+  .dm-msg { font-size: .85rem; color: var(--muted); }
+  .dm-msg.ok { color: #28a745; }
+  .dm-msg.err { color: #dc3545; }
+  .dm-dialog-foot .btn { white-space: nowrap; }
+  @media (max-width: 991px) { .dm-months { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 639px) { .dm-months { grid-template-columns: repeat(2, 1fr); } .dm-dialog-foot { flex-direction: column; align-items: stretch; } }
+  @media (max-width: 479px) { .dm-months { grid-template-columns: 1fr; } }
 </style>
 
 <div class="container-fluid pt-3 pb-4 dm">
@@ -177,7 +212,7 @@
             <td class="dm-c dm-muted">-</td>
             {% endif %}
             <td class="dm-act">
-              <button type="button" class="btn btn-info" title="Lihat" data-no="{{ d.no }}"><i class="fas fa-eye"></i></button>
+              <button type="button" class="btn btn-info dm-view" title="Lihat" data-no="{{ d.no }}"><i class="fas fa-eye"></i></button>
               <button type="button" class="btn btn-primary" title="Ubah" data-no="{{ d.no }}"><i class="fas fa-edit"></i></button>
               <button type="button" class="btn btn-warning" title="PDF" data-no="{{ d.no }}"><i class="fas fa-file-pdf"></i></button>
               <button type="button" class="btn btn-success" title="Dokumen" data-no="{{ d.no }}"><i class="fas fa-file-alt"></i></button>
@@ -199,6 +234,33 @@
         </label>
       </div>
       <nav aria-label="Halaman"><ul class="pagination pagination-sm" id="dm-pager"></ul></nav>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Progress Bulanan: dibuka dari tombol mata di kolom Aksi, diisi manual lalu disimpan ke database -->
+<div class="dm-modal" id="dm-modal" role="dialog" aria-modal="true" aria-labelledby="dm-modal-title" aria-hidden="true">
+  <div class="dm-dialog">
+    <div class="dm-dialog-head">
+      <h2 id="dm-modal-title"><i class="fas fa-tasks mr-2" style="color:#17a2b8"></i>Rincian Progress Bulanan</h2>
+      <button type="button" class="dm-x" id="dm-modal-x" aria-label="Tutup"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="dm-dialog-body">
+      <div class="dm-sum">
+        <p class="dm-sum-title" id="dm-m-app"></p>
+        <div class="dm-sum-meta">
+          <span>PIC: <b id="dm-m-pic"></b></span>
+          <span>Kapasitas: <b id="dm-m-kap"></b></span>
+        </div>
+      </div>
+      <div class="dm-months" id="dm-m-months"></div>
+    </div>
+    <div class="dm-dialog-foot">
+      <span class="dm-msg" id="dm-m-msg" role="status" aria-live="polite"></span>
+      <div>
+        <button type="button" class="btn btn-light border" id="dm-modal-close">Batal</button>
+        <button type="button" class="btn btn-info ml-1" id="dm-modal-save"><i class="fas fa-save mr-1"></i>Simpan</button>
+      </div>
     </div>
   </div>
 </div>
@@ -307,6 +369,145 @@ document.addEventListener('DOMContentLoaded', function () {
     page = Math.floor(first / pageSize) + 1;
     try { localStorage.setItem(SIZE_KEY, pageSize); } catch (e) {}
     apply();
+  });
+
+  // ===== Modal Progress Bulanan (tombol mata): isi manual, simpan ke database =====
+  var dmData = {{ listData|tojson }};
+  var dmProgress = {{ progress|default({}, true)|tojson }};
+  var SAVE_URL = {{ url_for('pms_v2.simpanProgressBulanan')|tojson }};
+  var byNo = {};
+  dmData.forEach(function (d) { byNo[String(d.no)] = d; });
+  var BLN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  var modal = document.getElementById('dm-modal'),
+      btnX = document.getElementById('dm-modal-x'),
+      btnClose = document.getElementById('dm-modal-close'),
+      btnSave = document.getElementById('dm-modal-save'),
+      elMsg = document.getElementById('dm-m-msg'),
+      areas = [], initial = [], curNo = null, armed = false, lastFocus = null;
+  document.body.appendChild(modal);   // di luar wrapper halaman agar position:fixed tidak terpengaruh layout AdminLTE
+
+  function setText(id, value) { document.getElementById(id).textContent = (value === null || value === undefined || value === '') ? '-' : value; }
+  function showMsg(text, kind) { elMsg.textContent = text || ''; elMsg.className = 'dm-msg' + (kind ? ' ' + kind : ''); }
+  function isDirty() { return areas.some(function (t, i) { return t.value.trim() !== initial[i]; }); }
+
+  function openDetail(no) {
+    var d = byNo[String(no)];
+    if (!d) return;
+    curNo = d.no;
+    armed = false;
+    showMsg('');
+    setText('dm-m-app', d.deskripsi);
+    setText('dm-m-pic', d.pic);
+    setText('dm-m-kap', d.modulDisetujui);
+
+    var saved = dmProgress[String(d.no)] || {}, box = document.getElementById('dm-m-months');
+    box.replaceChildren();
+    areas = [];
+    initial = [];
+    BLN.forEach(function (name, i) {
+      var text = saved[String(i + 1)] || '';
+      var cardEl = node('div', 'dm-month');
+      var top = node('div', 'dm-month-top');
+      top.appendChild(node('span', 'dm-month-name', name));
+      var pen = node('button', 'dm-pen');
+      pen.type = 'button';
+      pen.title = 'Ubah progress ' + name;
+      pen.setAttribute('aria-label', 'Ubah progress ' + name);
+      pen.appendChild(node('i', 'fas fa-pen'));
+      top.appendChild(pen);
+      var ta = node('textarea');
+      ta.maxLength = 2000;
+      ta.placeholder = 'Tuliskan progress...';
+      ta.value = text;
+      ta.setAttribute('aria-label', 'Progress bulan ' + name);
+      pen.addEventListener('click', function () { ta.focus(); });
+      ta.addEventListener('input', function () {
+        cardEl.classList.toggle('edited', ta.value.trim() !== initial[i]);
+        armed = false;
+        showMsg('');
+      });
+      cardEl.appendChild(top);
+      cardEl.appendChild(ta);
+      box.appendChild(cardEl);
+      areas.push(ta);
+      initial.push(text.trim());
+    });
+
+    lastFocus = document.activeElement;
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    btnX.focus();
+  }
+
+  function closeDetail() {
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    curNo = null;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  // Tutup: kalau ada isian yang belum disimpan, minta tutup sekali lagi agar tidak hilang tanpa sengaja
+  function tryClose() {
+    if (isDirty() && !armed) {
+      armed = true;
+      showMsg('Ada perubahan yang belum disimpan. Klik Batal lagi untuk membuangnya.', 'err');
+      return;
+    }
+    closeDetail();
+  }
+
+  function save() {
+    if (curNo === null) return;
+    var payload = { no: curNo, bulan: {} };
+    areas.forEach(function (t, i) { payload.bulan[String(i + 1)] = t.value.trim(); });
+    btnSave.disabled = true;
+    showMsg('Menyimpan...');
+    fetch(SAVE_URL, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      return r.json().catch(function () { return { status: 'error', message: 'Respons server tidak valid. Coba muat ulang halaman.' }; });
+    }).then(function (res) {
+      if (res.status === 'success') {
+        var kept = {};
+        areas.forEach(function (t, i) {
+          initial[i] = t.value.trim();
+          if (initial[i]) kept[String(i + 1)] = initial[i];
+          t.parentNode.classList.remove('edited');
+        });
+        dmProgress[String(payload.no)] = kept;
+        armed = false;
+        showMsg(res.message || 'Progress tersimpan.', 'ok');
+      } else {
+        showMsg(res.message || 'Simpan gagal.', 'err');
+      }
+    }).catch(function () {
+      showMsg('Tidak dapat terhubung ke server.', 'err');
+    }).then(function () {
+      btnSave.disabled = false;
+    });
+  }
+
+  tbl.tBodies[0].addEventListener('click', function (e) {
+    var btn = e.target.closest('.dm-view');
+    if (btn) openDetail(btn.dataset.no);
+  });
+  btnX.addEventListener('click', tryClose);
+  btnClose.addEventListener('click', tryClose);
+  btnSave.addEventListener('click', save);
+  document.addEventListener('keydown', function (e) {
+    if (!modal.classList.contains('open')) return;
+    if (e.key === 'Escape') { tryClose(); return; }
+    if (e.key === 'Tab') {   // fokus tetap di dalam modal
+      var f = Array.prototype.slice.call(modal.querySelectorAll('button:not([disabled]), textarea'));
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
   });
 
   function csvCell(v) { return '"' + String(v).replace(/\s*\n\s*/g, ' ').replace(/"/g, '""').trim() + '"'; }
