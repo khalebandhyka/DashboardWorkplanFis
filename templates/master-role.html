@@ -166,7 +166,7 @@ $(function () {
             $(this).toggle(ok);
             if (ok) { n++; $(this).find('.dm-no').text(n); }
         });
-        $('#dm-shown').text(n + ' dari ' + $rows.length + ' role');
+        $('#dm-shown').text(kw ? n + ' dari ' + $rows.length + ' role' : $rows.length + ' role');
         $('#dm-empty').toggle(n === 0);
     }
     var timer;
