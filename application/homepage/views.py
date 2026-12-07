@@ -87,6 +87,14 @@ def simpanProgressBulanan():
     return jsonify(result), (200 if result['status'] == 'success' else 400)
 
 
+@dashboard_ap.route('/dashboard-summary/')
+@login_required
+@role_required
+def dashboardSummary():
+    return render_template('dashboard-summary.html', submenu='dash_sum',
+                           listData=transaction.getDashboardSummary())
+
+
 # Menu "Workplan" di fis_ms_page mengarah ke /workplan/; isinya halaman Data Master.
 # Template workplan.html lama (simulasi) tidak dipakai lagi.
 @dashboard_ap.route('/monitoring-dan-progres/')

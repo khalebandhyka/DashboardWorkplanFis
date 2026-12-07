@@ -11,7 +11,7 @@ from .model import (
     getDraftFiles_model, getWorkplanFile_model,
     getReviewPengajuanFile_model,
     cekPrioritasPengajuan_model, simpanDraftPengajuan_model,
-    kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model,
+    kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model, getDashboardSummary_model,
     isAdminUser_model, getMasterKategori_model, MasterKategori_model,
     getProgressBulanan_model, simpanProgressBulanan_model
 )
@@ -484,6 +484,46 @@ def SimpanProgressBulanan(form, idUser):
                     'title': 'Gagal'}
         bulan[k] = v
     return simpanProgressBulanan_model({'no': no, 'bulan': bulan, 'nik': str(idUser)})
+
+
+def _num(v):
+    try:
+        return float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+DASH_KEYS = ('status', 'noSr', 'deskripsi', 'aplikasi', 'namaAplikasi', 'kategori', 'pic', 'jenis', 'dept',
+             'tahun', 'mulai', 'selesai', 'target') + BULAN_KEYS + DOK_KEYS + ('catatan',)
+
+
+def _status_dev(x):
+    # Seperti dashboard Apps Script, tetapi realisasi penuh dicek dulu: SR selesai tanpa jadwal tetap DONE
+    if x['status'] != 'APPROVE':
+        return None
+    if x['realisasi'] > 0 and x['realisasi'] >= x['target']:
+        return 'DONE'
+    return 'Progres' if x['mulai'] or x['realisasi'] > 0 else 'Belum Mulai'
+
+
+def getDashboardSummary():
+    data = getDashboardSummary_model()
+    if not data.get('status'):
+        Log.error("getDashboardSummary: " + str(data.get('msg') or data.get('message')))
+        return []
+    hasil = []
+    for row in data['data']:
+        x = dict(zip(DASH_KEYS, row))
+        x['target'] = _num(x['target'])
+        x['bulan'] = [_num(x.pop(b)) for b in BULAN_KEYS]
+        x['realisasi'] = sum(x['bulan'])
+        x['dok'] = [_flag(x.pop(k)) for k in DOK_KEYS]
+        x['tahun'] = _tahun(x['tahun'])
+        for k in ('noSr', 'deskripsi', 'aplikasi', 'namaAplikasi', 'kategori', 'pic', 'jenis', 'dept', 'catatan'):
+            x[k] = ' '.join(str(x[k] or '').split())
+        x['statusDev'] = _status_dev(x)
+        hasil.append(x)
+    return hasil
 
 
 def getPicFis():

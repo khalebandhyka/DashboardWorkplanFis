@@ -1,0 +1,573 @@
+{% extends "index.html" %}
+{% block content %}
+<style>
+  .ds { --line: #e3e6ea; --muted: #6c757d; --ink: #212529; --soft: #eceef1; --rej: #dc3545; font-variant-numeric: tabular-nums; }
+
+  /* Judul + temuan + filter tahun */
+  .ds-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem 1.5rem; margin-bottom: 1rem; }
+  .ds-title h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -.01em; margin: 0; }
+  .ds-finding { font-size: .95rem; color: #495057; margin: .2rem 0 0; }
+  .ds-finding b { color: var(--ink); }
+  .ds-finding .neg { color: var(--rej); font-weight: 600; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+  .ds-tools { display: flex; align-items: center; gap: .5rem; max-width: 100%; }
+  .ds-seg { display: flex; background: var(--soft); border-radius: 8px; padding: 3px; overflow-x: auto; scrollbar-width: none; }
+  .ds-seg button { border: 0; background: none; height: 30px; padding: 0 .8rem; border-radius: 6px; font-size: .85rem; color: #495057; white-space: nowrap; }
+  .ds-seg button:hover { color: var(--ink); }
+  .ds-seg button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .ds-refresh { width: 36px; height: 36px; border-radius: 8px; background: var(--soft); border: 0; color: #495057; flex: none; }
+  .ds-refresh:hover { color: var(--ink); background: #e2e5e9; }
+
+  /* Panel ringkasan: satu wadah, dibagi garis */
+  .ds-sum { display: grid; grid-template-columns: minmax(280px, 5fr) 12fr; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .ds-split { display: grid; grid-template-columns: 3fr 2fr; }
+  .ds-lead, .ds-group { padding: 1.25rem 1.5rem; }
+  .ds-lead { border-right: 1px solid var(--line); }
+  .ds-group + .ds-group { border-left: 1px solid var(--line); }
+  .ds-lbl { font-size: .875rem; font-weight: 600; color: #495057; }
+  .ds-lead-val { display: flex; align-items: baseline; gap: .75rem; margin: .3rem 0 .9rem; }
+  #kpi-ytd-val { font-size: 2.25rem; font-weight: 700; line-height: 1; letter-spacing: -.02em; color: var(--ink); }
+  .ds-lead-state { font-size: .875rem; font-weight: 600; }
+  .ds-track { position: relative; height: 10px; background: var(--soft); border-radius: 5px; }
+  .ds-track span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; transition: width .4s, background-color .4s; }
+  .ds-track i { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: #868e96; }
+  .ds-ticks { position: relative; height: 18px; font-size: .72rem; color: var(--muted); }
+  .ds-ticks span { position: absolute; top: 4px; transform: translateX(-50%); }
+  .ds-lead-sub { font-size: .85rem; color: var(--muted); margin: .4rem 0 0; }
+  .ds-lead-sub b { color: var(--ink); font-weight: 600; }
+  .ds-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin-bottom: .6rem; }
+  .ds-group-n { font-size: .8rem; color: var(--muted); }
+  .ds-stack { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; background: var(--soft); margin-bottom: .85rem; }
+  .ds-stack span { min-width: 4px; transition: flex-grow .4s; }
+  .ds-cells { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0 -.5rem; }
+  .ds-cell { flex: 1 1 auto; background: none; border: 0; border-radius: 6px; padding: .35rem .5rem; text-align: left; color: var(--ink); }
+  .ds-cell .k { white-space: nowrap; }
+  .ds-cell:hover:not(:disabled), .ds-cell:focus-visible { background: #f3f5f7; outline: 0; }
+  .ds-cell:focus-visible { box-shadow: 0 0 0 2px #86b7fe; }
+  .ds-cell .k { display: flex; align-items: center; gap: .4rem; font-size: .8rem; color: var(--muted); line-height: 1.2; }
+  .ds-cell .k::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+  .ds-cell .v { display: block; font-size: 1.5rem; font-weight: 600; line-height: 1.3; }
+  .ds-cell .p { font-size: .75rem; color: var(--muted); }
+  .ds-cell:disabled { cursor: default; }
+  .ds-cell:disabled .v { color: #adb5bd; }
+  @media (max-width: 1199px) { .ds-sum { grid-template-columns: 1fr; } .ds-lead { border-right: 0; border-bottom: 1px solid var(--line); } }
+  @media (max-width: 767px) { .ds-split { grid-template-columns: 1fr; } .ds-group + .ds-group { border-left: 0; border-top: 1px solid var(--line); } }
+
+  .ds-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; height: 100%; }
+  .ds-card-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .75rem 1rem; border-bottom: 1px solid var(--line); }
+  .ds-card-head h2 { font-size: .95rem; font-weight: 600; margin: 0; }
+  .ds-card-head small { color: var(--muted); }
+  .ds-chart { height: 300px; padding: .5rem; }
+  .ds-chart.sm { height: 260px; overflow-x: hidden; overflow-y: auto; }
+
+  /* Filter tambahan dari klik chart */
+  .ds-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .5rem; font-size: .8rem; color: var(--muted); }
+  .ds-chips:empty { display: none; }
+  .ds-chip { background: #e7f1ff; color: #0b5ed7; border: 0; border-radius: 999px; padding: .15rem .6rem; font-size: .8rem; }
+  .ds-chip:hover { background: #d0e4ff; }
+
+  .ds-bar { height: 8px; background: #e9ecef; border-radius: 999px; overflow: hidden; margin: .45rem 0 .35rem; }
+  .ds-bar span { display: block; height: 100%; background: var(--c); border-radius: 999px; transition: width .4s; }
+
+  .ds-alert-list { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow: auto; }
+  .ds-alert-list li { padding: .55rem 1rem; border-bottom: 1px solid #f1f3f5; font-size: .82rem; }
+  .ds-alert-list li:last-child { border-bottom: 0; }
+  .ds-alert-list .t { font-weight: 600; }
+  .ds-alert-list .d { color: var(--muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .ds-rekap-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .ds-rekap-tools .nav-link { padding: .25rem .65rem; font-size: .8rem; }
+  .ds-rekap-tools input { height: 30px; font-size: .8rem; max-width: 200px; }
+  .ds-rekap { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .4rem; padding: .85rem 1rem; max-height: 340px; overflow: auto; }
+  .ds-rekap button { display: flex; align-items: center; gap: .5rem; width: 100%; background: #f8f9fa; border: 1px solid transparent; border-radius: 6px; padding: .4rem .6rem; font-size: .8rem; text-align: left; }
+  .ds-rekap button:hover { border-color: #b6d4fe; background: #f1f7ff; }
+  .ds-rekap .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .ds-rekap .p { color: var(--muted); font-size: .72rem; }
+  .ds-rekap .c { font-weight: 700; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 .45rem; }
+
+  .ds-empty { color: var(--muted); font-size: .85rem; text-align: center; padding: 2rem 1rem; }
+  .ds-st { font-size: .72rem; font-weight: 600; padding: .1rem .45rem; border-radius: 4px; color: #fff; white-space: nowrap; }
+  #ds-modal .table { font-size: .82rem; }
+  #ds-modal .table td.desc { min-width: 260px; }
+  .ds-mini { width: 90px; }
+</style>
+
+<div class="container-fluid pt-3 pb-4 ds">
+
+  <div class="ds-title">
+    <div>
+      <h1>Dashboard Summary</h1>
+      <p class="ds-finding" id="ds-finding"></p>
+      <div class="ds-chips" id="ds-chips"></div>
+    </div>
+    <div class="ds-tools">
+      <div class="ds-seg" id="ds-year" role="group" aria-label="Periode tahun SR"></div>
+      <button type="button" class="ds-refresh" onclick="location.reload()" title="Muat ulang data" aria-label="Muat ulang data"><i class="fas fa-sync-alt"></i></button>
+    </div>
+  </div>
+
+  <!-- RINGKASAN -->
+  <section class="ds-sum mb-3" aria-label="Ringkasan workplan">
+    <div class="ds-lead">
+      <span class="ds-lbl">Realisasi modul YTD</span>
+      <div class="ds-lead-val"><span id="kpi-ytd-val">0%</span><span class="ds-lead-state" id="kpi-ytd-state"></span></div>
+      <div class="ds-track" role="img" id="kpi-ytd-track"><span id="kpi-ytd-bar"></span><i style="left:40%"></i><i style="left:80%"></i></div>
+      <div class="ds-ticks" aria-hidden="true"><span style="left:40%">40%</span><span style="left:80%">80%</span></div>
+      <p class="ds-lead-sub"><b id="kpi-ytd-real">0</b> dari <b id="kpi-ytd-target">0</b> modul SR disetujui selesai · sisa <b id="kpi-ytd-left">0</b></p>
+    </div>
+    <div class="ds-split">
+      <div class="ds-group">
+        <div class="ds-group-head"><span class="ds-lbl">Status pengajuan</span><span class="ds-group-n" id="ds-st-n"></span></div>
+        <div class="ds-stack" id="ds-st-bar" aria-hidden="true"></div>
+        <div class="ds-cells" id="ds-st-cells"></div>
+      </div>
+      <div class="ds-group">
+        <div class="ds-group-head"><span class="ds-lbl">Status development</span><span class="ds-group-n" id="ds-dev-n"></span></div>
+        <div class="ds-stack" id="ds-dev-bar" aria-hidden="true"></div>
+        <div class="ds-cells" id="ds-dev-cells"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TREN -->
+  <div class="row">
+    <div class="col-lg-8 mb-3">
+      <div class="ds-card">
+        <div class="ds-card-head"><h2><i class="fas fa-chart-line mr-1 text-primary"></i>Realisasi Modul per Bulan</h2><small>Batang: modul selesai · Garis: % kumulatif YTD</small></div>
+        <div class="ds-chart" id="ch-month"></div>
+      </div>
+    </div>
+    <div class="col-lg-4 mb-3">
+      <div class="ds-card">
+        <div class="ds-card-head"><h2><i class="fas fa-chart-bar mr-1 text-primary"></i>Progres per Quarter</h2><small>% kumulatif terhadap target</small></div>
+        <div class="ds-chart" id="ch-quarter"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KOMPOSISI -->
+  <div class="row">
+    <div class="col-xl-3 col-md-6 mb-3"><div class="ds-card"><div class="ds-card-head"><h2>Planned vs Unplanned</h2></div><div class="ds-chart sm" id="ch-jenis"></div></div></div>
+    <div class="col-xl-3 col-md-6 mb-3"><div class="ds-card"><div class="ds-card-head"><h2>Distribusi Aplikasi/Sistem</h2></div><div class="ds-chart sm" id="ch-apl"></div></div></div>
+    <div class="col-xl-3 col-md-6 mb-3"><div class="ds-card"><div class="ds-card-head"><h2>% Penyelesaian Aplikasi</h2></div><div class="ds-chart sm" id="ch-apl-pct"></div></div></div>
+    <div class="col-xl-3 col-md-6 mb-3"><div class="ds-card"><div class="ds-card-head"><h2>Progres per PIC FIS</h2></div><div class="ds-chart sm" id="ch-pic"></div></div></div>
+  </div>
+
+  <!-- DOKUMEN & PERLU PERHATIAN -->
+  <div class="row">
+    <div class="col-lg-6 mb-3">
+      <div class="ds-card">
+        <div class="ds-card-head"><h2><i class="fas fa-file-alt mr-1 text-info"></i>Status Dokumen &amp; Prosedur</h2><small>SR disetujui · klik batang untuk SR yang belum lengkap</small></div>
+        <div class="ds-chart" id="ch-dok"></div>
+      </div>
+    </div>
+    <div class="col-lg-6 mb-3">
+      <div class="ds-card">
+        <div class="ds-card-head"><h2><i class="fas fa-exclamation-triangle mr-1 text-warning"></i>Perlu Perhatian</h2><button type="button" class="btn btn-link btn-sm p-0" id="ds-alert-all"></button></div>
+        <ul class="ds-alert-list" id="ds-alert"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- REKAP JUMLAH -->
+  <div class="ds-card" style="height:auto">
+    <div class="ds-card-head flex-wrap">
+      <h2><i class="fas fa-list-ol mr-1 text-success"></i>Rekap Jumlah SR</h2>
+      <div class="ds-rekap-tools">
+        <ul class="nav nav-pills" id="ds-rekap-tabs"></ul>
+        <input type="search" class="form-control" id="ds-rekap-q" placeholder="Cari..." aria-label="Cari rekap">
+      </div>
+    </div>
+    <div class="ds-rekap" id="ds-rekap"></div>
+  </div>
+</div>
+
+<!-- MODAL RINCIAN -->
+<div class="modal fade" id="ds-modal" tabindex="-1" role="dialog" aria-labelledby="ds-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="ds-modal-title"></h5>
+        <div class="ml-auto">
+          <button type="button" class="btn btn-sm btn-success" id="ds-modal-csv"><i class="fas fa-file-csv mr-1"></i>Export CSV</button>
+          <button type="button" class="close ml-2" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
+        </div>
+      </div>
+      <div class="modal-body p-0">
+        <table class="table table-sm table-hover mb-0">
+          <thead class="thead-light"><tr><th>No. SR</th><th>Aplikasi/Sistem</th><th>Deskripsi</th><th>PIC FIS</th><th>Status</th><th>Status Dev</th><th class="text-center">Modul</th><th class="text-center">Realisasi</th><th>Progres</th></tr></thead>
+          <tbody id="ds-modal-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='plugins/highcharts/highcharts.js') }}"></script>
+<script>
+(function () {
+  var DATA = {{ listData|tojson }};
+  var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  var DOK = ['FORM/FMB', 'Prosedur', 'Package', 'UAT', 'TO', 'Production', 'Dummy', 'User Manual'];
+  var STATUS = {
+    APPROVE: { label: 'Disetujui', color: '#28a745' },
+    REVISI:  { label: 'Revisi', color: '#fd7e14' },
+    HOLD:    { label: 'Hold', color: '#5b7083' },
+    REJECT:  { label: 'Reject', color: '#dc3545' },
+    PENDING: { label: 'Menunggu review', color: '#17a2b8' }
+  };
+  var DEV_COLOR = { 'DONE': '#28a745', 'Progres': '#007bff', 'Belum Mulai': '#ced4da' };
+  // Nilai kosong dipetakan ke label agar tetap bisa difilter dan diklik
+  var FILTERS = [
+    { key: 'tahun', label: 'Periode Tahun SR', empty: 'Tanpa Tahun', sort: 'desc' },
+    { key: 'status', label: 'Status Pengajuan', fmt: function (v) { return STATUS[v] ? STATUS[v].label : v; }, order: Object.keys(STATUS) },
+    { key: 'statusDev', label: 'Status Dev', empty: '-', order: ['Belum Mulai', 'Progres', 'DONE'] },
+    { key: 'jenis', label: 'Jenis Project', empty: 'Tanpa Jenis' },
+    { key: 'kategori', label: 'Kategori', empty: 'Tanpa Kategori' },
+    { key: 'aplikasi', label: 'Aplikasi/Sistem', empty: 'Tanpa Aplikasi' },
+    { key: 'pic', label: 'PIC FIS', empty: 'Belum Ada PIC' },
+    { key: 'dept', label: 'Dept Pengaju', empty: 'Tanpa Dept' }
+  ];
+  var FMAP = {};
+  FILTERS.forEach(function (f) { FMAP[f.key] = f; });
+
+  function val(row, key) { var v = row[key]; return (v === null || v === undefined || v === '') ? (FMAP[key].empty || '-') : v; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n, d) { return Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: d === undefined ? 1 : d }); }
+  function pct(a, b) { return b > 0 ? a * 100 / b : 0; }
+  function sum(rows, f) { return rows.reduce(function (s, r) { return s + f(r); }, 0); }
+  function isOk(r) { return r.status === 'APPROVE'; }
+  function groupBy(rows, key) {
+    var m = {};
+    rows.forEach(function (r) { var k = val(r, key); (m[k] = m[k] || []).push(r); });
+    return m;
+  }
+  function today() { return new Date().toISOString().slice(0, 10); }
+
+  Highcharts.setOptions({
+    lang: { thousandsSep: '.', decimalPoint: ',', months: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] },
+    credits: { enabled: false },
+    title: { text: null },
+    chart: { style: { fontFamily: 'inherit' }, backgroundColor: 'transparent' },
+    colors: ['#007bff', '#20c997', '#fd7e14', '#6f42c1', '#e83e8c', '#17a2b8', '#ffc107', '#6c757d', '#28a745'],
+    legend: { itemStyle: { fontWeight: '500', fontSize: '11px' } },
+    plotOptions: { series: { cursor: 'pointer', animation: { duration: 400 } } }
+  });
+
+  // ===== Filter =====
+  // Filter utama hanya tahun; filter lain datang dari klik chart dan tampil sebagai label
+  var state = {};
+  var years = Object.keys(groupBy(DATA, 'tahun')).sort(function (a, b) {
+    var na = /^\d+$/.test(a), nb = /^\d+$/.test(b);
+    return na && nb ? b.localeCompare(a) : na ? -1 : nb ? 1 : 0;
+  });
+  var yearBox = document.getElementById('ds-year');
+  yearBox.innerHTML = [''].concat(years).map(function (y) {
+    return '<button type="button" data-y="' + esc(y) + '">' + esc(y || 'Semua tahun') + '</button>';
+  }).join('');
+  yearBox.querySelectorAll('button').forEach(function (b) { b.onclick = function () { setFilter('tahun', b.dataset.y); }; });
+
+  function setFilter(key, v) {
+    if (v) state[key] = v; else delete state[key];
+    render();
+  }
+  // Klik elemen chart: klik kedua pada nilai yang sama melepas filter
+  function toggleFilter(key, v) { setFilter(key, state[key] === v ? '' : v); }
+
+  function filtered() {
+    return DATA.filter(function (r) {
+      for (var k in state) if (val(r, k) !== state[k]) return false;
+      return true;
+    });
+  }
+
+  function renderChips(rows) {
+    yearBox.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String((state.tahun || '') === b.dataset.y)); });
+    var keys = Object.keys(state).filter(function (k) { return k !== 'tahun'; });
+    var el = document.getElementById('ds-chips');
+    if (!keys.length) { el.innerHTML = ''; return; }
+    el.innerHTML = '<span>Disaring:</span>' + keys.map(function (k) {
+      var f = FMAP[k];
+      return '<button type="button" class="ds-chip" data-k="' + k + '" aria-label="Hapus filter ' + esc(f.label) + '">' + esc(f.label) + ': <b>' + esc(f.fmt ? f.fmt(state[k]) : state[k]) + '</b> &times;</button>';
+    }).join('') + '<span>' + fmt(rows.length, 0) + ' SR</span>';
+    el.querySelectorAll('.ds-chip').forEach(function (b) { b.onclick = function () { setFilter(b.dataset.k, ''); }; });
+  }
+
+  // ===== Ringkasan =====
+  // Bar proporsi + angka per kategori; klik angka membuka daftar SR-nya
+  function renderGroup(prefix, order, colors, labels, rows, key, title) {
+    var g = groupBy(rows, key);
+    var total = rows.length;
+    document.getElementById(prefix + '-bar').innerHTML = order.map(function (k) {
+      var n = (g[k] || []).length;
+      return n ? '<span style="flex-grow:' + n + ';background:' + colors[k] + '" title="' + esc(labels[k]) + ': ' + n + '"></span>' : '';
+    }).join('');
+    var cells = document.getElementById(prefix + '-cells');
+    cells.innerHTML = order.map(function (k) {
+      var n = (g[k] || []).length;
+      return '<button type="button" class="ds-cell" data-k="' + k + '" style="--c:' + colors[k] + '"' + (n ? '' : ' disabled') + '>' +
+        '<span class="k">' + esc(labels[k]) + '</span><span class="v">' + fmt(n, 0) + '</span><span class="p">' + (n ? fmt(pct(n, total)) + '%' : '&ndash;') + '</span></button>';
+    }).join('');
+    cells.querySelectorAll('.ds-cell').forEach(function (b) {
+      b.onclick = function () { openList(title + ': ' + labels[b.dataset.k], g[b.dataset.k] || []); };
+    });
+  }
+
+  function renderKpi(rows) {
+    var ok = rows.filter(isOk);
+    var target = sum(ok, function (r) { return r.target; });
+    var real = sum(ok, function (r) { return r.realisasi; });
+    var p = pct(real, target);
+    // Ambang 40% / 80% sama dengan dashboard Apps Script
+    var lv = p >= 80 ? ['Sesuai target', '#28a745'] : p >= 40 ? ['Berjalan', '#e0a800'] : ['Di bawah 40%', '#dc3545'];
+    document.getElementById('kpi-ytd-val').textContent = fmt(p, 1) + '%';
+    var st = document.getElementById('kpi-ytd-state');
+    st.textContent = lv[0]; st.style.color = lv[1];
+    var bar = document.getElementById('kpi-ytd-bar');
+    bar.style.width = Math.min(100, p) + '%'; bar.style.background = lv[1];
+    document.getElementById('kpi-ytd-track').setAttribute('aria-label', 'Realisasi ' + fmt(p, 1) + '% dari target');
+    document.getElementById('kpi-ytd-real').textContent = fmt(real);
+    document.getElementById('kpi-ytd-target').textContent = fmt(target);
+    document.getElementById('kpi-ytd-left').textContent = fmt(Math.max(0, target - real));
+
+    var stLabels = {};
+    Object.keys(STATUS).forEach(function (k) { stLabels[k] = STATUS[k].label; });
+    var stColors = {};
+    Object.keys(STATUS).forEach(function (k) { stColors[k] = STATUS[k].color; });
+    document.getElementById('ds-st-n').textContent = fmt(rows.length, 0) + ' SR';
+    renderGroup('ds-st', Object.keys(STATUS), stColors, stLabels, rows, 'status', 'SR');
+
+    var devOrder = ['DONE', 'Progres', 'Belum Mulai'];
+    var devLabels = { 'DONE': 'Selesai', 'Progres': 'Progres', 'Belum Mulai': 'Belum mulai' };
+    document.getElementById('ds-dev-n').textContent = fmt(ok.length, 0) + ' SR disetujui';
+    renderGroup('ds-dev', devOrder, DEV_COLOR, devLabels, ok, 'statusDev', 'Development');
+
+    // Temuan utama di bawah judul (angka realisasi sudah ada di panel, jangan diulang)
+    var late = attention(rows).filter(function (a) { return !a.w; });
+    var pend = rows.filter(function (r) { return r.status === 'PENDING'; }).length;
+    var f = document.getElementById('ds-finding');
+    f.innerHTML = (late.length
+      ? '<button type="button" class="neg" id="ds-late">' + late.length + ' SR disetujui lewat jadwal</button> dan belum selesai.'
+      : 'Semua SR disetujui masih sesuai jadwal.') +
+      (pend ? ' <b>' + pend + '</b> pengajuan menunggu review.' : '');
+    var lb = document.getElementById('ds-late');
+    if (lb) lb.onclick = function () { openList('SR lewat jadwal', late.map(function (a) { return a.r; })); };
+  }
+
+  // ===== Chart =====
+  var charts = {};
+  function draw(id, opts) {
+    if (charts[id]) charts[id].destroy();
+    charts[id] = Highcharts.chart(id, opts);
+  }
+  function emptyChart(id, rows) {
+    if (rows.length) return false;
+    if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+    document.getElementById(id).innerHTML = '<div class="ds-empty">Tidak ada data untuk filter ini.</div>';
+    return true;
+  }
+  function hasBulan(rows, months) {
+    return rows.filter(function (r) { return months.some(function (m) { return r.bulan[m] > 0; }); });
+  }
+
+  function renderTrend(rows) {
+    var ok = rows.filter(isOk);
+    var target = sum(ok, function (r) { return r.target; });
+    var perBulan = BULAN.map(function (_, m) { return sum(ok, function (r) { return r.bulan[m]; }); });
+    var cum = 0;
+    var cumPct = perBulan.map(function (v) { cum += v; return Math.round(pct(cum, target) * 100) / 100; });
+    if (!emptyChart('ch-month', ok)) draw('ch-month', {
+      xAxis: { categories: BULAN, crosshair: true },
+      yAxis: [{ title: { text: 'Modul' }, allowDecimals: false }, { title: { text: '% kumulatif' }, labels: { format: '{value}%' }, opposite: true, min: 0, max: Math.max(100, Math.ceil(cumPct[11] || 0)), endOnTick: false }],
+      tooltip: { shared: true },
+      series: [
+        { type: 'column', name: 'Modul selesai', data: perBulan, color: '#007bff', borderRadius: 3, tooltip: { valueSuffix: ' modul' } },
+        { type: 'spline', name: '% kumulatif YTD', yAxis: 1, data: cumPct, color: '#fd7e14', marker: { radius: 4 }, tooltip: { valueSuffix: '%' } }
+      ],
+      plotOptions: { series: { point: { events: { click: function () {
+        var m = this.index;
+        openList('SR dengan realisasi bulan ' + BULAN[m], hasBulan(ok, [m]));
+      } } } } }
+    });
+
+    var q = [0, 1, 2, 3].map(function (i) { return perBulan.slice(i * 3, i * 3 + 3).reduce(function (a, b) { return a + b; }, 0); });
+    var qc = 0;
+    var qPct = q.map(function (v) { qc += v; return Math.round(pct(qc, target) * 10) / 10; });
+    if (!emptyChart('ch-quarter', ok)) draw('ch-quarter', {
+      chart: { type: 'column' },
+      xAxis: { categories: ['Q1', 'Q2', 'Q3', 'Q4'] },
+      yAxis: { title: { text: '% kumulatif' }, labels: { format: '{value}%' }, min: 0, max: Math.max(100, Math.ceil(qPct[3] || 0)) },
+      legend: { enabled: false },
+      tooltip: { formatter: function () { return '<b>' + this.x + '</b><br>Modul selesai: ' + fmt(q[this.point.index]) + '<br>Kumulatif: ' + fmt(this.y) + '% dari ' + fmt(target) + ' modul'; } },
+      series: [{ name: '% kumulatif', data: qPct.map(function (v, i) { return { y: v, color: ['#9ec5fe', '#6ea8fe', '#3d8bfd', '#0d6efd'][i] }; }), borderRadius: 3, dataLabels: { enabled: true, format: '{y}%' } }],
+      plotOptions: { series: { point: { events: { click: function () {
+        var i = this.index;
+        openList('SR dengan realisasi Q' + (i + 1), hasBulan(ok, [i * 3, i * 3 + 1, i * 3 + 2]));
+      } } } } }
+    });
+  }
+
+  function pie(id, key, rows, top) {
+    var g = groupBy(rows, key);
+    var items = Object.keys(g).map(function (k) { return { name: k, y: g[k].length }; }).sort(function (a, b) { return b.y - a.y; });
+    if (top && items.length > top) {
+      var rest = items.slice(top - 1);
+      items = items.slice(0, top - 1).concat([{ name: 'Lainnya', y: sum(rest, function (x) { return x.y; }), color: '#ced4da', rest: rest.map(function (x) { return x.name; }) }]);
+    }
+    if (emptyChart(id, rows)) return;
+    draw(id, {
+      chart: { type: 'pie' },
+      tooltip: { pointFormat: '<b>{point.y} SR</b> ({point.percentage:.1f}%)' },
+      // Banyak irisan: label nama di luar donut (legend akan berhalaman); sedikit irisan: legend biasa
+      plotOptions: { pie: { innerSize: '55%', showInLegend: !top, dataLabels: top
+        ? { enabled: true, format: '{point.name}: {point.percentage:.0f}%', distance: 12, style: { fontSize: '10px', fontWeight: '500', textOutline: 'none' } }
+        : { enabled: true, format: '{point.percentage:.0f}%', distance: -18, style: { textOutline: 'none', color: '#fff', fontSize: '11px' }, filter: { property: 'percentage', operator: '>', value: 6 } } } },
+      series: [{ name: FMAP[key].label, data: items, point: { events: { click: function () {
+        if (this.rest) openList(FMAP[key].label + ': Lainnya', rows.filter(function (r) { return this.rest.indexOf(val(r, key)) >= 0; }, this));
+        else toggleFilter(key, this.name);
+      } } } }]
+    });
+  }
+
+  function progressBar(id, key, rows) {
+    var ok = rows.filter(isOk);
+    var g = groupBy(ok, key);
+    var items = Object.keys(g).map(function (k) {
+      var t = sum(g[k], function (r) { return r.target; }), re = sum(g[k], function (r) { return r.realisasi; });
+      return { name: k, y: Math.round(pct(re, t) * 10) / 10, t: t, re: re, n: g[k].length };
+    }).filter(function (x) { return x.t > 0; }).sort(function (a, b) { return b.y - a.y; });
+    if (emptyChart(id, items)) return;
+    draw(id, {
+      chart: { type: 'bar' },
+      xAxis: { type: 'category', labels: { style: { fontSize: '10px' } } },
+      yAxis: { title: { text: null }, labels: { format: '{value}%' }, min: 0, max: 100 },
+      legend: { enabled: false },
+      tooltip: { formatter: function () { var p = this.point; return '<b>' + esc(p.name) + '</b><br>' + fmt(p.re) + ' / ' + fmt(p.t) + ' modul (' + fmt(p.y) + '%)<br>' + p.n + ' SR disetujui'; } },
+      series: [{ data: items.map(function (x) { x.color = x.y >= 80 ? '#28a745' : x.y >= 40 ? '#ffc107' : '#dc3545'; return x; }), borderRadius: 3, dataLabels: { enabled: true, format: '{y}%', style: { fontSize: '10px' } },
+        point: { events: { click: function () { toggleFilter(key, this.name); } } } }]
+    });
+    // Tinggi menyesuaikan jumlah batang agar label tidak bertumpuk
+    charts[id].setSize(null, Math.max(240, items.length * 26 + 60), false);
+  }
+
+  function renderDok(rows) {
+    var ok = rows.filter(isOk);
+    if (emptyChart('ch-dok', ok)) return;
+    var data = DOK.map(function (d, i) {
+      var n = ok.filter(function (r) { return r.dok[i]; }).length;
+      return { name: d, y: Math.round(pct(n, ok.length) * 10) / 10, n: n, idx: i };
+    });
+    draw('ch-dok', {
+      chart: { type: 'bar' },
+      xAxis: { type: 'category' },
+      yAxis: { title: { text: null }, labels: { format: '{value}%' }, min: 0, max: 100 },
+      legend: { enabled: false },
+      tooltip: { formatter: function () { return '<b>' + this.point.name + '</b><br>Lengkap: ' + this.point.n + ' dari ' + ok.length + ' SR (' + fmt(this.y) + '%)'; } },
+      series: [{ data: data, color: '#17a2b8', borderRadius: 3, dataLabels: { enabled: true, format: '{y}%' },
+        point: { events: { click: function () {
+          var i = this.idx;
+          openList(DOK[i] + ' belum lengkap', ok.filter(function (r) { return !r.dok[i]; }));
+        } } } }]
+    });
+  }
+
+  // ===== Perlu Perhatian =====
+  function attention(rows) {
+    var t = today();
+    return rows.filter(function (r) { return isOk(r) && r.statusDev !== 'DONE'; }).map(function (r) {
+      if (r.selesai && r.selesai < t) return { r: r, w: 0, why: 'Lewat jadwal (selesai ' + r.selesai + '), progres ' + fmt(pct(r.realisasi, r.target), 0) + '%' };
+      if (r.mulai && r.mulai <= t && !r.realisasi) return { r: r, w: 1, why: 'Sudah mulai ' + r.mulai + ', belum ada realisasi' };
+      return null;
+    }).filter(Boolean).sort(function (a, b) { return a.w - b.w || String(a.r.selesai || a.r.mulai).localeCompare(String(b.r.selesai || b.r.mulai)); });
+  }
+  function renderAttention(rows) {
+    var list = attention(rows);
+    var el = document.getElementById('ds-alert');
+    el.innerHTML = list.length ? list.slice(0, 7).map(function (a) {
+      return '<li><span class="t">' + esc(a.r.noSr || '(tanpa No. SR)') + '</span> · ' + esc(val(a.r, 'aplikasi')) + ' · ' + esc(val(a.r, 'pic')) +
+        '<span class="d" title="' + esc(a.r.deskripsi) + '">' + esc(a.r.deskripsi) + '</span>' +
+        '<span class="' + (a.w ? 'text-warning' : 'text-danger') + '"><i class="fas fa-' + (a.w ? 'hourglass-half' : 'clock') + ' mr-1"></i>' + esc(a.why) + '</span></li>';
+    }).join('') : '<li class="ds-empty"><i class="fas fa-check-circle text-success mr-1"></i>Tidak ada SR yang terlambat.</li>';
+    var all = document.getElementById('ds-alert-all');
+    all.textContent = list.length ? 'Lihat semua (' + list.length + ') →' : '';
+    all.onclick = function () { openList('SR Perlu Perhatian', list.map(function (a) { return a.r; })); };
+  }
+
+  // ===== Rekap =====
+  var REKAP = [['aplikasi', 'Aplikasi/Sistem'], ['pic', 'PIC FIS'], ['kategori', 'Kategori'], ['dept', 'Dept Pengaju']];
+  var rekapKey = 'aplikasi';
+  document.getElementById('ds-rekap-tabs').innerHTML = REKAP.map(function (x) {
+    return '<li class="nav-item"><a href="#" class="nav-link" data-k="' + x[0] + '">' + x[1] + ' <span class="badge badge-light" data-n></span></a></li>';
+  }).join('');
+  document.querySelectorAll('#ds-rekap-tabs a').forEach(function (a) {
+    a.onclick = function (e) { e.preventDefault(); rekapKey = a.dataset.k; renderRekap(filtered()); };
+  });
+  document.getElementById('ds-rekap-q').addEventListener('input', function () { renderRekap(filtered()); });
+
+  function renderRekap(rows) {
+    document.querySelectorAll('#ds-rekap-tabs a').forEach(function (a) {
+      a.classList.toggle('active', a.dataset.k === rekapKey);
+      a.querySelector('[data-n]').textContent = Object.keys(groupBy(rows, a.dataset.k)).length;
+    });
+    var q = document.getElementById('ds-rekap-q').value.trim().toLowerCase();
+    var g = groupBy(rows, rekapKey);
+    var keys = Object.keys(g).filter(function (k) { return !q || k.toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { return g[b].length - g[a].length; });
+    var el = document.getElementById('ds-rekap');
+    el.innerHTML = keys.length ? keys.map(function (k, i) {
+      var ok = g[k].filter(isOk);
+      var p = pct(sum(ok, function (r) { return r.realisasi; }), sum(ok, function (r) { return r.target; }));
+      return '<button type="button" data-i="' + i + '"><span class="n" title="' + esc(k) + '">' + esc(k) + '</span><span class="p">' + fmt(p, 0) + '% selesai</span><span class="c">' + g[k].length + '</span></button>';
+    }).join('') : '<div class="ds-empty">Tidak ada data.</div>';
+    el.querySelectorAll('button').forEach(function (b) {
+      var k = keys[b.dataset.i];
+      b.onclick = function () { openList(FMAP[rekapKey].label + ': ' + k, g[k]); };
+    });
+  }
+
+  // ===== Modal rincian =====
+  var modalRows = [];
+  function statusBadge(s) { var x = STATUS[s] || { label: s, color: '#6c757d' }; return '<span class="ds-st" style="background:' + x.color + '">' + esc(x.label) + '</span>'; }
+  function openList(title, rows) {
+    modalRows = rows || [];
+    document.getElementById('ds-modal-title').textContent = title + ' (' + modalRows.length + ' SR)';
+    document.getElementById('ds-modal-body').innerHTML = modalRows.length ? modalRows.map(function (r) {
+      var p = r.target > 0 ? Math.min(100, pct(r.realisasi, r.target)) : 0;
+      return '<tr><td class="text-nowrap">' + esc(r.noSr || '-') + '</td><td>' + esc(val(r, 'aplikasi')) + '</td><td class="desc">' + esc(r.deskripsi) +
+        (r.catatan && r.status !== 'APPROVE' ? '<div class="text-muted small"><i class="fas fa-comment-dots mr-1"></i>' + esc(r.catatan) + '</div>' : '') + '</td>' +
+        '<td>' + esc(val(r, 'pic')) + '</td><td>' + statusBadge(r.status) + '</td>' +
+        '<td>' + (r.statusDev ? '<span class="ds-st" style="background:' + DEV_COLOR[r.statusDev] + '">' + r.statusDev + '</span>' : '-') + '</td>' +
+        '<td class="text-center">' + fmt(r.target) + '</td><td class="text-center">' + fmt(r.realisasi) + '</td>' +
+        '<td><div class="ds-bar ds-mini" style="--c:' + (p >= 100 ? '#28a745' : '#007bff') + '"><span style="width:' + p + '%"></span></div><small>' + fmt(p, 0) + '%</small></td></tr>';
+    }).join('') : '<tr><td colspan="9" class="ds-empty">Tidak ada data.</td></tr>';
+    $('#ds-modal').modal('show');
+  }
+  function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/\s+/g, ' ').replace(/"/g, '""').trim() + '"'; }
+  document.getElementById('ds-modal-csv').onclick = function () {
+    var head = ['No. SR', 'Aplikasi/Sistem', 'Kategori', 'Deskripsi', 'PIC FIS', 'Dept', 'Jenis Project', 'Tahun', 'Status', 'Status Dev', 'Jadwal Mulai', 'Jadwal Selesai', 'Target Modul', 'Realisasi'].concat(BULAN);
+    var out = [head.map(csvCell).join(',')].concat(modalRows.map(function (r) {
+      return [r.noSr, r.aplikasi, r.kategori, r.deskripsi, r.pic, r.dept, r.jenis, r.tahun, (STATUS[r.status] || {}).label || r.status, r.statusDev, r.mulai, r.selesai, r.target, r.realisasi].concat(r.bulan).map(csvCell).join(',');
+    }));
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + out.join('\r\n')], { type: 'text/csv;charset=utf-8;' }));
+    a.download = document.getElementById('ds-modal-title').textContent.replace(/[^\w\- ]+/g, '').trim() + '.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  // ===== Render semua =====
+  function render() {
+    var rows = filtered();
+    renderChips(rows);
+    renderKpi(rows);
+    renderTrend(rows);
+    pie('ch-jenis', 'jenis', rows);
+    pie('ch-apl', 'aplikasi', rows, 8);
+    progressBar('ch-apl-pct', 'aplikasi', rows);
+    progressBar('ch-pic', 'pic', rows);
+    renderDok(rows);
+    renderAttention(rows);
+    renderRekap(rows);
+  }
+  render();
+})();
+</script>
+{% endblock content %}

@@ -813,6 +813,40 @@ def simpanProgressBulanan_model(param):
         conn.close()
 
 
+def getDashboardSummary_model():
+    conn = DatabasePG(globalVar.DB_APL)
+    kap = ", ".join(f"kap_{i}" for i in range(1, 13))
+    # fis_workplan_dtl hanya berisi pengajuan yang sudah APPROVE (data lama status_review NULL ikut dianggap disetujui);
+    # REVISI/HOLD/REJECT/PENDING masih tinggal di penampung_pengajuan sampai disinkron
+    sql = f"""
+        SELECT CASE WHEN status_review IN ('REVISI', 'HOLD', 'REJECT') THEN status_review ELSE 'APPROVE' END,
+               no_sr, deskripsi, kategori, nama_aplikasi, kategori_grup, pic_fis, jenis_project, dept_pengaju,
+               sr_tahun::text,
+               to_char(jadwal_develove, 'YYYY-MM-DD'), to_char(jadwal_develove2, 'YYYY-MM-DD'),
+               kapasitas_modul, {kap},
+               form_fmb, prosedur, p_package, uat, p_to, production, dummy, user_manual,
+               catatan_review
+        FROM public.fis_workplan_dtl
+        UNION ALL
+        SELECT status_review, no_sr, deskripsi, kategori, nama_aplikasi, kategori_grup, pic_fis, jenis_project, dept_pengaju,
+               extract(year FROM coalesce(tgl_kirim, tgl_input))::int::text,
+               NULL, NULL,
+               kapasitas_modul, {", ".join(["NULL"] * 12)},
+               {", ".join(["NULL"] * 8)},
+               catatan_review
+        FROM public.penampung_pengajuan
+        WHERE status_sinkronisasi = 'BELUM'
+          AND status_review IN ('PENDING', 'REVISI', 'HOLD', 'REJECT')
+    """
+    try:
+        return conn.selectData(sql, {})
+    except Exception as e:
+        Log.error(message=f"Error Dashboard Summary : {e}")
+        return {"status": False, "message": "Failed to retrieve data"}
+    finally:
+        conn.close()
+
+
 def getPicFis_model():
     conn = DatabasePG(globalVar.DB_APL)
     # HIKMATULOH (intern, jabatan INTERNSHIP) ikut dihitung PIC FIS sesuai data workplan
