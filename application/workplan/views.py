@@ -54,9 +54,10 @@ def dashboardSummary():
 @workplan_bp.route('/monitoring-dan-progres/')
 @login_required
 def dataMaster():
+    cost_center = session.get('cost_center')
     context = {
-        'listData': transaction.getDataMaster(),
+        'listData': transaction.getDataMaster(cost_center),
         'listPic':  master_kategori_trx.getPicFis(),
-        'progress': transaction.getProgressBulanan(),
+        'progress': transaction.getProgressBulanan(cost_center),
     }
     return render_template('monitoring-dan-progres.html', **context)

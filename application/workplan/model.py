@@ -9,7 +9,7 @@ Log = Logger()
 PROGRESS_COLS = ['progress_%02d' % i for i in range(1, 13)]
 
 
-def getDataMaster_model():
+def getDataMaster_model(costCenter=None):
     conn = DatabasePG(globalVar.DB_APL)
     sql = """
         SELECT
@@ -53,10 +53,14 @@ def getDataMaster_model():
             to_char(jadwal_develove, 'YYYY-MM') AS jadwal_mulai,
             to_char(jadwal_develove2, 'YYYY-MM') AS jadwal_selesai
         FROM fis_workplan_dtl
-        ORDER BY no
     """
+    params = {}
+    if costCenter is not None:
+        sql += " WHERE upper(btrim(cost_centre)) = upper(btrim(%(costCenter)s))"
+        params['costCenter'] = costCenter
+    sql += " ORDER BY no"
     try:
-        return conn.selectData(sql, {})
+        return conn.selectData(sql, params)
     except Exception as e:
         Log.error(message=f"Error Data Master : {e}")
         return {"status": False, "message": "Failed to retrieve data"}
@@ -64,12 +68,16 @@ def getDataMaster_model():
         conn.close()
 
 
-def getProgressBulanan_model():
+def getProgressBulanan_model(costCenter=None):
     # Catatan progress per bulan: progress_01 (Januari) sampai progress_12 (Desember)
     conn = DatabasePG(globalVar.DB_APL)
     sql = "select no, " + ", ".join(PROGRESS_COLS) + " from public.fis_workplan_dtl"
+    params = {}
+    if costCenter is not None:
+        sql += " where upper(btrim(cost_centre)) = upper(btrim(%(costCenter)s))"
+        params['costCenter'] = costCenter
     try:
-        return conn.selectData(sql, {})
+        return conn.selectData(sql, params)
     except Exception as e:
         Log.error(message="getProgressBulanan_model: " + str(e))
         return {'status': False, 'message': 'Failed to retrieve data'}

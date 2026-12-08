@@ -33,8 +33,12 @@ def _tahun(v):
     return s[:-2] if s.endswith('.0') else s
 
 
-def getDataMaster():
-    data = getDataMaster_model()
+def getDataMaster(costCenter=None):
+    if costCenter is not None:
+        costCenter = str(costCenter).strip()
+        if not costCenter:
+            return []
+    data = getDataMaster_model(costCenter)
     if not data.get('status'):
         Log.error("getDataMaster: " + str(data.get('msg') or data.get('message')))
         return []
@@ -65,10 +69,14 @@ def getDataMaster():
     return hasil
 
 
-def getProgressBulanan():
+def getProgressBulanan(costCenter=None):
     """Catatan progress per bulan: {'<no workplan>': {'1': teks Januari, ..., '12': teks Desember}}.
     Bulan yang kosong tidak dimasukkan."""
-    data = getProgressBulanan_model()
+    if costCenter is not None:
+        costCenter = str(costCenter).strip()
+        if not costCenter:
+            return {}
+    data = getProgressBulanan_model(costCenter)
     if not data.get('status'):
         Log.error("getProgressBulanan: " + str(data.get('msg') or data.get('message')))
         return {}
