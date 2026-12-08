@@ -195,9 +195,9 @@
         </div>
 
         <div class="form-group">
-          <label for="tahun-dev">Tahun Dev <span class="text-danger">*</span></label>
+          <label for="tahun-dev">Tahun Development <span class="text-danger">*</span></label>
           <select class="form-control" id="tahun-dev">
-            <option value="">Pilih Tahun Dev</option>
+            <option value="">Pilih Tahun Development</option>
             <option value="2026">2026</option>
             <option value="2027">2027</option>
             <option value="2028">2028</option>
@@ -782,7 +782,7 @@
       const yearDevInput = document.getElementById('tahun-dev');
       if (!yearDevInput.value) {
         status.className = 'alert alert-danger mt-3';
-        status.textContent = 'Tahun Dev wajib dipilih sebelum pengajuan dikirim.';
+        status.textContent = 'Tahun Development wajib dipilih sebelum pengajuan dikirim.';
         yearDevInput.focus();
         return;
       }

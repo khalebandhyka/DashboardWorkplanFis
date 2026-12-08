@@ -81,9 +81,7 @@
                  white-space: pre-line; font-weight: 500; line-height: 1.35; }
 
   /* Pending yang pernah direview = dikirim ulang setelah Revisi */
-  .rv-resubmit { display: block; width: max-content; margin: .25rem auto 0; padding: .2rem .45rem;
-                 border: 1px solid #ffe08a; border-radius: 999px; background: #fff3cd;
-                 color: #856404; font-size: .72rem; font-weight: 600; white-space: nowrap; }
+  .rv-resubmit { display: block; margin-top: .15rem; color: #868e96; font-size: .7rem; white-space: nowrap; }
   .rv-badge { display: inline-block; min-width: 72px; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem;
               font-weight: 600; text-align: center; background: var(--bg); color: var(--ink); }
 
@@ -144,8 +142,8 @@
   .rv-editor { display: grid; gap: .75rem; margin-top: .5rem; max-width: 640px; }
   .rv-editor .form-group { margin: 0; }
   .rv-editor-foot { display: flex; justify-content: space-between; gap: 1rem; }
-  .rv-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 0; }
-  @media (max-width: 767.98px) { .rv-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* 5 field dalam satu baris di modal lebar, turun rapi ke baris berikutnya di layar sempit */
+  .rv-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .75rem 1.25rem; margin: 0; }
   .rv-meta dt { font-size: .75rem; font-weight: 400; color: var(--muted); margin-bottom: .1rem; }
   .rv-meta dd { font-size: .875rem; font-weight: 500; margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 
@@ -160,12 +158,21 @@
   @media (max-width: 575.98px) { .rv-fields, .rv-fields.rv-3 { grid-template-columns: 1fr; } }
   .rv-full { grid-column: 1 / -1; }
   .rv-fields .form-group { margin: 0; }
-  .rv-documents { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; }
-  .rv-document-link { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; padding: .45rem .65rem;
-                      border: 1px solid var(--line); border-radius: 5px; background: var(--soft); color: #0056b3;
-                      overflow-wrap: anywhere; }
-  .rv-document-link:hover { border-color: #80bdff; color: #003d80; text-decoration: none; }
-  .rv-document-link:focus-visible { outline: 2px solid #80bdff; outline-offset: 2px; }
+  /* Daftar file: jenis dokumen | nama file | ekstensi, satu baris per file */
+  .rv-documents { display: grid; max-width: 560px; }
+  .rv-doc { display: flex; align-items: baseline; gap: 1rem; padding: .6rem .85rem; border: 1px solid var(--line);
+            color: var(--text); }
+  .rv-doc:first-child { border-radius: 6px 6px 0 0; }
+  .rv-doc:last-child { border-radius: 0 0 6px 6px; }
+  .rv-doc:only-child { border-radius: 6px; }
+  .rv-doc + .rv-doc { border-top: 0; }
+  .rv-doc:hover { background: var(--soft); color: var(--text); text-decoration: none; }
+  .rv-doc:hover .rv-doc-name { text-decoration: underline; }
+  .rv-doc:focus-visible { outline: 2px solid #80bdff; outline-offset: -2px; }
+  .rv-doc-kind { flex: 0 0 7rem; font-size: .8125rem; color: var(--muted); }
+  .rv-doc-name { flex: 1; min-width: 0; font-size: .875rem; font-weight: 500; color: #0056b3; overflow-wrap: anywhere; }
+  .rv-doc-ext { font-size: .6875rem; font-weight: 600; letter-spacing: .04em; color: var(--muted); }
+  @media (max-width: 575.98px) { .rv-doc { flex-wrap: wrap; gap: .1rem .75rem; } .rv-doc-kind { flex-basis: 100%; } }
 
   /* Label tanpa bold berat; field opsional diberi penanda, bukan bintang di semua field wajib (GOV.UK) */
   .rv-modal .form-group > label { display: block; font-size: .875rem; font-weight: 500; margin-bottom: .3rem; }
@@ -343,7 +350,7 @@
             <div><dt>Departemen</dt><dd id="rv-m-dept"></dd></div>
             <div><dt>Cost Center</dt><dd id="rv-m-cc"></dd></div>
             <div><dt>Prioritas User</dt><dd id="rv-m-prioritas"></dd></div>
-            <div><dt>Tahun Dev</dt><dd id="rv-m-tahun-dev"></dd></div>
+            <div><dt>Tahun Development</dt><dd id="rv-m-tahun-dev"></dd></div>
           </dl>
         </div>
 
@@ -456,12 +463,13 @@
           </div>
           <div class="rv-fields">
             <div class="form-group">
-              <label for="rv-jproject">Jenis Project <span class="rv-hint">(otomatis berdasarkan Tahun Dev dan tahun No. Faktur)</span> <span class="text-danger rv-req-approve" aria-hidden="true">*</span><span class="rv-opt rv-opt-approve" hidden>(opsional)</span></label>
-              <select class="form-control" id="rv-jproject">
+              <label for="rv-jproject">Jenis Project <span class="text-danger rv-req-approve" aria-hidden="true">*</span><span class="rv-opt rv-opt-approve" hidden>(opsional)</span></label>
+              <select class="form-control" id="rv-jproject" aria-describedby="rv-jproject-hint">
                 <option value="">Pilih jenis project</option>
                 <option value="Planned">Planned</option>
                 <option value="Unplanned">Unplanned</option>
               </select>
+              <span class="rv-hint" id="rv-jproject-hint">Terisi otomatis dari Tahun Development dan tahun No. Faktur.</span>
             </div>
             <div class="form-group">
               <label for="rv-kapasitas">Kapasitas Modul <span class="text-danger rv-req-approve" aria-hidden="true">*</span><span class="rv-opt rv-opt-approve" hidden>(opsional)</span></label>
@@ -629,7 +637,11 @@ document.addEventListener('DOMContentLoaded', function () {
       tr.appendChild(cell('text-right', p.prioritas));
       var st = node('td', 'text-center');
       st.appendChild(node('span', 'rv-badge rv-c-' + p.status, STATUS_LABEL[p.status]));
-      if (p.status === 'PENDING' && p.tglReview) st.appendChild(node('span', 'rv-resubmit', 'Sudah Direvisi'));
+      if (p.status === 'PENDING' && p.tglReview) {
+        var re = node('span', 'rv-resubmit', 'sudah direvisi');
+        re.title = 'Dikirim ulang oleh pengaju setelah diminta revisi';
+        st.appendChild(re);
+      }
       tr.appendChild(st);
 
       var act = node('td', 'text-center');
@@ -823,17 +835,21 @@ document.addEventListener('DOMContentLoaded', function () {
     var documents = document.getElementById('rv-documents');
     documents.replaceChildren();
     [
-      { id: current.flowchartFileId, name: current.flowchartName },
-      { id: current.dataExcelFileId, name: current.dataExcelName }
+      { kind: 'Flowchart', id: current.flowchartFileId, name: current.flowchartName },
+      { kind: 'Data Pendukung', id: current.dataExcelFileId, name: current.dataExcelName }
     ].forEach(function (file) {
       if (!file.id || !file.name) return;
-      var link = node('a', 'rv-document-link', file.name);
+      var link = node('a', 'rv-doc');
       link.href = '/review-pengajuan/file/' + encodeURIComponent(file.id) + '/';
       link.target = '_blank';
       link.rel = 'noopener';
-      var icon = node('i', 'fas fa-file-alt');
-      icon.setAttribute('aria-hidden', 'true');
-      link.prepend(icon);
+      var dot = file.name.lastIndexOf('.');
+      link.append(
+        node('span', 'rv-doc-kind', file.kind),
+        node('span', 'rv-doc-name', dot > 0 ? file.name.slice(0, dot) : file.name),
+        node('span', 'rv-doc-ext', dot > 0 ? file.name.slice(dot + 1).toUpperCase() : ''),
+        node('span', 'sr-only', '(buka di tab baru)')
+      );
       documents.appendChild(link);
     });
     if (!documents.children.length) {
