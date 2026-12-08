@@ -27,11 +27,11 @@ $(function () {
         });
     });
 
-    // Batal / × / klik di luar / Esc saat ada centang hak akses yang belum disimpan: tanya dulu.
-    // Berlaku juga untuk popup Tambah Role (daftar centangnya menandai form sebagai dirty)
+    // Batal / × / klik di luar / Esc saat isi form berbeda dari saat dibuka: tanya dulu.
+    // Berlaku untuk popup Hak Akses dan Tambah Role (daftar centangnya merekam isi awal form)
     $(document).on('hide.bs.modal', '.modal', function (e) {
-        var $m = $(this), $form = $m.find('form');
-        if (!$form.data('dirty')) return;
+        var $m = $(this), $form = $m.find('form'), awal = $form.data('awal');
+        if (awal === undefined || $form.serialize() === awal) return;
         e.preventDefault();
         appConfirm({
             title: 'Tutup tanpa menyimpan?',
@@ -40,7 +40,7 @@ $(function () {
             danger: true
         }).then(function (ok) {
             if (!ok) return;
-            $form.data('dirty', false);
+            $form.removeData('awal');
             $m.modal('hide');
         });
     });

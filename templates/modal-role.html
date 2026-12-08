@@ -6,8 +6,7 @@
   .mr-sub { margin: .15rem 0 0; font-size: .85rem; color: var(--muted); }
   .mr .close { text-shadow: none; }
   .mr .modal-body { padding: 1.25rem 1.5rem; max-height: 65vh; overflow-y: auto; }
-  .mr-akses { margin-top: 1.25rem; }
-  .mr-akses > .mr-label { display: block; font-size: .875rem; font-weight: 500; margin-bottom: .4rem; }
+  .mr-akses { margin-top: 1.5rem; }
   .mr .form-group > label { display: block; font-size: .875rem; font-weight: 500; margin-bottom: .3rem; }
   .mr .form-control { font-size: .9rem; border-color: #ced4da; text-transform: uppercase; }
   .mr .form-control::placeholder { text-transform: none; }
@@ -41,7 +40,6 @@
     </div>
     {% if not deptUser %}
     <div class="mr-akses">
-      <span class="mr-label">Hak Akses Menu</span>
       {% include 'akses-checklist.html' %}
     </div>
     {% endif %}

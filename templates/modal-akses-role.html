@@ -61,7 +61,6 @@
         }).done(function (response) {
           if (typeof response === 'string') response = JSON.parse(response);
           if (response.status === 'success') {
-            $form.data('dirty', false);
             appToast.next(response.message);
             location.reload();
           } else {

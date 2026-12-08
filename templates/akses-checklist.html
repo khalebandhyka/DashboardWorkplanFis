@@ -1,32 +1,37 @@
 {# Daftar centang hak akses menu. Dipakai di popup Hak Akses dan popup Tambah Role.
    Butuh: listMenu, isAdminRole, idrole. Mengirim kd_page[] lewat form pembungkusnya. #}
 <style>
-  .ar-list { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #5f6368; }
-  .ar-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-            padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 6px; background: #fcfcfd;
-            font-size: .85rem; color: var(--muted); }
-  .ar-list input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: #0062cc; cursor: pointer; flex-shrink: 0; }
-  .ar-list input[type="checkbox"]:disabled { cursor: not-allowed; }
-  .ar-list label { display: flex; align-items: center; gap: .55rem; margin: 0; cursor: pointer; font-weight: 400; }
-  .ar-list .ar-all { font-weight: 500; color: #212529; }
-  .ar-group { padding: .75rem 0; border-bottom: 1px solid var(--line-soft); }
-  .ar-group:last-child { border-bottom: 0; padding-bottom: 0; }
-  .ar-group-head { display: flex; align-items: center; justify-content: space-between; }
-  .ar-list .ar-group-head label { font-size: .9rem; font-weight: 600; color: #212529; }
-  .ar-count { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .ar-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem 1rem; padding: .5rem 0 0 1.55rem; }
+  .ar-list { --muted: #6c757d; --hover: #f4f6f8; --on: #eef4fc; }
+  .ar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .25rem; }
+  .ar-head-title { font-size: .875rem; font-weight: 500; color: #212529; }
+  .ar-total { margin-left: .4rem; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ar-link { padding: 0; border: 0; background: none; font-size: .8rem; font-weight: 500; color: #0062cc; cursor: pointer; }
+  .ar-link:hover { text-decoration: underline; }
+  .ar-link:focus-visible { outline: 2px solid #80bdff; outline-offset: 2px; border-radius: 2px; }
+
+  .ar-group { margin-top: 1rem; }
+  .ar-group-head { display: flex; align-items: baseline; justify-content: space-between; padding-left: .5rem; margin-bottom: .2rem; }
+  /* Nama grup dari database campur besar-kecil; diseragamkan di sini */
+  .ar-group-name { font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .ar-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px .5rem; }
   @media (max-width: 575.98px) { .ar-items { grid-template-columns: 1fr; } }
-  .ar-items label { font-size: .875rem; color: #343a40; }
-  .ar-banner { display: flex; gap: .6rem; margin-top: .75rem; padding: .7rem .9rem; border: 1px solid #cce3ff; border-radius: 6px;
+
+  /* Selektor sengaja lebih spesifik dari label:not(...){font-weight:700} bawaan AdminLTE */
+  .ar-list .ar-items > label.ar-opt { display: flex; align-items: center; gap: .6rem; margin: 0; padding: .45rem .5rem;
+                                      border-radius: 6px; font-size: .875rem; font-weight: 400; color: #343a40; cursor: pointer; }
+  .ar-list .ar-items > label.ar-opt:hover { background: var(--hover); }
+  .ar-list .ar-items > label.ar-opt:has(input:checked) { background: var(--on); color: #0b3d75; }
+  .ar-opt input { width: 15px; height: 15px; margin: 0; accent-color: #0062cc; cursor: pointer; flex-shrink: 0; }
+  .ar-opt input:disabled { cursor: not-allowed; }
+
+  .ar-banner { display: flex; gap: .6rem; margin-top: .5rem; padding: .7rem .9rem; border-radius: 6px;
                background: #eef6ff; color: #084298; font-size: .85rem; }
 </style>
 
 <div class="ar-list">
-  <div class="ar-bar">
-    <span class="ar-total" aria-live="polite"></span>
-    {% if not isAdminRole %}
-    <label class="ar-all"><input type="checkbox" class="ar-all-cb"> Pilih semua</label>
-    {% endif %}
+  <div class="ar-head">
+    <div><span class="ar-head-title">Menu yang bisa dibuka</span><span class="ar-total" aria-live="polite"></span></div>
+    {% if not isAdminRole %}<button type="button" class="ar-link ar-all">Pilih semua</button>{% endif %}
   </div>
 
   {% if isAdminRole %}
@@ -39,13 +44,15 @@
   {% for menu in listMenu %}
   <div class="ar-group" role="group" aria-labelledby="ar-g-{{ idrole }}-{{ loop.index }}">
     <div class="ar-group-head">
-      <label id="ar-g-{{ idrole }}-{{ loop.index }}"><input type="checkbox" class="ar-grp"{% if isAdminRole %} checked disabled{% endif %}> {{ menu.name }}</label>
-      <span class="ar-count"></span>
+      <span class="ar-group-name" id="ar-g-{{ idrole }}-{{ loop.index }}">{{ menu.name }}</span>
+      {% if not isAdminRole and menu.submenus|length > 1 %}
+      <button type="button" class="ar-link ar-grp" aria-label="Pilih semua menu {{ menu.name }}">Pilih semua</button>
+      {% endif %}
     </div>
     <div class="ar-items">
       {% for submenu in menu.submenus %}
-      <label><input type="checkbox" class="ar-cb" name="kd_page[]" value="{{ submenu.kode }}"
-             {% if submenu.cek or isAdminRole %}checked{% endif %}{% if isAdminRole %} disabled{% endif %}> {{ submenu.name }}</label>
+      <label class="ar-opt"><input type="checkbox" class="ar-cb" name="kd_page[]" value="{{ submenu.kode }}"
+             {% if submenu.cek or isAdminRole %}checked{% endif %}{% if isAdminRole %} disabled{% endif %}>{{ submenu.name }}</label>
       {% endfor %}
     </div>
     {% if not menu.is_virtual %}
@@ -62,25 +69,31 @@
     var $list = $('.ar-list').not('[data-ready]').last().attr('data-ready', '1');
     var $form = $list.closest('form'), $cbs = $list.find('.ar-cb');
 
+    // Tombol teks: "Pilih semua" saat belum semua tercentang, "Kosongkan" saat sudah semua
+    function label($btn, all, nama) {
+      $btn.text(all ? 'Kosongkan' : 'Pilih semua')
+          .attr('aria-label', (all ? 'Kosongkan' : 'Pilih semua') + ' menu' + (nama ? ' ' + nama : ''));
+    }
     function sync() {
       var total = $cbs.length, on = $cbs.filter(':checked').length;
-      $list.find('.ar-total').text(on + ' dari ' + total + ' menu dipilih');
-      $list.find('.ar-all-cb').prop({ checked: total > 0 && on === total, indeterminate: on > 0 && on < total });
+      $list.find('.ar-total').text(on ? on + ' dari ' + total + ' dipilih' : 'belum ada yang dipilih');
+      label($list.find('.ar-all'), on === total);
       $list.find('.ar-group').each(function () {
         var $items = $(this).find('.ar-cb'), n = $items.filter(':checked').length;
-        $(this).find('.ar-grp').prop({ checked: n === $items.length, indeterminate: n > 0 && n < $items.length });
-        $(this).find('.ar-count').text(n + '/' + $items.length);
+        label($(this).find('.ar-grp'), n === $items.length, $(this).find('.ar-group-name').text());
         $(this).find('.ar-parent').prop('checked', n > 0);
       });
     }
-    function changed() { $form.data('dirty', true); sync(); }
+    function setAll($items) {
+      $items.prop('checked', $items.filter(':checked').length < $items.length);
+      sync();
+    }
 
-    $list.on('change', '.ar-cb', changed);
-    $list.on('change', '.ar-grp', function () {
-      $(this).closest('.ar-group').find('.ar-cb').prop('checked', this.checked);
-      changed();
-    });
-    $list.on('change', '.ar-all-cb', function () { $cbs.prop('checked', this.checked); changed(); });
+    $list.on('change', '.ar-cb', sync);
+    $list.on('click', '.ar-grp', function () { setAll($(this).closest('.ar-group').find('.ar-cb')); });
+    $list.on('click', '.ar-all', function () { setAll($cbs); });
     sync();
+    // Isi awal form; saat popup ditutup dibandingkan dengan isinya sekarang (akses-role-popup.html)
+    $form.data('awal', $form.serialize());
   })();
 </script>
