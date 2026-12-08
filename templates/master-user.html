@@ -94,7 +94,6 @@
           {% set isSelf = (dept.nikUser|string|trim) == (current_nik|string|trim) %}
           {% set akses = aksesRole.get(dept.kdRole|string) %}
           {% set nama = (dept.namaUser or '')|trim|title %}
-          {% set aksesUrl = '/master-role/input-role/?idrole=' ~ dept.kdRole %}
           <tr data-search="{{ [dept.nikUser, nama, dept.jabatan, dept.costCenter, dept.namaRole]|select|join(' ')|lower }}">
             <td class="dm-c dm-muted dm-no"></td>
             <td class="dm-name"><span class="dm-user-name">{{ nama or '-' }}</span>{% if isSelf %}<span class="dm-self">(Anda)</span>{% endif %}</td>
@@ -126,8 +125,8 @@
                 {% endif %}
                 {% if is_admin %}
                   {% if dept.kdRole is not none %}
-                  <a href="{{ aksesUrl }}" class="dm-icon" title="Atur hak akses role {{ dept.namaRole }} (berlaku untuk semua user role ini)"
-                     aria-label="Atur hak akses role {{ dept.namaRole }}"><i class="fas fa-sliders-h" aria-hidden="true"></i></a>
+                  <button type="button" class="akses-role dm-icon" data-id="{{ dept.kdRole }}" title="Atur hak akses role {{ dept.namaRole }} (berlaku untuk semua user role ini)"
+                          aria-label="Atur hak akses role {{ dept.namaRole }}"><i class="fas fa-sliders-h" aria-hidden="true"></i></button>
                   {% else %}
                   <span class="dm-icon is-empty" aria-hidden="true"></span>
                   {% endif %}
@@ -232,4 +231,5 @@ $(function () {
     });
 });
 </script>
+{% include 'akses-role-popup.html' %}
 {% endblock content %}

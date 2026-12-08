@@ -118,8 +118,8 @@
               <div class="dm-actions">
                 <a href="#" class="tambah-record dm-icon" data-id="{{ dept.kodeDept }}" title="Ubah nama role"
                    aria-label="Ubah nama role {{ dept.namaDept }}"><i class="fas fa-pen" aria-hidden="true"></i></a>
-                <a href="/master-role/input-role/?idrole={{ dept.kodeDept }}" class="dm-icon" title="Atur hak akses menu"
-                   aria-label="Atur hak akses menu role {{ dept.namaDept }}"><i class="fas fa-sliders-h" aria-hidden="true"></i></a>
+                <button type="button" class="akses-role dm-icon" data-id="{{ dept.kodeDept }}" title="Atur hak akses menu"
+                        aria-label="Atur hak akses menu role {{ dept.namaDept }}"><i class="fas fa-sliders-h" aria-hidden="true"></i></button>
                 {% if isAdmin %}
                 <span class="dm-icon is-empty" aria-hidden="true"></span>
                 {% elif nUser %}
@@ -177,6 +177,8 @@ $(function () {
         e.preventDefault();
         let id = $(this).attr('data-id');
         var $content = $("#modal-lg .modal-content");
+        // Tambah Role memuat daftar hak akses, jadi lebih lebar dari Ubah Role
+        $("#modal-lg .modal-dialog").css('max-width', id ? 460 : 640);
         $content.html('<div class="p-4 text-center text-muted small">Memuat...</div>');
         $("#modal-lg").modal('show');
         $.ajax({
@@ -225,4 +227,5 @@ $(function () {
     });
 });
 </script>
+{% include 'akses-role-popup.html' %}
 {% endblock content %}

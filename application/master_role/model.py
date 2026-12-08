@@ -23,36 +23,53 @@ def getRole_model(param):
         return {'status': False, 'message': 'Failed to retrieve data'}
 
 
+def _insert_pages(conn, role_id, pages):
+    """Isi fis_ms_user_page untuk role (tanpa commit). Kembalikan False jika ada insert yang gagal."""
+    for kdpage in set(str(p).strip() for p in pages):
+        if kdpage in ('', 'det_role'):
+            continue
+        ins = conn.executeDataNoCommit(
+            """INSERT INTO public.fis_ms_user_page (nik, kd_page, kd_apl, tgl_input)
+               VALUES (%(kd_role)s, %(kdpage)s, 'D_FIS', now())
+               ON CONFLICT (nik, kd_page, kd_apl) DO NOTHING;""",
+            {'kd_role': str(role_id), 'kdpage': kdpage})
+        if not ins['status']:
+            return False
+    return True
+
+
 def SimpanRole_model(param):
     conn = DatabasePG(globalVar.DB_APL)
-    error = 0
     try:
-        role = param.get('kdDept')
         params = {
             'namaDept': param.get('namaDept'),
             'user':     param.get('nikUser'),
             'kdrole':   param.get('kdDept')
         }
-        if role:
-            sqlhead = """UPDATE public.fis_ms_role_apl
-                         SET role_name=%(namaDept)s where role_id=%(kdrole)s"""
-        else:
-            sqlhead = """INSERT INTO public.fis_ms_role_apl
-                         (kd_apl, role_name, tgl_buat, u_buat, status_aktif)
-                         VALUES('D_FIS', %(namaDept)s, NOW(), %(user)s, 'T'::character varying)
-                         ON CONFLICT (role_id)
-                         DO UPDATE SET role_name=%(namaDept)s;"""
-        updHdr = conn.executeData(sqlhead, params)
-        if not updHdr['status']:
-            error += 1
-        if error == 0:
+        if param.get('kdDept'):
+            updHdr = conn.executeData("""UPDATE public.fis_ms_role_apl
+                                         SET role_name=%(namaDept)s where role_id=%(kdrole)s""", params)
+            if not updHdr['status']:
+                Log.error(message="gagal simpan Master Role")
+                return json.dumps({'status': 'error', 'message': 'Simpan Gagal!', 'title': 'Gagal'})
             return json.dumps({"status": "success", "message": "Data berhasil diperbarui!", "title": "Berhasil"})
-        else:
-            Log.error(message="gagal simpan Master Role")
+
+        # Role baru + hak aksesnya dalam satu transaksi: gagal salah satu, tidak ada yang tersimpan
+        ins = conn.selectData("""INSERT INTO public.fis_ms_role_apl
+                                 (kd_apl, role_name, tgl_buat, u_buat, status_aktif)
+                                 VALUES('D_FIS', %(namaDept)s, NOW(), %(user)s, 'T'::character varying)
+                                 RETURNING role_id""", params)
+        if not (ins['status'] and ins['data']) or not _insert_pages(conn, ins['data'][0][0], param.get('pages') or []):
+            Log.error(message="gagal tambah Master Role")
             return json.dumps({'status': 'error', 'message': 'Simpan Gagal!', 'title': 'Gagal'})
+        if not conn.forCommit()['status']:
+            return json.dumps({'status': 'error', 'message': 'Simpan Gagal!', 'title': 'Gagal'})
+        return json.dumps({"status": "success", "message": "Role berhasil ditambahkan.", "title": "Berhasil"})
     except Exception as db_error:
         Log.error(message="master Role: " + str(db_error))
         return json.dumps({'status': 'error', 'message': f'Terjadi kesalahan: {str(db_error)}', 'title': 'Gagal'})
+    finally:
+        conn.close()
 
 
 def HapusRole_model(param):
@@ -108,9 +125,8 @@ def Get_listMenu_model(param):
         is_admin_role = role_name.strip().lower() in ('admin', 'administrator')
 
         # Ambil seluruh daftar menu + status akses (jika admin, paksa tercentang semua).
-        # det_role dan workplan_admin disembunyikan dari daftar centang:
-        #  - det_role       : dibuka lewat tombol Detail Role
-        #  - workplan_admin : khusus Admin, tidak boleh diberikan ke role lain
+        # Semua halaman tampil di daftar centang agar Admin yang menentukan aksesnya,
+        # kecuali det_role (entri halaman pengaturan hak akses lama, bukan menu).
         # IS DISTINCT FROM dipakai supaya baris parent (menu_pilih NULL) tidak ikut terbuang.
         sql = """
             SELECT DISTINCT
@@ -166,28 +182,12 @@ def SimpanRolePage_model(param):
                 "title": "Informasi"
             })
 
-        pilihanpage = [
-            nik for nik in param.get('pilihanpage', [])
-            if str(nik).strip() not in ('', 'det_role')
-        ]
         sqldel = """DELETE FROM public.fis_ms_user_page WHERE nik = %(kd_role)s::text AND kd_apl = 'D_FIS'"""
         delall = conn.executeDataNoCommit(sqldel, param)
         if not delall['status']:
             error += 1
-
-        for kdpage in set(pilihanpage):
-            parameter = {
-                'kdpage':  kdpage,
-                'kd_role': str(param.get('kd_role')),
-            }
-            sqlRolePage = """
-                INSERT INTO public.fis_ms_user_page (nik, kd_page, kd_apl, tgl_input)
-                VALUES (%(kd_role)s, %(kdpage)s, 'D_FIS', now())
-                ON CONFLICT (nik, kd_page, kd_apl) DO NOTHING;
-            """
-            insPage = conn.executeDataNoCommit(sqlRolePage, parameter)
-            if not insPage['status']:
-                error += 1
+        elif not _insert_pages(conn, param.get('kd_role'), param.get('pilihanpage', [])):
+            error += 1
 
         if error == 0:
             conn.forCommit()

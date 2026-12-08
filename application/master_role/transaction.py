@@ -29,7 +29,7 @@ def getRole(dept_id):
         return {'status': False, 'error': ''}
 
 
-def SimpanRole(txt_nama_apl, idUser, txt_kdDept):
+def SimpanRole(txt_nama_apl, idUser, txt_kdDept, kd_page=None):
     try:
         nama = (txt_nama_apl or '').strip().upper()
         kode = (txt_kdDept or '').strip()
@@ -54,6 +54,7 @@ def SimpanRole(txt_nama_apl, idUser, txt_kdDept):
             'namaDept': nama,
             'nikUser':  idUser,
             'kdDept':   kode,
+            'pages':    kd_page or [],  # hanya dipakai saat role baru
         })
     except Exception as e:
         Log.error(str(e))

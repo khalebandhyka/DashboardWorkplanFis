@@ -1,0 +1,86 @@
+{# Daftar centang hak akses menu. Dipakai di popup Hak Akses dan popup Tambah Role.
+   Butuh: listMenu, isAdminRole, idrole. Mengirim kd_page[] lewat form pembungkusnya. #}
+<style>
+  .ar-list { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #5f6368; }
+  .ar-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+            padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 6px; background: #fcfcfd;
+            font-size: .85rem; color: var(--muted); }
+  .ar-list input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: #0062cc; cursor: pointer; flex-shrink: 0; }
+  .ar-list input[type="checkbox"]:disabled { cursor: not-allowed; }
+  .ar-list label { display: flex; align-items: center; gap: .55rem; margin: 0; cursor: pointer; font-weight: 400; }
+  .ar-list .ar-all { font-weight: 500; color: #212529; }
+  .ar-group { padding: .75rem 0; border-bottom: 1px solid var(--line-soft); }
+  .ar-group:last-child { border-bottom: 0; padding-bottom: 0; }
+  .ar-group-head { display: flex; align-items: center; justify-content: space-between; }
+  .ar-list .ar-group-head label { font-size: .9rem; font-weight: 600; color: #212529; }
+  .ar-count { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ar-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem 1rem; padding: .5rem 0 0 1.55rem; }
+  @media (max-width: 575.98px) { .ar-items { grid-template-columns: 1fr; } }
+  .ar-items label { font-size: .875rem; color: #343a40; }
+  .ar-banner { display: flex; gap: .6rem; margin-top: .75rem; padding: .7rem .9rem; border: 1px solid #cce3ff; border-radius: 6px;
+               background: #eef6ff; color: #084298; font-size: .85rem; }
+</style>
+
+<div class="ar-list">
+  <div class="ar-bar">
+    <span class="ar-total" aria-live="polite"></span>
+    {% if not isAdminRole %}
+    <label class="ar-all"><input type="checkbox" class="ar-all-cb"> Pilih semua</label>
+    {% endif %}
+  </div>
+
+  {% if isAdminRole %}
+  <div class="ar-banner">
+    <i class="fas fa-shield-alt mt-1" aria-hidden="true"></i>
+    <div><strong>Role Admin selalu punya akses penuh.</strong> Termasuk menu baru yang ditambahkan nanti, jadi tidak perlu diatur.</div>
+  </div>
+  {% endif %}
+
+  {% for menu in listMenu %}
+  <div class="ar-group" role="group" aria-labelledby="ar-g-{{ idrole }}-{{ loop.index }}">
+    <div class="ar-group-head">
+      <label id="ar-g-{{ idrole }}-{{ loop.index }}"><input type="checkbox" class="ar-grp"{% if isAdminRole %} checked disabled{% endif %}> {{ menu.name }}</label>
+      <span class="ar-count"></span>
+    </div>
+    <div class="ar-items">
+      {% for submenu in menu.submenus %}
+      <label><input type="checkbox" class="ar-cb" name="kd_page[]" value="{{ submenu.kode }}"
+             {% if submenu.cek or isAdminRole %}checked{% endif %}{% if isAdminRole %} disabled{% endif %}> {{ submenu.name }}</label>
+      {% endfor %}
+    </div>
+    {% if not menu.is_virtual %}
+    {# Halaman induk ikut tersimpan jika minimal satu submenu dicentang (dipakai sidebar) #}
+    <input type="checkbox" class="ar-parent" name="kd_page[]" value="{{ menu.kode }}" hidden>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<script>
+  (function () {
+    // Ambil daftar yang baru dimuat (popup lain di halaman yang sama bisa masih menyimpan daftar lama)
+    var $list = $('.ar-list').not('[data-ready]').last().attr('data-ready', '1');
+    var $form = $list.closest('form'), $cbs = $list.find('.ar-cb');
+
+    function sync() {
+      var total = $cbs.length, on = $cbs.filter(':checked').length;
+      $list.find('.ar-total').text(on + ' dari ' + total + ' menu dipilih');
+      $list.find('.ar-all-cb').prop({ checked: total > 0 && on === total, indeterminate: on > 0 && on < total });
+      $list.find('.ar-group').each(function () {
+        var $items = $(this).find('.ar-cb'), n = $items.filter(':checked').length;
+        $(this).find('.ar-grp').prop({ checked: n === $items.length, indeterminate: n > 0 && n < $items.length });
+        $(this).find('.ar-count').text(n + '/' + $items.length);
+        $(this).find('.ar-parent').prop('checked', n > 0);
+      });
+    }
+    function changed() { $form.data('dirty', true); sync(); }
+
+    $list.on('change', '.ar-cb', changed);
+    $list.on('change', '.ar-grp', function () {
+      $(this).closest('.ar-group').find('.ar-cb').prop('checked', this.checked);
+      changed();
+    });
+    $list.on('change', '.ar-all-cb', function () { $cbs.prop('checked', this.checked); changed(); });
+    sync();
+  })();
+</script>

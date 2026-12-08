@@ -1,0 +1,48 @@
+{# Popup hak akses role, dipakai di Master Role dan Master User. Tombol pemicu: .akses-role[data-id=role_id] #}
+<div class="modal fade" id="modal-akses" tabindex="-1" role="dialog" aria-labelledby="ar-title" aria-hidden="true">
+  <div class="modal-dialog" role="document" style="max-width: 640px;">
+    <div class="modal-content" style="border: 0; border-radius: 8px;"></div>
+  </div>
+</div>
+
+<script>
+$(function () {
+    var $modal = $('#modal-akses'), $content = $modal.find('.modal-content');
+
+    $(document).on('click', '.akses-role', function (e) {
+        e.preventDefault();
+        $content.html('<div class="p-4 text-center text-muted small">Memuat...</div>');
+        $modal.modal('show');
+        $.ajax({
+            url: "{{ url_for('master_role.aksesRole') }}",
+            type: 'POST',
+            data: { role_id: $(this).data('id') },
+            headers: { 'X-CSRFToken': $('meta[name="csrf-token"]').attr('content') }
+        }).done(function (html) {
+            $content.html(html);
+        }).fail(function () {
+            $content.html('<div class="modal-header"><h5 class="modal-title" id="ar-title">Gagal memuat</h5>'
+                + '<button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button></div>'
+                + '<div class="modal-body text-danger">Terjadi kesalahan dalam mengambil data. Coba lagi.</div>');
+        });
+    });
+
+    // Batal / × / klik di luar / Esc saat ada centang hak akses yang belum disimpan: tanya dulu.
+    // Berlaku juga untuk popup Tambah Role (daftar centangnya menandai form sebagai dirty)
+    $(document).on('hide.bs.modal', '.modal', function (e) {
+        var $m = $(this), $form = $m.find('form');
+        if (!$form.data('dirty')) return;
+        e.preventDefault();
+        appConfirm({
+            title: 'Tutup tanpa menyimpan?',
+            text: 'Perubahan hak akses yang belum disimpan akan hilang.',
+            confirmText: 'Tutup',
+            danger: true
+        }).then(function (ok) {
+            if (!ok) return;
+            $form.data('dirty', false);
+            $m.modal('hide');
+        });
+    });
+});
+</script>

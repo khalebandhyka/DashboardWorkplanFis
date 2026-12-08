@@ -48,6 +48,10 @@ def inputRole():
         dtl_dept = None
     context = {
         'deptUser': dtl_dept,
+        # Tambah Role: hak akses langsung diatur di popup yang sama (semua menu belum tercentang)
+        'listMenu': [] if dtl_dept else transaction.Get_listMenu(None)['menus'],
+        'isAdminRole': False,
+        'idrole': 'baru',
     }
     return render_template('modal-role.html', **context)
 
@@ -61,7 +65,8 @@ def simpanRole():
             txt_kdDept   = request.form.get("txt_kdDept").upper()
             txt_nama_apl = request.form.get("txt_nama_dept").upper()
             idUser = session["nik_portal"]
-            response = transaction.SimpanRole(txt_nama_apl, idUser, txt_kdDept)
+            kd_page = request.form.getlist('kd_page[]')
+            response = transaction.SimpanRole(txt_nama_apl, idUser, txt_kdDept, kd_page)
             data_dict = json.loads(response)
             return json.dumps({
                 "status": data_dict['status'],
@@ -93,52 +98,41 @@ def hapusRole():
         return jsonify({'status': 'error', 'message': 'Terjadi kesalahan saat menghapus role.', 'title': 'Gagal'})
 
 
-@master_role_bp.route('/master-role/input-role/', methods=['POST', 'GET'])
+@master_role_bp.route('/msrole/akses/', methods=['POST'])
 @login_required
 @admin_required
-def inputdetRole():
-    idrole = request.args.get('idrole')
+def aksesRole():
+    # Isi popup hak akses (dibuka dari Master Role dan Master User)
+    idrole = request.form.get('role_id')
     menu_data = transaction.Get_listMenu(idrole)
     context = {
         'idrole': idrole,
         'roleName': menu_data['roleName'],
         'isAdminRole': menu_data['isAdminRole'],
         'listMenu': menu_data['menus'],
-        'submenu': 'ms_role',
-        'menu': '23',
     }
-    return render_template('input-det-role.html', **context)
+    return render_template('modal-akses-role.html', **context)
 
 
-@master_role_bp.route('/master-role/input-role/simpan/', methods=['POST', 'GET'])
+@master_role_bp.route('/master-role/input-role/simpan/', methods=['POST'])
 @login_required
 @admin_required
 def simpanPageRole():
-    idrole = request.args.get('idrole')
-    if request.method == 'POST':
-        try:
-            kd_page     = [nik for nik in request.form.getlist('kd_page[]') if nik.strip() != '']
-            txt_kd_role = request.form.get("txt_kd_role")
-            idUser      = session["nik_portal"]
-            response    = transaction.TrxSimpanPageRole(txt_kd_role, idUser, kd_page)
-            data_dict   = json.loads(response)
-            return json.dumps({
-                "status": data_dict['status'],
-                "message": data_dict['message'],
-                "title": data_dict['title'],
-            })
-        except Exception as e:
-            print(e)
-            return json.dumps({
-                'status': 'error',
-                'message': f'Terjadi kesalahan: {str(e)}',
-                'title': 'Gagal',
-            })
-    menu_data = transaction.Get_listMenu(idrole)
-    context = {
-        'idrole': idrole,
-        'roleName': menu_data['roleName'],
-        'isAdminRole': menu_data['isAdminRole'],
-        'listMenu': menu_data['menus'],
-    }
-    return render_template('input-det-role.html', **context)
+    try:
+        kd_page     = [nik for nik in request.form.getlist('kd_page[]') if nik.strip() != '']
+        txt_kd_role = request.form.get("txt_kd_role")
+        idUser      = session["nik_portal"]
+        response    = transaction.TrxSimpanPageRole(txt_kd_role, idUser, kd_page)
+        data_dict   = json.loads(response)
+        return json.dumps({
+            "status": data_dict['status'],
+            "message": data_dict['message'],
+            "title": data_dict['title'],
+        })
+    except Exception as e:
+        print(e)
+        return json.dumps({
+            'status': 'error',
+            'message': f'Terjadi kesalahan: {str(e)}',
+            'title': 'Gagal',
+        })

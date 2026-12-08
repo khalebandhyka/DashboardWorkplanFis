@@ -1,0 +1,78 @@
+<style>
+  .ar { --line: #e3e6ea; --muted: #5f6368; }
+  .ar .modal-header { align-items: flex-start; padding: 1.1rem 1.5rem .9rem; border-bottom: 1px solid var(--line); }
+  .ar .modal-title { font-size: 1.1rem; font-weight: 600; line-height: 1.35; }
+  .ar-sub { margin: .15rem 0 0; font-size: .85rem; color: var(--muted); }
+  .ar .close { text-shadow: none; }
+  .ar .modal-body { padding: 1rem 1.5rem; max-height: 65vh; overflow-y: auto; }
+  .ar .modal-footer { padding: .8rem 1.5rem; border-top: 1px solid var(--line); }
+  .ar .modal-footer > * { margin: 0 0 0 .5rem; }
+  /* Biru Bootstrap #007bff hanya 4:1 dengan teks putih; ini 5:1 */
+  .ar .btn-primary { background: #0062cc; border-color: #0062cc; }
+  .ar .btn-primary:hover { background: #0056b3; border-color: #0056b3; }
+</style>
+
+<form id="ar-form" class="ar" novalidate>
+  <input type="hidden" name="txt_kd_role" value="{{ idrole }}">
+  <div class="modal-header">
+    <div>
+      <h5 class="modal-title" id="ar-title">Hak Akses Role{% if roleName %} · {{ roleName }}{% endif %}</h5>
+      <p class="ar-sub">Perubahan berlaku untuk semua user dengan role ini.</p>
+    </div>
+    <button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
+  </div>
+
+  <div class="modal-body">
+    {% if roleName %}
+    {% include 'akses-checklist.html' %}
+    {% else %}
+    <span class="text-danger">Role tidak ditemukan. Muat ulang halaman lalu coba lagi.</span>
+    {% endif %}
+  </div>
+
+  <div class="modal-footer">
+    <button type="button" class="btn btn-light border" data-dismiss="modal">{{ 'Batal' if roleName and not isAdminRole else 'Tutup' }}</button>
+    {% if roleName and not isAdminRole %}
+    <button type="submit" class="btn btn-primary" id="ar-save">Simpan</button>
+    {% endif %}
+  </div>
+</form>
+
+<script>
+  (function () {
+    var $form = $('#ar-form'), $save = $('#ar-save');
+    if (!$save.length) return;
+    $form.on('submit', function (e) {
+      e.preventDefault();
+      appConfirm({
+        title: 'Simpan hak akses?',
+        text: 'Perubahan menu langsung berlaku untuk semua user dengan role ini.',
+        confirmText: 'Simpan'
+      }).then(function (ok) {
+        if (!ok) return;
+        $save.prop('disabled', true).text('Menyimpan...');
+        $.ajax({
+          url: "{{ url_for('master_role.simpanPageRole') }}",
+          type: 'POST',
+          data: new FormData($form[0]),
+          processData: false,
+          contentType: false,
+          headers: { 'X-CSRFToken': $('meta[name="csrf-token"]').attr('content') }
+        }).done(function (response) {
+          if (typeof response === 'string') response = JSON.parse(response);
+          if (response.status === 'success') {
+            $form.data('dirty', false);
+            appToast.next(response.message);
+            location.reload();
+          } else {
+            appToast(response.message || 'Simpan gagal.', 'error');
+          }
+        }).fail(function (xhr) {
+          appToast((xhr.responseJSON || {}).message || 'Terjadi kesalahan saat menyimpan hak akses.', 'error');
+        }).always(function () {
+          $save.prop('disabled', false).text('Simpan');
+        });
+      });
+    });
+  })();
+</script>
