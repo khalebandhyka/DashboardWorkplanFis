@@ -3,141 +3,141 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/sweetalert2.min.css') }}">
 <script src="{{ url_for('static', filename='js/sweetalert2.min.js') }}" defer></script>
 <style>
-  .draft-toolbar {
-    align-items: center;
-    display: flex;
-    justify-content: space-between;
-  }
-  .draft-description {
-    max-width: 360px;
-  }
-  .draft-modal .modal-dialog {
-    max-width: 920px;
-  }
-  .submission-view-choices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .75rem;
-    margin-bottom: 1.25rem;
-  }
+  .ps { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; color: var(--text); }
+  .ps-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
+  .ps-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
+  .ps-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .ps-card-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+                  padding: .9rem 1.25rem; border-bottom: 1px solid var(--line); }
+  .ps-card-head h2 { font-size: 1rem; font-weight: 600; margin: 0; }
+  .ps-card-body { padding: 1rem 1.25rem; }
+  .ps-card-head .btn-primary, .ps-modal .btn-primary { background: #0062cc; border-color: #0062cc; }
+  .ps-card-head .btn-primary:hover, .ps-modal .btn-primary:hover { background: #0056b3; border-color: #0056b3; }
+  .ps-tabs { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
   .submission-view-choice {
-    align-items: center;
-    background: #fff;
-    border: 1px solid #ced4da;
-    border-radius: .75rem;
-    color: #495057;
-    display: flex;
-    font-weight: 600;
-    gap: .75rem;
-    justify-content: space-between;
-    min-width: 210px;
-    padding: .7rem 1rem;
-    transition: background-color .15s, border-color .15s, color .15s;
+    position: relative; display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+    min-width: 210px; padding: .7rem 1rem; background: #fff; border: 1px solid var(--line);
+    border-radius: 8px; color: var(--text); font-size: .875rem; font-weight: 600;
+    transition: border-color .15s, background-color .15s;
   }
-  .submission-view-choice:hover {
-    border-color: #007bff;
-    color: #0056b3;
-  }
-  .submission-view-choice.active {
-    background: #007bff;
-    border-color: #007bff;
-    color: #fff;
-  }
-  .submission-view-choice:focus-visible {
-    outline: 3px solid rgba(0, 123, 255, .3);
-    outline-offset: 2px;
-  }
-  .revision-resubmitted {
-    background: #fff3cd;
-    border: 1px solid #ffe08a;
-    color: #856404;
-    display: inline-block;
-    font-weight: 600;
-    margin-top: .25rem;
-    padding: .25rem .45rem;
+  .submission-view-choice:hover { border-color: #c8ced4; background: #fcfcfd; }
+  .submission-view-choice.active { border-color: #17a2b8; }
+  .submission-view-choice.active::after { position: absolute; right: 0; bottom: 0; left: 0; height: 2px;
+                                            background: #17a2b8; content: ""; }
+  .submission-view-choice:focus-visible { outline: 2px solid #80bdff; outline-offset: 2px; }
+  .submission-view-choice .badge-light { background: #e8f6f8; color: #0c5f6c; }
+  .ps-notice { margin-bottom: 1rem; padding: .65rem .85rem; background: #f8f9fa; border-color: var(--line); color: #495057; font-size: .875rem; }
+  .ps-section-title { font-size: 1rem; font-weight: 600; margin: 0 0 .75rem; }
+  .ps-table { width: 100%; min-width: 1000px; margin: 0; border-collapse: separate; border-spacing: 0; font-size: .875rem; font-variant-numeric: tabular-nums; }
+  .ps-table th { padding: .65rem .75rem; background: var(--soft); border-bottom: 1px solid var(--line);
+                 color: var(--muted); font-size: .8rem; font-weight: 600; white-space: nowrap; }
+  .ps-table td { padding: .7rem .75rem; border-top: 1px solid var(--line-soft); vertical-align: middle; }
+  .ps-table tbody tr:first-child td { border-top: 0; }
+  .ps-table tbody tr:hover { background: #fafbfc; }
+  .ps-empty { margin: 0; padding: 2rem 1rem; color: var(--muted); text-align: center; }
+  .ps-modal { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; }
+  .ps-modal .modal-dialog { max-width: 920px; }
+  .ps-modal .modal-content { overflow: hidden; border: 0; border-radius: 8px; }
+  .ps-modal .modal-header { padding: 1.1rem 1.5rem 1rem; border-bottom: 1px solid var(--line); }
+  .ps-modal .modal-title { font-size: 1.15rem; font-weight: 600; }
+  .ps-modal .modal-body { padding: 1.25rem 1.5rem; }
+  .ps-modal .modal-footer { gap: .5rem; padding: .75rem 1.5rem; border-top: 1px solid var(--line); background: var(--soft); }
+  .ps-modal .modal-footer > * { margin: 0; }
+  .ps-modal .form-control { border-color: var(--line); font-size: .875rem; }
+  .ps-modal .form-control:focus { border-color: #17a2b8; box-shadow: 0 0 0 .15rem rgba(23, 162, 184, .2); }
+  .ps-modal .custom-file-label { border-color: var(--line); font-size: .875rem; }
+  .revision-resubmitted { display: inline-block; margin-top: .25rem; padding: .25rem .45rem;
+                          background: #fff6dc; border: 1px solid #f1dda4; color: #7a5a00; font-weight: 600; }
+  @media (max-width: 575.98px) {
+    .ps-card-head { align-items: flex-start; flex-direction: column; }
+    .ps-card-body { padding: .85rem; }
+    .submission-view-choice { flex: 1 1 100%; }
+    .ps-modal .modal-body, .ps-modal .modal-header { padding-right: 1rem; padding-left: 1rem; }
+    .ps-modal .modal-footer { flex-wrap: wrap; padding-right: 1rem; padding-left: 1rem; }
   }
 </style>
 
-<div class="row mt-3">
-  <div class="col-12">
-    <div class="card card-primary card-outline">
-      <div class="card-header draft-toolbar">
-        <h2 class="card-title mb-0" style="font-size: 1.5rem; font-weight: 600;">
-          <i class="fas fa-file-upload mr-2"></i>Pengajuan System
-        </h2>
-        <button type="button" class="btn btn-primary" id="open-add-pengajuan">
-          <i class="fas fa-plus mr-1"></i>Tambah Pengajuan System
+<div class="container-fluid pt-3 pb-4 px-3 px-md-4 ps">
+  <div class="ps-head mb-3">
+    <h1>Pengajuan System</h1>
+    <p>Kelola draft dan pantau status pengajuan system.</p>
+  </div>
+
+  <div class="ps-card">
+    <div class="ps-card-head">
+      <h2>Daftar Pengajuan</h2>
+      <button type="button" class="btn btn-primary" id="open-add-pengajuan">
+        <i class="fas fa-plus mr-1"></i>Tambah Pengajuan System
+      </button>
+    </div>
+    <div class="ps-card-body">
+      <div class="ps-tabs" role="group" aria-label="Pilih tabel pengajuan">
+        <button type="button" class="submission-view-choice active" id="show-drafts"
+                aria-controls="draft-panel" aria-pressed="true">
+          <span><i class="fas fa-file-alt mr-2" aria-hidden="true"></i>Tabel Draft</span>
+          <span class="badge badge-light">{{ listDraft|length }}</span>
+        </button>
+        <button type="button" class="submission-view-choice" id="show-monitoring"
+                aria-controls="monitoring-panel" aria-pressed="false">
+          <span><i class="fas fa-clipboard-check mr-2" aria-hidden="true"></i>Monitoring Status Pengajuan</span>
+          <span class="badge badge-light">{{ listMonitoring|length }}</span>
         </button>
       </div>
-      <div class="card-body">
-        <div class="submission-view-choices" role="group" aria-label="Pilih tabel pengajuan">
-          <button type="button" class="submission-view-choice active" id="show-drafts"
-                  aria-controls="draft-panel" aria-pressed="true">
-            <span><i class="fas fa-file-alt mr-2" aria-hidden="true"></i>Tabel Draft</span>
-            <span class="badge badge-light">{{ listDraft|length }}</span>
-          </button>
-          <button type="button" class="submission-view-choice" id="show-monitoring"
-                  aria-controls="monitoring-panel" aria-pressed="false">
-            <span><i class="fas fa-clipboard-check mr-2" aria-hidden="true"></i>Monitoring Status Pengajuan</span>
-            <span class="badge badge-light">{{ listMonitoring|length }}</span>
-          </button>
-        </div>
 
-        <div class="alert alert-secondary mb-3">
-          Simpan pengajuan yang belum siap sebagai Draft. Pengajuan yang sudah dikirim dapat dipantau melalui pilihan Monitoring Status Pengajuan.
-        </div>
+      <div class="alert ps-notice">
+        Simpan pengajuan yang belum siap sebagai Draft. Pengajuan yang sudah dikirim dapat dipantau melalui pilihan Monitoring Status Pengajuan.
+      </div>
 
-        <div id="draft-panel" aria-labelledby="show-drafts">
-          <h3 class="h5 font-weight-bold mb-3">Tabel Draft</h3>
-          <div class="table-responsive">
-            <table class="table table-bordered table-striped">
-              <thead>
-                <tr>
-                  <th style="width: 55px;" class="text-center">No</th>
-                  <th style="width: 250px;">Nomor Faktur</th>
-                  <th>Nama Pengajuan</th>
-                  <th>Nama Pengusul</th>
-                  <th style="width: 120px;">Cost Center</th>
-                  <th style="width: 90px;" class="text-center">Prioritas</th>
-                  <th style="width: 170px;">Status</th>
-                  <th style="width: 210px;" class="text-center">Aksi</th>
-                </tr>
-              </thead>
-              <tbody id="draft-table-body"></tbody>
-            </table>
-            <p id="draft-empty" class="text-muted text-center mb-0">Belum ada pengajuan Draft.</p>
-          </div>
+      <div id="draft-panel" aria-labelledby="show-drafts">
+        <h3 class="ps-section-title">Tabel Draft</h3>
+        <div class="table-responsive">
+          <table class="ps-table">
+            <thead>
+              <tr>
+                <th style="width: 55px;" class="text-center">No</th>
+                <th style="width: 250px;">Nomor Faktur</th>
+                <th>Nama Pengajuan</th>
+                <th>Nama Pengusul</th>
+                <th style="width: 120px;">Cost Center</th>
+                <th style="width: 90px;" class="text-center">Prioritas</th>
+                <th style="width: 170px;">Status</th>
+                <th style="width: 210px;" class="text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="draft-table-body"></tbody>
+          </table>
+          <p id="draft-empty" class="ps-empty" hidden>Belum ada pengajuan Draft.</p>
         </div>
+      </div>
 
-        <div id="monitoring-panel" aria-labelledby="show-monitoring" hidden>
-          <h3 class="h5 font-weight-bold mb-3">Monitoring Status Pengajuan</h3>
-          <div class="table-responsive">
-            <table class="table table-bordered table-striped">
-              <thead>
-                <tr>
-                  <th style="width: 55px;" class="text-center">No</th>
-                  <th style="width: 250px;">Nomor Faktur</th>
-                  <th>Nama Pengajuan</th>
-                  <th>Deskripsi</th>
-                  <th>Nama Pengusul</th>
-                  <th style="width: 140px;">Status</th>
-                  <th>Catatan / Komentar PM</th>
-                  <th style="width: 120px;" class="text-center">Aksi</th>
-                </tr>
-              </thead>
-              <tbody id="monitoring-table-body"></tbody>
-            </table>
-            <p id="monitoring-empty" class="text-muted text-center mb-0">
-              Belum ada pengajuan yang sudah dikirim.
-            </p>
-          </div>
+      <div id="monitoring-panel" aria-labelledby="show-monitoring" hidden>
+        <h3 class="ps-section-title">Monitoring Status Pengajuan</h3>
+        <div class="table-responsive">
+          <table class="ps-table">
+            <thead>
+              <tr>
+                <th style="width: 55px;" class="text-center">No</th>
+                <th style="width: 250px;">Nomor Faktur</th>
+                <th>Nama Pengajuan</th>
+                <th>Deskripsi</th>
+                <th>Nama Pengusul</th>
+                <th style="width: 140px;">Status</th>
+                <th>Catatan / Komentar PM</th>
+                <th style="width: 120px;" class="text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="monitoring-table-body"></tbody>
+          </table>
+          <p id="monitoring-empty" class="ps-empty" hidden>
+            Belum ada pengajuan yang sudah dikirim.
+          </p>
         </div>
       </div>
     </div>
   </div>
 </div>
 
-<div class="modal fade draft-modal" id="pengajuan-modal" tabindex="-1" role="dialog"
+<div class="modal fade draft-modal ps-modal" id="pengajuan-modal" tabindex="-1" role="dialog"
      aria-labelledby="pengajuan-modal-title" aria-hidden="true">
   <div class="modal-dialog modal-dialog-scrollable" role="document">
     <form class="modal-content" id="pengajuan-system-form" novalidate>
