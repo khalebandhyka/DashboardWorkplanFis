@@ -43,7 +43,7 @@ def getReviewPengajuan_model():
 def getReviewPengajuanFile_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
-        sql = """select f.nama_file, f.isi
+        sql = """select f.nama_file, f.isi, f.file_path
                  from public.penampung_pengajuan_file f
                  join public.penampung_pengajuan p on p.id=f.pengajuan_id
                  where f.id=%(id)s and p.status_review <> 'DRAFT'"""
@@ -152,8 +152,8 @@ def SimpanReview_model(param):
 
             copied_files = conn.executeDataNoCommit(
                 """INSERT INTO public.file_workplan
-                   (pengajuan_id, nama_file, kategori, isi, ukuran, uploaded_by, uploaded_at)
-                   SELECT %(mainNo)s, nama_file, kategori, isi, ukuran, uploaded_by, uploaded_at
+                   (pengajuan_id, nama_file, kategori, isi, file_path, ukuran, uploaded_by, uploaded_at)
+                   SELECT %(mainNo)s, nama_file, kategori, isi, file_path, ukuran, uploaded_by, uploaded_at
                    FROM public.penampung_pengajuan_file
                    WHERE pengajuan_id=%(stageNo)s""",
                 {'mainNo': main_no, 'stageNo': row[0]},

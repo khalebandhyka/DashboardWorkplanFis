@@ -18,8 +18,12 @@ def bukaFileReviewPengajuan(file_id):
         abort(500)
 
     mimetype = mimetypes.guess_type(file_data['nama'])[0] or 'application/octet-stream'
+    file_source = (
+        file_data['path'] if 'path' in file_data
+        else io.BytesIO(bytes(file_data['isi']))
+    )
     response = send_file(
-        io.BytesIO(bytes(file_data['isi'])),
+        file_source,
         mimetype=mimetype,
         as_attachment=False,
         download_name=file_data['nama'],

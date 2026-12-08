@@ -3,6 +3,7 @@ from common.satconnectserver2.satlog import Logger
 from .model import cekPrioritasPengajuan_model, getDraftFiles_model, getDraftPengajuan_model, getMonitoringPengajuan_model, getWorkplanFile_model, hapusDraftPengajuan_model, kirimDraftPengajuan_model, simpanDraftPengajuan_model
 from common.helpers import MAX_PRIORITY, countWords
 from application.auth.transaction import getPengusulProfile
+from .local_uploads import delete_uploaded_file, resolve_uploaded_file, save_uploaded_file
 
 Log = Logger()
 
@@ -107,10 +108,23 @@ def getWorkplanFile(file_id, nik):
         return {'status': 'error', 'message': 'Gagal mengambil file dari database.'}
     if not data.get('data'):
         return {'status': 'not_found'}
+
+    nama, isi, file_path = data['data'][0]
+    if file_path:
+        try:
+            path = resolve_uploaded_file(file_path)
+        except (OSError, ValueError) as e:
+            Log.error("getWorkplanFile: Path file lokal tidak valid: " + str(e))
+            return {'status': 'error', 'message': 'Path file lokal tidak valid.'}
+        if path is None:
+            return {'status': 'not_found'}
+        return {'status': 'success', 'nama': nama, 'path': path}
+    if isi is None:
+        return {'status': 'error', 'message': 'Konten file tidak tersedia.'}
     return {
         'status': 'success',
-        'nama': data['data'][0][0],
-        'isi': data['data'][0][1],
+        'nama': nama,
+        'isi': isi,
     }
 
 
@@ -218,13 +232,54 @@ def simpanDraftPengajuan(form, nik):
     if not costCenter:
         return {'status': 'error', 'message': 'Cost Center belum tersedia pada data karyawan.', 'title': 'Gagal'}
 
-    return simpanDraftPengajuan_model({
+    local_files = {}
+    try:
+        for category, uploaded_file in files.items():
+            path = save_uploaded_file(
+                category, uploaded_file['nama'], uploaded_file['isi']
+            )
+            local_files[category] = {
+                'nama': uploaded_file['nama'],
+                'path': path,
+                'ukuran': uploaded_file['ukuran'],
+            }
+    except (OSError, TypeError, ValueError) as e:
+        cleanup_failed = False
+        for uploaded_file in local_files.values():
+            try:
+                delete_uploaded_file(uploaded_file['path'])
+            except (OSError, ValueError) as cleanup_error:
+                cleanup_failed = True
+                Log.error("Gagal membersihkan upload lokal {}: {}".format(
+                    uploaded_file['path'], cleanup_error
+                ))
+        Log.error("simpanDraftPengajuan: Gagal menyimpan file lokal: " + str(e))
+        message = 'File gagal disimpan ke folder lokal.'
+        if cleanup_failed:
+            message += ' Sebagian file sementara gagal dibersihkan.'
+        return {'status': 'error', 'message': message, 'title': 'Gagal'}
+
+    result = simpanDraftPengajuan_model({
         'no': no, 'namaSystem': namaSystem, 'deskripsi': deskripsi or None, 'prioritas': prioritas,
         'nama': nama, 'nik': nik, 'dept': departemen or None,
-        'costCenter': costCenter or None, 'files': files,
+        'costCenter': costCenter or None, 'files': local_files,
         'tahunDev': year_dev,
         'tahunFaktur': datetime.now().year,
     })
+    if result.get('status') != 'success':
+        cleanup_failed = False
+        for uploaded_file in local_files.values():
+            try:
+                delete_uploaded_file(uploaded_file['path'])
+            except (OSError, ValueError) as e:
+                cleanup_failed = True
+                Log.error("Gagal membersihkan upload lokal {}: {}".format(
+                    uploaded_file['path'], e
+                ))
+        if cleanup_failed:
+            message = result.get('message') or 'Draft gagal disimpan ke database.'
+            result['message'] = message + ' Sebagian file lokal sementara gagal dibersihkan.'
+    return result
 
 
 def kirimDraftPengajuan(no, nik):

@@ -1,6 +1,7 @@
 from common.satconnectserver2 import DatabasePG
 import globalVar
 from common.satconnectserver2.satlog import Logger
+from .local_uploads import delete_uploaded_file
 
 Log = Logger()
 
@@ -25,6 +26,22 @@ PRIORITY_CONFLICT_SQL = """select exists (
           and status_review in ('DRAFT', 'REVISI')
       )
 )"""
+
+
+def _get_archived_upload_paths(conn, file_paths):
+    archived_paths = set()
+    for file_path in set(file_paths):
+        result = conn.selectData(
+            """select file_path from public.file_workplan
+               where file_path=%(filePath)s limit 1""",
+            {'filePath': file_path},
+        )
+        if not result.get('status'):
+            Log.error("Gagal memeriksa referensi file workplan: " + str(result.get('msg')))
+            return None
+        if result.get('data'):
+            archived_paths.add(file_path)
+    return archived_paths
 
 
 def cekPrioritasPengajuan_model(param):
@@ -107,7 +124,7 @@ def getDraftFiles_model(param):
 def getWorkplanFile_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
-        sql = """select nama_file, isi
+        sql = """select nama_file, isi, file_path
                  from public.penampung_pengajuan_file
                  where id=%(id)s and uploaded_by=%(nik)s"""
         data = conn.selectData(sql, param)
@@ -221,22 +238,35 @@ def simpanDraftPengajuan_model(param):
         no_faktur = data['data'][0][1]
         is_revisi = data['data'][0][2] == 'REVISI'
 
+        replaced_paths = []
         for category, uploaded_file in (param.get('files') or {}).items():
+            previous = conn.selectData(
+                """select file_path from public.penampung_pengajuan_file
+                   where pengajuan_id=%(pengajuanId)s and kategori=%(kategori)s""",
+                {'pengajuanId': pengajuan_id, 'kategori': category},
+            )
+            if not previous.get('status'):
+                conn.close()
+                return {'status': 'error', 'message': 'File gagal disimpan ke database.', 'title': 'Gagal'}
+            replaced_paths.extend(row[0] for row in previous['data'] if row[0])
+
             file_param = {
                 'pengajuanId': pengajuan_id,
                 'kategori': category,
                 'namaFile': uploaded_file['nama'],
-                'isi': uploaded_file['isi'],
+                'isi': None,
+                'filePath': uploaded_file['path'],
                 'ukuran': uploaded_file['ukuran'],
                 'uploadedBy': param['nik'],
             }
             saved_file = conn.executeDataNoCommit(
                 """insert into public.penampung_pengajuan_file
-                   (pengajuan_id, nama_file, kategori, isi, ukuran, uploaded_by, uploaded_at)
-                   values (%(pengajuanId)s, %(namaFile)s, %(kategori)s, %(isi)s,
+                   (pengajuan_id, nama_file, kategori, isi, file_path, ukuran, uploaded_by, uploaded_at)
+                   values (%(pengajuanId)s, %(namaFile)s, %(kategori)s, %(isi)s, %(filePath)s,
                            %(ukuran)s, %(uploadedBy)s, now())
                    on conflict (pengajuan_id, kategori)
                    do update set nama_file=excluded.nama_file, isi=excluded.isi,
+                                 file_path=excluded.file_path,
                                  ukuran=excluded.ukuran, uploaded_by=excluded.uploaded_by,
                                  uploaded_at=now()""",
                 file_param,
@@ -245,15 +275,36 @@ def simpanDraftPengajuan_model(param):
                 conn.close()
                 return {'status': 'error', 'message': 'File gagal disimpan ke database.', 'title': 'Gagal'}
 
+        archived_paths = _get_archived_upload_paths(conn, replaced_paths)
+        if archived_paths is None:
+            conn.close()
+            return {'status': 'error', 'message': 'File gagal disimpan ke database.', 'title': 'Gagal'}
+
         committed = conn.forCommit()
         if not committed.get('status'):
             conn.close()
             return {'status': 'error', 'message': 'Draft gagal disimpan ke database.', 'title': 'Gagal'}
         conn.close()
+
+        cleanup_failed = False
+        for path in replaced_paths:
+            if path in archived_paths:
+                continue
+            try:
+                delete_uploaded_file(path)
+            except (OSError, ValueError) as e:
+                cleanup_failed = True
+                Log.error("Gagal menghapus file upload lama {}: {}".format(path, e))
+
+        if is_revisi:
+            message = 'Perubahan revisi disimpan. Klik Kirim Revisi jika sudah lengkap.'
+        else:
+            message = 'Draft berhasil disimpan.'
+        if cleanup_failed:
+            message += ' File lokal lama gagal dibersihkan.'
         return {
             'status': 'success',
-            'message': ('Perubahan revisi disimpan. Klik Kirim Revisi jika sudah lengkap.'
-                        if is_revisi else 'Draft berhasil disimpan.'),
+            'message': message,
             'title': 'Berhasil',
             'revisi': is_revisi,
             'no': int(pengajuan_id),
@@ -291,6 +342,24 @@ def kirimDraftPengajuan_model(param):
 def hapusDraftPengajuan_model(param):
     conn = DatabasePG(globalVar.DB_APL)
     try:
+        files = conn.selectData(
+            """select f.file_path
+               from public.penampung_pengajuan_file f
+               join public.penampung_pengajuan p on p.id=f.pengajuan_id
+               where p.id=%(no)s and p.nik_pengusul=%(nik)s
+                 and p.status_review='DRAFT' and p.status_sinkronisasi='BELUM'""",
+            param,
+        )
+        if not files.get('status'):
+            conn.close()
+            return {'status': 'error', 'message': 'Draft gagal dihapus.', 'title': 'Gagal'}
+
+        file_paths = [row[0] for row in files['data'] if row[0]]
+        archived_paths = _get_archived_upload_paths(conn, file_paths)
+        if archived_paths is None:
+            conn.close()
+            return {'status': 'error', 'message': 'Draft gagal dihapus.', 'title': 'Gagal'}
+
         sql = """delete from public.penampung_pengajuan
                  where id=%(no)s and nik_pengusul=%(nik)s
                    and status_review='DRAFT' and status_sinkronisasi='BELUM'
@@ -307,7 +376,24 @@ def hapusDraftPengajuan_model(param):
             conn.close()
             return {'status': 'error', 'message': 'Perubahan gagal disimpan ke database.', 'title': 'Gagal'}
         conn.close()
-        return {'status': 'success', 'message': 'Draft berhasil dihapus.', 'title': 'Berhasil'}
+
+        cleanup_failed = False
+        for row in files['data']:
+            if not row[0] or row[0] in archived_paths:
+                continue
+            try:
+                delete_uploaded_file(row[0])
+            except (OSError, ValueError) as e:
+                cleanup_failed = True
+                Log.error("Gagal menghapus file lokal {}: {}".format(row[0], e))
+        return {
+            'status': 'success',
+            'message': (
+                'Draft berhasil dihapus, tetapi file lokal gagal dibersihkan.'
+                if cleanup_failed else 'Draft berhasil dihapus.'
+            ),
+            'title': 'Berhasil',
+        }
     except Exception as e:
         Log.error(message="hapusDraftPengajuan_model: " + str(e))
         return {'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'}

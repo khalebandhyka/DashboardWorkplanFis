@@ -1,3 +1,4 @@
 config/Connection.cfg
 *.pyc
 log/*.txt
+/uploads/

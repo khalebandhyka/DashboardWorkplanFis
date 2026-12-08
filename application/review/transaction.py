@@ -2,6 +2,7 @@ from common.satconnectserver2.satlog import Logger
 from .model import SimpanReview_model, getReviewPengajuanFile_model, getReviewPengajuan_model
 from common.helpers import countWords
 from application.master_kategori.transaction import getJenisAplikasi, getMasterKategori, getPicFis
+from application.pengajuan.local_uploads import resolve_uploaded_file
 
 Log = Logger()
 
@@ -48,10 +49,23 @@ def getReviewPengajuanFile(file_id):
         return {'status': 'error', 'message': 'Gagal mengambil dokumen pengajuan.'}
     if not data.get('data'):
         return {'status': 'not_found'}
+
+    nama, isi, file_path = data['data'][0]
+    if file_path:
+        try:
+            path = resolve_uploaded_file(file_path)
+        except (OSError, ValueError) as e:
+            Log.error("getReviewPengajuanFile: Path file lokal tidak valid: " + str(e))
+            return {'status': 'error', 'message': 'Path file lokal tidak valid.'}
+        if path is None:
+            return {'status': 'not_found'}
+        return {'status': 'success', 'nama': nama, 'path': path}
+    if isi is None:
+        return {'status': 'error', 'message': 'Konten file tidak tersedia.'}
     return {
         'status': 'success',
-        'nama': data['data'][0][0],
-        'isi': data['data'][0][1],
+        'nama': nama,
+        'isi': isi,
     }
 
 
