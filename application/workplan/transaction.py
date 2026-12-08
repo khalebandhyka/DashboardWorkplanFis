@@ -16,6 +16,21 @@ DOK_KEYS = ('formFmb', 'prosedur', 'package', 'uat', 'toDok', 'production', 'dum
 BULAN_KEYS = ('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec')
 
 
+# Approval IT disimpan di database sebagai T / F, tetapi ditampilkan sebagai Done / Belum
+APPROVAL_IT_LABEL = {'T': 'Done', 'F': 'Belum'}
+
+
+def _approval_it(v):
+    """Samakan nilai Approval IT ke 'T' / 'F'. Nilai lain yang sudah ada di database dibiarkan apa adanya."""
+    s = str(v).strip() if v is not None else ''
+    kode = s.upper()
+    if kode in ('T', 'DONE'):
+        return 'T'
+    if kode in ('F', 'BELUM'):
+        return 'F'
+    return s
+
+
 def _flag(v):
     return str(v).strip().upper() in ('Y', 'T', '1', 'TRUE', 'DONE', 'OK')
 
@@ -55,6 +70,10 @@ def getDataMaster(costCenter=None):
             x[k] = _int(x[k])
         x['totalRealisasi'] = sum(x[b] for b in BULAN_KEYS)
         x['tahun'] = _tahun(x['tahun'])
+
+        # Approval IT: nilai di database T/F, tampilan Done/Belum (approvalIt tetap kode T/F untuk form edit)
+        x['approvalIt'] = _approval_it(x['approvalIt'])
+        x['approvalItLabel'] = APPROVAL_IT_LABEL.get(x['approvalIt'], x['approvalIt'])
 
         # Progres (%) = total realisasi / modul disetujui.
         # None jika modul disetujui belum ada (hindari bagi nol dan 0% yang menyesatkan).
@@ -132,6 +151,7 @@ def SimpanDataMaster(form, idUser):
         return {'status': 'error', 'message': 'Deskripsi aplikasi wajib diisi.', 'title': 'Gagal'}
     if any((bad1, bad2, bad3, bad4, bad5, bad6, bad7)):
         return {'status': 'error', 'message': 'Ada isian yang terlalu panjang.', 'title': 'Gagal'}
+    app_it = _approval_it(app_it)   # simpan sebagai T / F
 
     def angka(v, label):
         v = str(v if v is not None else '').strip()
