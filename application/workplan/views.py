@@ -51,7 +51,6 @@ def dashboardSummary():
 
 
 # Menu "Workplan" di fis_ms_page mengarah ke /workplan/; isinya halaman Data Master.
-# Template workplan.html lama (simulasi) tidak dipakai lagi.
 @workplan_bp.route('/monitoring-dan-progres/')
 @login_required
 def dataMaster():
@@ -59,4 +58,4 @@ def dataMaster():
         'listData': transaction.getDataMaster(),
         'listPic':  master_kategori_trx.getPicFis(),
     }
-    return render_template('data-master.html', **context)
+    return render_template('monitoring-dan-progres.html', **context)
