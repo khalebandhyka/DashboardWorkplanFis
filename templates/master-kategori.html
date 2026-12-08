@@ -105,8 +105,8 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var LABEL = { jenis: 'Jenis Aplikasi', grup: 'Kategori', aplikasi: 'Nama Aplikasi' };
-  var URL_SIMPAN = {{ url_for('pms_v2.simpanMasterKategori')|tojson }};
-  var URL_HAPUS = {{ url_for('pms_v2.hapusMasterKategori')|tojson }};
+  var URL_SIMPAN = {{ url_for('master_kategori.simpanMasterKategori')|tojson }};
+  var URL_HAPUS = {{ url_for('master_kategori.hapusMasterKategori')|tojson }};
 
   function refresh() {
     document.querySelectorAll('.mk-chips').forEach(function (list) {

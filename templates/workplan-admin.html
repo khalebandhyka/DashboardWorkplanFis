@@ -447,7 +447,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // ===== Modal Progress Bulanan (tombol mata): isi manual, simpan ke database =====
   var dmData = {{ listData|tojson }};
   var dmProgress = {{ progress|default({}, true)|tojson }};
-  var SAVE_URL = {{ url_for('pms_v2.simpanProgressBulanan')|tojson }};
+  var SAVE_URL = {{ url_for('workplan.simpanProgressBulanan')|tojson }};
   var byNo = {};
   dmData.forEach(function (d) { byNo[String(d.no)] = d; });
   var BLN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -584,7 +584,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   // ===== Modal Edit Data Master (tombol pensil) =====
-  var EDIT_URL = {{ url_for('pms_v2.simpanDataMasterAdmin')|tojson }};
+  var EDIT_URL = {{ url_for('workplan.simpanDataMasterAdmin')|tojson }};
   var DOK_KEYS = ['formFmb', 'prosedur', 'package', 'uat', 'toDok', 'production', 'dummy', 'userManual'];
   var BLN_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   var em = document.getElementById('dm-edit'), eMsg = document.getElementById('de-msg'),

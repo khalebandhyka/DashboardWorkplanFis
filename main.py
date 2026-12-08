@@ -1,13 +1,25 @@
 from datetime import timedelta
 from flask import Flask, jsonify
 from common.satconnectserver2.satlog import Logger
-from application.homepage.views import dashboard_ap
+from application.auth.views import auth_bp
+from application.master_role.views import master_role_bp
+from application.master_user.views import master_user_bp
+from application.master_kategori.views import master_kategori_bp
+from application.pengajuan.views import pengajuan_bp
+from application.review.views import review_bp
+from application.workplan.views import workplan_bp
 from context_processor.menu_context import inject_menus
 
 Log = Logger()
 app = Flask(__name__)
 
-app.register_blueprint(dashboard_ap)
+app.register_blueprint(auth_bp)
+app.register_blueprint(master_role_bp)
+app.register_blueprint(master_user_bp)
+app.register_blueprint(master_kategori_bp)
+app.register_blueprint(pengajuan_bp)
+app.register_blueprint(review_bp)
+app.register_blueprint(workplan_bp)
 
 app.secret_key = 'M5rpm$v2.25'
 app.permanent_session_lifetime = timedelta(hours=1)

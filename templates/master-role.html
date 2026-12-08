@@ -180,7 +180,7 @@ $(function () {
         $content.html('<div class="p-4 text-center text-muted small">Memuat...</div>');
         $("#modal-lg").modal('show');
         $.ajax({
-            url: "{{ url_for('pms_v2.inputRole') }}",
+            url: "{{ url_for('master_role.inputRole') }}",
             type: 'POST',
             data: { dept_id: id },
             success: function (response) {
@@ -206,7 +206,7 @@ $(function () {
         }).then(function (ok) {
             if (!ok) return;
             $.ajax({
-                url: "{{ url_for('pms_v2.hapusRole') }}",
+                url: "{{ url_for('master_role.hapusRole') }}",
                 type: 'POST',
                 data: { role_id: roleId },
                 dataType: 'json'

@@ -55,7 +55,7 @@
       </h1>
       <p>Sesuaikan daftar menu sidebar yang dapat diakses oleh role ini.</p>
     </div>
-    <a href="{{ url_for('pms_v2.masterRole') }}" class="btn btn-outline-secondary dm-btn">
+    <a href="{{ url_for('master_role.masterRole') }}" class="btn btn-outline-secondary dm-btn">
       <i class="fas fa-arrow-left mr-1"></i> Kembali ke Master Role
     </a>
   </div>
@@ -139,7 +139,7 @@
       </div>
 
       <div class="dm-footer">
-        <a href="{{ url_for('pms_v2.masterRole') }}" class="btn btn-light border dm-btn">Batal</a>
+        <a href="{{ url_for('master_role.masterRole') }}" class="btn btn-light border dm-btn">Batal</a>
         {% if not isAdminRole %}
         <button type="button" class="btn btn-primary dm-btn" onclick="simpan()">
           <i class="fas fa-save mr-1"></i> Simpan Hak Akses
@@ -233,7 +233,7 @@ function simpan() {
 
         var formdata = new FormData(document.getElementById('myForm'));
         $.ajax({
-            url: "{{ url_for('pms_v2.simpanPageRole') }}",
+            url: "{{ url_for('master_role.simpanPageRole') }}",
             type: 'POST',
             data: formdata,
             processData: false,
@@ -247,7 +247,7 @@ function simpan() {
                 }
                 if (response.status === "success") {
                     appToast.next(response.message);
-                    window.location.href = "{{ url_for('pms_v2.masterRole') }}";
+                    window.location.href = "{{ url_for('master_role.masterRole') }}";
                 } else {
                     // status 'info' = role Admin (selalu akses penuh), bukan kegagalan
                     appToast(response.message, response.status === 'info' ? 'success' : 'error');

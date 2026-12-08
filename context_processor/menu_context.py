@@ -1,5 +1,5 @@
 from flask import session
-from application.homepage import transaction
+from application.auth import transaction
 
 def inject_menus():
     menus = []
