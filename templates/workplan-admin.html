@@ -227,7 +227,7 @@
             {% if d.progres is not none %}
             <td class="dm-prog {{ 'done' if d.progres >= 100 }}">
               <div class="dm-prog-txt">{{ d.progres }}%</div>
-              <div class="dm-prog-bar"><span style="width: {{ [d.progres, 100]|min }}%"></span></div>
+              <div class="dm-prog-bar"><span data-w="{{ [d.progres, 100]|min }}"></span></div>
             </td>
             {% else %}
             <td class="dm-c dm-muted">-</td>
@@ -338,12 +338,18 @@
   </div>
 </div>
 
+<script type="application/json" id="dm-data">{{ {'data': listData, 'progress': progress|default({}, true)}|tojson }}</script>
+<div id="dm-urls" hidden
+     data-progress="{{ url_for('workplan.simpanProgressBulanan') }}"
+     data-edit="{{ url_for('workplan.simpanDataMasterAdmin') }}"></div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var dmRoot = document.querySelector('.dm');
   var tbl = document.getElementById('dm-tbl');
   var rows = Array.prototype.slice.call(tbl.querySelectorAll('tbody tr'));
+  Array.prototype.forEach.call(tbl.querySelectorAll('.dm-prog-bar span[data-w]'), function (s) { s.style.width = s.dataset.w + '%'; });
   var q = document.getElementById('dm-q');
   var fPic = document.getElementById('dm-pic'), fTahun = document.getElementById('dm-tahun');
 
@@ -445,9 +451,10 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   // ===== Modal Progress Bulanan (tombol mata): isi manual, simpan ke database =====
-  var dmData = {{ listData|tojson }};
-  var dmProgress = {{ progress|default({}, true)|tojson }};
-  var SAVE_URL = {{ url_for('workplan.simpanProgressBulanan')|tojson }};
+  var dmBoot = JSON.parse(document.getElementById('dm-data').textContent);
+  var dmData = dmBoot.data;
+  var dmProgress = dmBoot.progress;
+  var SAVE_URL = document.getElementById('dm-urls').dataset.progress;
   var byNo = {};
   dmData.forEach(function (d) { byNo[String(d.no)] = d; });
   var BLN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -584,7 +591,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   // ===== Modal Edit Data Master (tombol pensil) =====
-  var EDIT_URL = {{ url_for('workplan.simpanDataMasterAdmin')|tojson }};
+  var EDIT_URL = document.getElementById('dm-urls').dataset.edit;
   var DOK_KEYS = ['formFmb', 'prosedur', 'package', 'uat', 'toDok', 'production', 'dummy', 'userManual'];
   var BLN_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   var em = document.getElementById('dm-edit'), eMsg = document.getElementById('de-msg'),
