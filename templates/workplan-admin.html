@@ -170,12 +170,8 @@
         <option value="">Semua PIC</option>
         {% for p in listData|map(attribute='pic')|select|unique|sort %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
       </select>
-      <select id="dm-kategori" class="form-control" aria-label="Filter Kategori">
-        <option value="">Semua Kategori</option>
-        {% for k in listData|map(attribute='kategoriGrup')|select|unique|sort %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
-      </select>
-      <select id="dm-tahun" class="form-control" aria-label="Filter Tahun SR">
-        <option value="">Semua Tahun SR</option>
+      <select id="dm-tahun" class="form-control" aria-label="Filter Tahun">
+        <option value="">Semua Tahun</option>
         {% for t in listData|map(attribute='tahun')|select|unique|sort(reverse=true) %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
       </select>
       <button type="button" id="dm-export" class="btn btn-success dm-export"><i class="fas fa-file-excel mr-1"></i>Export Excel</button>
@@ -210,13 +206,13 @@
         </thead>
         <tbody>
         {% for d in listData %}
-          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jadwal, d.statusDev]|select|join(' ')|lower }}" data-pic="{{ d.pic or '' }}" data-kategori="{{ d.kategoriGrup or '' }}" data-tahun="{{ d.tahun or '' }}">
+          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jadwal, d.statusDev]|select|join(' ')|lower }}" data-pic="{{ d.pic or '' }}" data-tahun="{{ d.tahun or '' }}">
             <td class="dm-c dm-muted dm-no"></td>
             <td class="dm-app">{{ d.deskripsi }}</td>
             <td class="dm-pic">{% if d.pic %}{{ d.pic }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td>{% if d.jenisProject %}{{ d.jenisProject }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-sr">{% if d.noSr %}{% for s in d.noSr.replace(';', ',').split(',') %}{{ s.strip() }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
-            <td class="dm-c">{% if d.approvalIt %}<span class="dm-badge {{ 'ok' if d.approvalIt|lower in ['done','disetujui'] }}">{{ d.approvalIt }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-c">{% if d.approvalIt %}<span class="dm-badge {{ 'ok' if d.approvalIt == 'T' }}">{{ d.approvalItLabel }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-c">{% if d.statusSr %}<span class="dm-badge {{ 'ok' if d.statusSr|lower in ['done','disetujui'] }}">{{ d.statusSr }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-note">{% if d.keterangan %}{{ d.keterangan }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-jadwal">{{ d.jadwal or 'Belum Terjadwal' }}</td>
@@ -306,7 +302,7 @@
           <div class="dm-fld"><label for="de-jenis">Jenis Project</label><select id="de-jenis" class="form-control"><option value=""></option><option>Planned</option><option>Unplanned</option></select></div>
           <div class="dm-fld"><label for="de-prio">Prioritas</label><input type="number" id="de-prio" class="form-control" min="1" step="1"></div>
           <div class="dm-fld"><label for="de-sr">No. SR</label><input type="text" id="de-sr" class="form-control" maxlength="500"></div>
-          <div class="dm-fld"><label for="de-app">Approval IT</label><select id="de-app" class="form-control"><option value=""></option><option>Done</option><option>Nok</option></select></div>
+          <div class="dm-fld"><label for="de-app">Approval IT</label><select id="de-app" class="form-control"><option value=""></option><option value="T">Done</option><option value="F">Belum</option></select></div>
           <div class="dm-fld"><label for="de-status">Status SR</label><select id="de-status" class="form-control"><option value=""></option><option>Disetujui</option><option>Nok</option></select></div>
           <div class="dm-fld"><label for="de-mulai">Jadwal Mulai</label><input type="month" id="de-mulai" class="form-control" placeholder="YYYY-MM"></div>
           <div class="dm-fld"><label for="de-selesai">Jadwal Selesai</label><input type="month" id="de-selesai" class="form-control" placeholder="YYYY-MM"></div>
@@ -355,8 +351,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var rows = Array.prototype.slice.call(tbl.querySelectorAll('tbody tr'));
   Array.prototype.forEach.call(tbl.querySelectorAll('.dm-prog-bar span[data-w]'), function (s) { s.style.width = s.dataset.w + '%'; });
   var q = document.getElementById('dm-q');
-  var fPic = document.getElementById('dm-pic'), fTahun = document.getElementById('dm-tahun'),
-      fKategori = document.getElementById('dm-kategori');
+  var fPic = document.getElementById('dm-pic'), fTahun = document.getElementById('dm-tahun');
 
   // Jumlah baris per halaman: pilihan user diingat di browser (localStorage bisa diblokir, maka try/catch)
   var SIZE_KEY = 'dm-page-size', pageSize = 25;
@@ -403,12 +398,10 @@ document.addEventListener('DOMContentLoaded', function () {
     if (reset) page = 1;
     var kw = q.value.trim().toLowerCase(),
         pic = fPic.value.toLowerCase(),
-        tahun = fTahun.value,
-        kategori = fKategori.value;
+        tahun = fTahun.value;
     filtered = rows.filter(function (r) {
       return (!kw || r.dataset.search.indexOf(kw) > -1)
           && (!pic || r.dataset.pic.toLowerCase() === pic)
-          && (!kategori || r.dataset.kategori === kategori)
           && (!tahun || r.dataset.tahun === tahun);
     });
     var totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -437,7 +430,6 @@ document.addEventListener('DOMContentLoaded', function () {
   q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { apply(true); }, 150); });
   fPic.addEventListener('change', function () { apply(true); });
   fTahun.addEventListener('change', function () { apply(true); });
-  fKategori.addEventListener('change', function () { apply(true); });
 
   elPager.addEventListener('click', function (e) {
     var a = e.target.closest('a[data-page]');
@@ -620,10 +612,9 @@ document.addEventListener('DOMContentLoaded', function () {
     sel.value = value;
   }
   function toggleNote() {
-    var nok = F.app.value.toLowerCase() === 'nok' || F.status.value.toLowerCase() === 'nok';
+    var nok = F.status.value.toLowerCase() === 'nok';
     document.getElementById('de-note-box').classList.toggle('show', nok);
   }
-  F.app.addEventListener('change', toggleNote);
   F.status.addEventListener('change', toggleNote);
 
   function openEdit(no) {
