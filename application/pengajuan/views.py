@@ -20,7 +20,7 @@ def pengajuanSystem():
         'costCenter': profile.get('costCenter') or '',
         'departemen': profile.get('jabatan') or '',
         'listDraft': transaction.getDraftPengajuan(nik),
-        'listMonitoring': transaction.getMonitoringPengajuan(nik),
+        'listMonitoring': transaction.getMonitoringPengajuan(profile.get('costCenter') or ''),
     }
     return render_template('pengajuan-system.html', **context)
 

@@ -72,7 +72,8 @@ def getMonitoringPengajuan_model(param):
                  left join public.penampung_pengajuan_file pendukung
                    on pendukung.pengajuan_id=p.id
                   and pendukung.kategori='DATA_PENDUKUNG'
-                 where p.nik_pengusul=%(nik)s
+                 where nullif(btrim(%(costCenter)s), '') is not null
+                   and upper(btrim(p.cost_centre))=upper(btrim(%(costCenter)s))
                    and p.status_review <> 'DRAFT'
                  order by p.id desc"""
         data = conn.selectData(sql, param)

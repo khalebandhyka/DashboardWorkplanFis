@@ -48,8 +48,12 @@ def getDraftPengajuan(nik, revisi=False):
     return hasil
 
 
-def getMonitoringPengajuan(nik):
-    data = getMonitoringPengajuan_model({'nik': nik})
+def getMonitoringPengajuan(costCenter):
+    costCenter = (costCenter or '').strip()
+    if not costCenter:
+        return []
+
+    data = getMonitoringPengajuan_model({'costCenter': costCenter})
     if not data.get('status'):
         Log.error("getMonitoringPengajuan: " + str(data.get('msg') or data.get('message')))
         return []
