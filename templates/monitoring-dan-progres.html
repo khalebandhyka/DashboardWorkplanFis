@@ -49,12 +49,13 @@
   .dm-muted { color: #adb5bd; }
   .dm-c { text-align: center; }
   .dm-app { min-width: 220px; font-weight: 500; line-height: 1.35; }
-  .dm-pic { min-width: 120px; }
-  .dm-sr { min-width: 150px; color: var(--muted); font-size: .8rem; line-height: 1.5; }
-  .dm-num { text-align: center; font-weight: 600; }
+  /* Kolom selain Aplikasi selebar isinya; sisa lebar untuk Aplikasi. No. SR tidak dipotong di tanda "-" */
+  .dm-jenis { width: 1%; white-space: nowrap; text-align: center; }
+  .dm-sr { width: 1%; white-space: nowrap; color: var(--muted); font-size: .8rem; line-height: 1.5; }
+  .dm-num { width: 120px; text-align: center; font-weight: 600; }
   .dm-num.total { color: #17a2b8; }
 
-  .dm-prog { min-width: 140px; }
+  .dm-prog { width: 180px; min-width: 150px; }
   .dm-prog-txt { font-size: .8rem; font-weight: 600; text-align: center; margin-bottom: .25rem; }
   .dm-prog-bar { height: 6px; background: #e9ecef; border-radius: 999px; overflow: hidden; }
   .dm-prog-bar span { display: block; height: 100%; background: #17a2b8; border-radius: 999px; }
@@ -80,7 +81,7 @@
 <div class="container-fluid pt-3 pb-4 dm">
   <div class="dm-head mb-3">
     <h1>Monitoring dan Progres</h1>
-    <p>Daftar aplikasi beserta PIC FIS, jenis project, nomor SR, modul disetujui, realisasi, dan progres.</p>
+    <p>Daftar aplikasi beserta jenis project, nomor SR, modul disetujui, realisasi, dan progres.</p>
   </div>
 
   <div class="dm-card">
@@ -94,9 +95,9 @@
         <i class="fas fa-search"></i>
         <input type="search" id="dm-q" class="form-control" placeholder="Cari deskripsi / no SR..." aria-label="Cari workplan">
       </div>
-      <select id="dm-pic" class="form-control" aria-label="Filter PIC FIS">
-        <option value="">Semua PIC</option>
-        {% for p in listData|map(attribute='pic')|select|unique|sort %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+      <select id="dm-kategori" class="form-control" aria-label="Filter Kategori">
+        <option value="">Semua Kategori</option>
+        {% for k in listData|map(attribute='kategoriGrup')|select|unique|sort %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
       </select>
       <select id="dm-tahun" class="form-control" aria-label="Filter Tahun SR">
         <option value="">Semua Tahun SR</option>
@@ -111,8 +112,7 @@
           <tr>
             <th>No</th>
             <th class="dm-left">Aplikasi</th>
-            <th class="dm-left">User PIC FIS</th>
-            <th class="dm-left">Jenis Project</th>
+            <th>Jenis Project</th>
             <th class="dm-left">No. SR</th>
             <th>Modul Disetujui</th>
             <th>Total Realisasi</th>
@@ -121,11 +121,10 @@
         </thead>
         <tbody>
         {% for d in listData %}
-          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jenisProject]|select|join(' ')|lower }}" data-pic="{{ d.pic or '' }}" data-tahun="{{ d.tahun or '' }}">
+          <tr data-search="{{ [d.deskripsi, d.noSr, d.jenisProject]|select|join(' ')|lower }}" data-kategori="{{ d.kategoriGrup or '' }}" data-tahun="{{ d.tahun or '' }}">
             <td class="dm-c dm-muted dm-no"></td>
             <td class="dm-app">{{ d.deskripsi }}</td>
-            <td class="dm-pic">{% if d.pic %}{{ d.pic }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
-            <td>{% if d.jenisProject %}{{ d.jenisProject }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-jenis">{% if d.jenisProject %}{{ d.jenisProject }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-sr">{% if d.noSr %}{% for s in d.noSr.replace(';', ',').split(',') %}{{ s.strip() }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-num">{{ d.modulDisetujui }}</td>
             <td class="dm-num total">{{ d.totalRealisasi }}</td>
@@ -165,7 +164,8 @@ document.addEventListener('DOMContentLoaded', function () {
   var tbl = document.getElementById('dm-tbl');
   var rows = Array.prototype.slice.call(tbl.querySelectorAll('tbody tr'));
   var q = document.getElementById('dm-q');
-  var fPic = document.getElementById('dm-pic'), fTahun = document.getElementById('dm-tahun');
+  var fTahun = document.getElementById('dm-tahun'),
+      fKategori = document.getElementById('dm-kategori');
 
   // Jumlah baris per halaman: pilihan user diingat di browser (localStorage bisa diblokir, maka try/catch)
   var SIZE_KEY = 'dm-page-size', pageSize = 25;
@@ -211,11 +211,11 @@ document.addEventListener('DOMContentLoaded', function () {
   function apply(reset) {
     if (reset) page = 1;
     var kw = q.value.trim().toLowerCase(),
-        pic = fPic.value.toLowerCase(),
-        tahun = fTahun.value;
+        tahun = fTahun.value,
+        kategori = fKategori.value;
     filtered = rows.filter(function (r) {
       return (!kw || r.dataset.search.indexOf(kw) > -1)
-          && (!pic || r.dataset.pic.toLowerCase() === pic)
+          && (!kategori || r.dataset.kategori === kategori)
           && (!tahun || r.dataset.tahun === tahun);
     });
     var totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -242,8 +242,8 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   var timer;
   q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { apply(true); }, 150); });
-  fPic.addEventListener('change', function () { apply(true); });
   fTahun.addEventListener('change', function () { apply(true); });
+  fKategori.addEventListener('change', function () { apply(true); });
 
   elPager.addEventListener('click', function (e) {
     var a = e.target.closest('a[data-page]');

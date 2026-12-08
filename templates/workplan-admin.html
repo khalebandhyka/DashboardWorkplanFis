@@ -170,6 +170,10 @@
         <option value="">Semua PIC</option>
         {% for p in listData|map(attribute='pic')|select|unique|sort %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
       </select>
+      <select id="dm-kategori" class="form-control" aria-label="Filter Kategori">
+        <option value="">Semua Kategori</option>
+        {% for k in listData|map(attribute='kategoriGrup')|select|unique|sort %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
+      </select>
       <select id="dm-tahun" class="form-control" aria-label="Filter Tahun SR">
         <option value="">Semua Tahun SR</option>
         {% for t in listData|map(attribute='tahun')|select|unique|sort(reverse=true) %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
@@ -206,7 +210,7 @@
         </thead>
         <tbody>
         {% for d in listData %}
-          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jadwal, d.statusDev]|select|join(' ')|lower }}" data-pic="{{ d.pic or '' }}" data-tahun="{{ d.tahun or '' }}">
+          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jadwal, d.statusDev]|select|join(' ')|lower }}" data-pic="{{ d.pic or '' }}" data-kategori="{{ d.kategoriGrup or '' }}" data-tahun="{{ d.tahun or '' }}">
             <td class="dm-c dm-muted dm-no"></td>
             <td class="dm-app">{{ d.deskripsi }}</td>
             <td class="dm-pic">{% if d.pic %}{{ d.pic }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
@@ -351,7 +355,8 @@ document.addEventListener('DOMContentLoaded', function () {
   var rows = Array.prototype.slice.call(tbl.querySelectorAll('tbody tr'));
   Array.prototype.forEach.call(tbl.querySelectorAll('.dm-prog-bar span[data-w]'), function (s) { s.style.width = s.dataset.w + '%'; });
   var q = document.getElementById('dm-q');
-  var fPic = document.getElementById('dm-pic'), fTahun = document.getElementById('dm-tahun');
+  var fPic = document.getElementById('dm-pic'), fTahun = document.getElementById('dm-tahun'),
+      fKategori = document.getElementById('dm-kategori');
 
   // Jumlah baris per halaman: pilihan user diingat di browser (localStorage bisa diblokir, maka try/catch)
   var SIZE_KEY = 'dm-page-size', pageSize = 25;
@@ -398,10 +403,12 @@ document.addEventListener('DOMContentLoaded', function () {
     if (reset) page = 1;
     var kw = q.value.trim().toLowerCase(),
         pic = fPic.value.toLowerCase(),
-        tahun = fTahun.value;
+        tahun = fTahun.value,
+        kategori = fKategori.value;
     filtered = rows.filter(function (r) {
       return (!kw || r.dataset.search.indexOf(kw) > -1)
           && (!pic || r.dataset.pic.toLowerCase() === pic)
+          && (!kategori || r.dataset.kategori === kategori)
           && (!tahun || r.dataset.tahun === tahun);
     });
     var totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -430,6 +437,7 @@ document.addEventListener('DOMContentLoaded', function () {
   q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { apply(true); }, 150); });
   fPic.addEventListener('change', function () { apply(true); });
   fTahun.addEventListener('change', function () { apply(true); });
+  fKategori.addEventListener('change', function () { apply(true); });
 
   elPager.addEventListener('click', function (e) {
     var a = e.target.closest('a[data-page]');
