@@ -47,7 +47,8 @@ def getDataMaster_model():
             kap_1, kap_2, kap_3, kap_4,
             kap_5, kap_6, kap_7, kap_8,
             kap_9, kap_10, kap_11, kap_12,
-            sr_tahun AS tahun,
+            -- Tahun SR dari pengajuan; data lama yang belum punya tahun_dev tetap pakai sr_tahun
+            COALESCE(tahun_dev::text, sr_tahun::text) AS tahun,
             prioritas_user AS prioritas,
             to_char(jadwal_develove, 'YYYY-MM') AS jadwal_mulai,
             to_char(jadwal_develove2, 'YYYY-MM') AS jadwal_selesai

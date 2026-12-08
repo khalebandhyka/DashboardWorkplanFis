@@ -59,7 +59,7 @@
   .rv-table { table-layout: fixed; min-width: 1600px; }
   .rv-table td { overflow-wrap: anywhere; }
   .rv-one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* Header sama dengan tabel Workplan (data-master.html): huruf biasa, latar abu-abu muda */
+  /* Header sama dengan tabel Workplan (monitoring-dan-progres.html): huruf biasa, latar abu-abu muda */
   .rv-table th { background: var(--soft); color: var(--muted); font-size: .8rem; font-weight: 600; padding: .65rem .75rem;
                  border-bottom: 1px solid var(--line); white-space: nowrap; }
   /* Aksi = link teks, bukan tombol bergaris berulang tiap baris. "Review" (perlu dikerjakan) biru,
@@ -247,8 +247,8 @@
         <option value="Unplanned">Unplanned</option>
         <option value="__none">Belum ditentukan</option>
       </select>
-      <select id="rv-f-year-dev" class="form-control" aria-label="Filter Tahun Dev">
-        <option value="">Semua Tahun Dev</option>
+      <select id="rv-f-year-dev" class="form-control" aria-label="Filter Tahun SR">
+        <option value="">Semua Tahun SR</option>
         <option value="2026">2026</option>
         <option value="2027">2027</option>
         <option value="2028">2028</option>
@@ -350,7 +350,7 @@
             <div><dt>Departemen</dt><dd id="rv-m-dept"></dd></div>
             <div><dt>Cost Center</dt><dd id="rv-m-cc"></dd></div>
             <div><dt>Prioritas User</dt><dd id="rv-m-prioritas"></dd></div>
-            <div><dt>Tahun Development</dt><dd id="rv-m-tahun-dev"></dd></div>
+            <div><dt>Tahun SR</dt><dd id="rv-m-tahun-dev"></dd></div>
           </dl>
         </div>
 
@@ -469,7 +469,7 @@
                 <option value="Planned">Planned</option>
                 <option value="Unplanned">Unplanned</option>
               </select>
-              <span class="rv-hint" id="rv-jproject-hint">Terisi otomatis dari Tahun Development dan tahun No. Faktur.</span>
+              <span class="rv-hint" id="rv-jproject-hint">Terisi otomatis dari Tahun SR dan tahun No. Faktur.</span>
             </div>
             <div class="form-group">
               <label for="rv-kapasitas">Kapasitas Modul <span class="text-danger rv-req-approve" aria-hidden="true">*</span><span class="rv-opt rv-opt-approve" hidden>(opsional)</span></label>
@@ -487,7 +487,7 @@
         <span class="rv-hint mt-0">Field bertanda <span class="text-danger">*</span> wajib diisi.</span>
         <div>
           <button type="button" class="btn btn-light border mr-2" data-dismiss="modal">Batal</button>
-          <button type="submit" class="btn btn-primary" id="rv-save">Simpan Keputusan</button>
+          <button type="submit" class="btn btn-primary" id="rv-save">Simpan</button>
         </div>
       </div>
     </form>
@@ -947,7 +947,7 @@ document.addEventListener('DOMContentLoaded', function () {
         appToast(res.message);
       })
       .catch(function () { showError('Tidak dapat terhubung ke server. Coba lagi.'); })
-      .finally(function () { saveBtn.disabled = false; saveBtn.textContent = 'Simpan Keputusan'; });
+      .finally(function () { saveBtn.disabled = false; saveBtn.textContent = 'Simpan'; });
   });
 
   render();

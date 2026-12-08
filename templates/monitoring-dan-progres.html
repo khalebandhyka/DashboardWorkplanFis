@@ -98,8 +98,8 @@
         <option value="">Semua PIC</option>
         {% for p in listData|map(attribute='pic')|select|unique|sort %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
       </select>
-      <select id="dm-tahun" class="form-control" aria-label="Filter Tahun">
-        <option value="">Semua Tahun</option>
+      <select id="dm-tahun" class="form-control" aria-label="Filter Tahun SR">
+        <option value="">Semua Tahun SR</option>
         {% for t in listData|map(attribute='tahun')|select|unique|sort(reverse=true) %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
       </select>
       <button type="button" id="dm-export" class="btn btn-success dm-export"><i class="fas fa-file-excel mr-1"></i>Export Excel</button>

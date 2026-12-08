@@ -28,7 +28,7 @@ def _int(v):
 
 
 def _tahun(v):
-    # sr_tahun bisa bertipe angka atau teks; samakan jadi teks "2025" (tanpa ".0" / spasi)
+    # tahun bisa bertipe angka atau teks; samakan jadi teks "2025" (tanpa ".0" / spasi)
     s = str(v).strip() if v is not None else ''
     return s[:-2] if s.endswith('.0') else s
 
