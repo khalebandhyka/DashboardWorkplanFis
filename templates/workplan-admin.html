@@ -340,8 +340,8 @@
 
 <script type="application/json" id="dm-data">{{ {'data': listData, 'progress': progress|default({}, true)}|tojson }}</script>
 <div id="dm-urls" hidden
-     data-progress="{{ url_for('pms_v2.simpanProgressBulanan') }}"
-     data-edit="{{ url_for('pms_v2.simpanDataMasterAdmin') }}"></div>
+     data-progress="{{ url_for('workplan.simpanProgressBulanan') }}"
+     data-edit="{{ url_for('workplan.simpanDataMasterAdmin') }}"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script>

@@ -213,7 +213,7 @@ $(function () {
         }).then(function (ok) {
             if (!ok) return;
             $.ajax({
-                url: "{{ url_for('pms_v2.hapusUser') }}",
+                url: "{{ url_for('master_user.hapusUser') }}",
                 type: 'POST',
                 data: { nik: nik },
                 dataType: 'json'

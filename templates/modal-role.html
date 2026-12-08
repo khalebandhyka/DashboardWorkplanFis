@@ -74,7 +74,7 @@
       saveBtn.disabled = true;
       saveBtn.textContent = 'Menyimpan...';
       $.ajax({
-        url: "{{ url_for('pms_v2.simpanRole') }}",
+        url: "{{ url_for('master_role.simpanRole') }}",
         type: 'POST',
         data: new FormData(form),
         processData: false,
