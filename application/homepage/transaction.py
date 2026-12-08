@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import datetime
 from common.satconnectserver2.satlog import Logger
 from flask import flash, render_template, session, redirect, url_for
@@ -13,7 +14,7 @@ from .model import (
     cekPrioritasPengajuan_model, simpanDraftPengajuan_model,
     kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model, getDashboardSummary_model,
     isAdminUser_model, getMasterKategori_model, MasterKategori_model,
-    getProgressBulanan_model, simpanProgressBulanan_model
+    getProgressBulanan_model, simpanProgressBulanan_model, simpanDataMaster_model
 )
 
 STATUS_REVIEW = ('APPROVE', 'REVISI', 'HOLD', 'REJECT')
@@ -425,7 +426,7 @@ def getDataMaster():
         'no', 'deskripsi', 'dept', 'kategoriGrup', 'pic', 'jenisProject',
         'noSr', 'approvalIt', 'statusSr', 'keterangan',
         'jadwal', 'statusDev', 'targetModul', 'modulDisetujui', 'totalRealisasi'
-    ) + DOK_KEYS + BULAN_KEYS + ('tahun',)
+    ) + DOK_KEYS + BULAN_KEYS + ('tahun', 'prioritas', 'jadwalMulai', 'jadwalSelesai')
 
     hasil = []
     for row in data['data']:
@@ -484,6 +485,81 @@ def SimpanProgressBulanan(form, idUser):
                     'title': 'Gagal'}
         bulan[k] = v
     return simpanProgressBulanan_model({'no': no, 'bulan': bulan, 'nik': str(idUser)})
+
+
+def SimpanDataMaster(form, idUser):
+    def teks(k, maks):
+        v = ' '.join(str(form.get(k) or '').split()) if k != 'noted' else str(form.get(k) or '').strip()
+        return v, len(v) > maks
+
+    try:
+        no = int(form.get('no'))
+    except (TypeError, ValueError):
+        return {'status': 'error', 'message': 'Workplan tidak valid.', 'title': 'Gagal'}
+
+    deskripsi, bad1 = teks('deskripsi', 500)
+    pic, bad2 = teks('pic', 100)
+    jenis, bad3 = teks('jenisProject', 50)
+    no_sr, bad4 = teks('noSr', 500)
+    app_it, bad5 = teks('approvalIt', 50)
+    status_sr, bad6 = teks('statusSr', 50)
+    noted, bad7 = teks('noted', 2000)
+    if not deskripsi:
+        return {'status': 'error', 'message': 'Deskripsi aplikasi wajib diisi.', 'title': 'Gagal'}
+    if any((bad1, bad2, bad3, bad4, bad5, bad6, bad7)):
+        return {'status': 'error', 'message': 'Ada isian yang terlalu panjang.', 'title': 'Gagal'}
+
+    def angka(v, label):
+        v = str(v if v is not None else '').strip()
+        if not v:
+            return None, None
+        try:
+            n = float(v)
+        except ValueError:
+            return None, label + ' harus berupa angka.'
+        if not (0 <= n <= 9999):
+            return None, label + ' harus antara 0 dan 9999.'
+        return int(n) if n.is_integer() else n, None
+
+    prioritas = None
+    p_raw = str(form.get('prioritas') if form.get('prioritas') is not None else '').strip()
+    if p_raw:
+        if not p_raw.isdigit() or not (1 <= int(p_raw) <= MAX_PRIORITY):
+            return {'status': 'error', 'message': 'Prioritas harus berupa bilangan bulat positif.', 'title': 'Gagal'}
+        prioritas = int(p_raw)
+
+    kapasitas, err = angka(form.get('kapasitas'), 'Target kapasitas')
+    if err:
+        return {'status': 'error', 'message': err, 'title': 'Gagal'}
+
+    raw_bulan = form.get('bulan') if isinstance(form.get('bulan'), dict) else {}
+    bulan = []
+    for k in range(1, 13):
+        n, err = angka(raw_bulan.get(str(k)), 'Realisasi bulan ke-%d' % k)
+        if err:
+            return {'status': 'error', 'message': err, 'title': 'Gagal'}
+        bulan.append(n)
+
+    mulai = str(form.get('jadwalMulai') or '').strip()
+    selesai = str(form.get('jadwalSelesai') or '').strip()
+    if bool(mulai) != bool(selesai):
+        return {'status': 'error', 'message': 'Jadwal Mulai dan Selesai harus diisi keduanya atau dikosongkan.', 'title': 'Gagal'}
+    if mulai and not (re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])', mulai) and re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])', selesai)):
+        return {'status': 'error', 'message': 'Format jadwal tidak valid.', 'title': 'Gagal'}
+    if mulai and selesai < mulai:
+        return {'status': 'error', 'message': 'Jadwal selesai tidak boleh sebelum jadwal mulai.', 'title': 'Gagal'}
+
+    raw_dok = form.get('dok') if isinstance(form.get('dok'), dict) else {}
+    dok = ['Y' if raw_dok.get(k) is True else None for k in DOK_KEYS]  # tidak dicentang = NULL
+
+    return simpanDataMaster_model({
+        'no': no, 'deskripsi': deskripsi, 'pic': pic or None, 'jenisProject': jenis or None,
+        'prioritas': prioritas, 'noSr': no_sr or None, 'approvalIt': app_it or None,
+        'statusSr': status_sr or None, 'statusSrUbah': bool(form.get('statusSrUbah')),
+        'mulai': (mulai + '-01') if mulai else None,
+        'selesai': (selesai + '-01') if selesai else None,
+        'kapasitas': kapasitas, 'noted': noted or None, 'bulan': bulan, 'dok': dok,
+    })
 
 
 def _num(v):
@@ -886,7 +962,7 @@ def simpanDraftPengajuan(form, nik):
     if countWords(deskripsi) > 255:
         return {'status': 'error', 'message': 'Deskripsi maksimal 255 kata.', 'title': 'Gagal'}
     if year_dev_raw and year_dev_raw not in ('2026', '2027', '2028', '2029'):
-        return {'status': 'error', 'message': 'Tahun Development harus dipilih antara 2026 dan 2029.', 'title': 'Gagal'}
+        return {'status': 'error', 'message': 'Tahun Dev harus dipilih antara 2026 dan 2029.', 'title': 'Gagal'}
     year_dev = int(year_dev_raw) if year_dev_raw else None
     if isinstance(prioritas, bool) or (
         isinstance(prioritas, float) and not prioritas.is_integer()
@@ -959,7 +1035,7 @@ def kirimDraftPengajuan(no, nik):
     if draft.get('prioritas') is None or draft['prioritas'] < 1:
         missing.append('Prioritas berupa bilangan bulat positif')
     if draft.get('yearDev') is None:
-        missing.append('Tahun Development')
+        missing.append('Tahun Dev')
     if not draft.get('flowchartName'):
         missing.append('Flowchart')
     if not draft.get('dataExcelName'):

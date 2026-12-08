@@ -759,7 +759,10 @@ def getDataMaster_model():
             kap_1, kap_2, kap_3, kap_4,
             kap_5, kap_6, kap_7, kap_8,
             kap_9, kap_10, kap_11, kap_12,
-            sr_tahun AS tahun
+            sr_tahun AS tahun,
+            prioritas_user AS prioritas,
+            to_char(jadwal_develove, 'YYYY-MM') AS jadwal_mulai,
+            to_char(jadwal_develove2, 'YYYY-MM') AS jadwal_selesai
         FROM fis_workplan_dtl
         ORDER BY no
     """
@@ -808,6 +811,53 @@ def simpanProgressBulanan_model(param):
         return {'status': 'success', 'message': 'Progress berhasil disimpan.', 'title': 'Berhasil'}
     except Exception as e:
         Log.error(message="simpanProgressBulanan_model: " + str(e))
+        return {'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'}
+    finally:
+        conn.close()
+
+
+# Kolom status dokumen di fis_workplan_dtl, urutannya sama dengan DOK_KEYS di transaction.py
+DOK_COLS = ['form_fmb', 'prosedur', 'p_package', 'uat', 'p_to', 'production', 'dummy', 'user_manual']
+
+
+def simpanDataMaster_model(param):
+    conn = DatabasePG(globalVar.DB_APL)
+    try:
+        kap_sets = ", ".join("kap_%d=%%(k%d)s" % (i, i) for i in range(1, 13))
+        dok_sets = ", ".join("%s=%%(d%d)s" % (col, i) for i, col in enumerate(DOK_COLS))
+        params = {
+            'no': param['no'], 'deskripsi': param['deskripsi'], 'pic': param['pic'],
+            'jenisProject': param['jenisProject'], 'prioritas': param['prioritas'],
+            'noSr': param['noSr'], 'approvalIt': param['approvalIt'],
+            'statusSr': param['statusSr'], 'statusSrUbah': param['statusSrUbah'],
+            'mulai': param['mulai'], 'selesai': param['selesai'],
+            'kapasitas': param['kapasitas'], 'noted': param['noted'],
+        }
+        for i in range(12):
+            params['k%d' % (i + 1)] = param['bulan'][i]
+        for i in range(len(DOK_COLS)):
+            params['d%d' % i] = param['dok'][i]
+
+        sql = ("""update public.fis_workplan_dtl
+                  set deskripsi=%(deskripsi)s, pic_fis=%(pic)s, jenis_project=%(jenisProject)s,
+                      prioritas_user=%(prioritas)s, no_sr=%(noSr)s, app_it=%(approvalIt)s,
+                      -- status_review juga dipakai alur workplan (APPROVE/REVISI/...), hanya diubah jika user mengubahnya
+                      status_review=CASE WHEN %(statusSrUbah)s THEN %(statusSr)s ELSE status_review END,
+                      jadwal_develove=%(mulai)s::date, jadwal_develove2=%(selesai)s::date,
+                      kapasitas_modul=%(kapasitas)s, noted=%(noted)s, """
+               + dok_sets + ", " + kap_sets +
+               " where no=%(no)s returning no")
+        data = conn.selectData(sql, params)
+        if not data.get('status'):
+            return {'status': 'error', 'message': 'Data gagal disimpan.', 'title': 'Gagal'}
+        if not data.get('data'):
+            return {'status': 'error', 'message': 'Workplan tidak ditemukan.', 'title': 'Gagal'}
+        committed = conn.forCommit()
+        if not committed.get('status'):
+            return {'status': 'error', 'message': 'Data gagal disimpan.', 'title': 'Gagal'}
+        return {'status': 'success', 'message': 'Data berhasil disimpan.', 'title': 'Berhasil'}
+    except Exception as e:
+        Log.error(message="simpanDataMaster_model: " + str(e))
         return {'status': 'error', 'message': f'Terjadi kesalahan: {str(e)}', 'title': 'Gagal'}
     finally:
         conn.close()

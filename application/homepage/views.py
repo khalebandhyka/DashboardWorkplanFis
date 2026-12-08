@@ -30,6 +30,7 @@ def role_required(f):
                 '/master-kategori/simpan/': '/master-kategori/',
                 '/master-kategori/hapus/': '/master-kategori/',
                 '/workplan-admin/progress/simpan/': '/workplan-admin/',
+                '/workplan-admin/simpan/': '/workplan-admin/',
             }.get(current_path, current_path)
             if permission_path not in allowed_urls:
                 abort(403)
@@ -74,6 +75,7 @@ def workplanAdmin():
     context = {
         'submenu': 'workplan_admin',
         'listData': transaction.getDataMaster(),
+        'listPic': transaction.getPicFis(),
         'progress': transaction.getProgressBulanan(),
     }
     return render_template('workplan-admin.html', **context)
@@ -84,6 +86,14 @@ def workplanAdmin():
 @role_required
 def simpanProgressBulanan():
     result = transaction.SimpanProgressBulanan(request.get_json(silent=True) or {}, session['nik_portal'])
+    return jsonify(result), (200 if result['status'] == 'success' else 400)
+
+
+@dashboard_ap.route('/workplan-admin/simpan/', methods=['POST'])
+@login_required
+@role_required
+def simpanDataMasterAdmin():
+    result = transaction.SimpanDataMaster(request.get_json(silent=True) or {}, session['nik_portal'])
     return jsonify(result), (200 if result['status'] == 'success' else 400)
 
 

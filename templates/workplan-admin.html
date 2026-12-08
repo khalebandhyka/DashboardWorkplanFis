@@ -126,6 +126,27 @@
   @media (max-width: 991px) { .dm-months { grid-template-columns: repeat(3, 1fr); } }
   @media (max-width: 639px) { .dm-months { grid-template-columns: repeat(2, 1fr); } .dm-dialog-foot { flex-direction: column; align-items: stretch; } }
   @media (max-width: 479px) { .dm-months { grid-template-columns: 1fr; } }
+
+  /* ===== Modal Edit Data Master (tombol pensil) ===== */
+  .dm-edit-dialog { max-width: 980px; }
+  .dm-sec { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
+  .dm-sec-title { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #495057; padding-bottom: .6rem; margin-bottom: .8rem; border-bottom: 1px solid var(--line-soft); }
+  .dm-sec-title small { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .dm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
+  .dm-grid .full { grid-column: 1 / -1; }
+  .dm-grid.six { grid-template-columns: repeat(6, 1fr); }
+  .dm-fld label { display: block; font-size: .8rem; font-weight: 600; color: var(--muted); margin-bottom: .25rem; }
+  .dm-fld .form-control { height: 36px; font-size: .85rem; border-color: var(--line); background: var(--soft); }
+  .dm-fld .form-control:focus { background: #fff; border-color: #17a2b8; box-shadow: 0 0 0 .15rem rgba(23, 162, 184, .2); }
+  .dm-note-box { display: none; margin-top: .75rem; padding: .75rem; border: 1px solid #f5c2c7; border-radius: 8px; background: #fff5f5; }
+  .dm-note-box.show { display: block; }
+  .dm-note-box label { color: #b02a37; font-weight: 600; font-size: .8rem; }
+  .dm-note-box textarea { width: 100%; min-height: 70px; border: 1px solid #f5c2c7; border-radius: 6px; padding: .45rem .6rem; font-size: .85rem; }
+  .dm-checks { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; }
+  .dm-check { display: flex; align-items: center; gap: .5rem; margin: 0; padding: .55rem .75rem; border: 1px solid var(--line-soft); border-radius: 8px; font-size: .85rem; font-weight: 600; cursor: pointer; }
+  .dm-check input { width: 16px; height: 16px; }
+  @media (max-width: 991px) { .dm-grid, .dm-checks { grid-template-columns: repeat(2, 1fr); } .dm-grid.six { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 479px) { .dm-grid, .dm-checks, .dm-grid.six { grid-template-columns: 1fr; } }
 </style>
 
 <div class="container-fluid pt-3 pb-4 dm">
@@ -213,7 +234,7 @@
             {% endif %}
             <td class="dm-act">
               <button type="button" class="btn btn-info dm-view" title="Lihat" data-no="{{ d.no }}"><i class="fas fa-eye"></i></button>
-              <button type="button" class="btn btn-primary" title="Ubah" data-no="{{ d.no }}"><i class="fas fa-edit"></i></button>
+              <button type="button" class="btn btn-primary dm-edit" title="Ubah" data-no="{{ d.no }}"><i class="fas fa-edit"></i></button>
               <button type="button" class="btn btn-warning" title="PDF" data-no="{{ d.no }}"><i class="fas fa-file-pdf"></i></button>
               <button type="button" class="btn btn-success" title="Dokumen" data-no="{{ d.no }}"><i class="fas fa-file-alt"></i></button>
             </td>
@@ -260,6 +281,58 @@
       <div>
         <button type="button" class="btn btn-light border" id="dm-modal-close">Batal</button>
         <button type="button" class="btn btn-info ml-1" id="dm-modal-save"><i class="fas fa-save mr-1"></i>Simpan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Edit Data Master & Status Dokumen: dibuka dari tombol pensil di kolom Aksi -->
+<div class="dm-modal" id="dm-edit" role="dialog" aria-modal="true" aria-labelledby="dm-edit-title" aria-hidden="true">
+  <div class="dm-dialog dm-edit-dialog">
+    <div class="dm-dialog-head">
+      <h2 id="dm-edit-title"><i class="fas fa-edit mr-2" style="color:#007bff"></i>Edit Data Master &amp; Status Dokumen</h2>
+      <button type="button" class="dm-x" id="de-x" aria-label="Tutup"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="dm-dialog-body">
+      <div class="dm-sec">
+        <div class="dm-sec-title"><span><i class="fas fa-database mr-2"></i>Informasi Data Master</span></div>
+        <div class="dm-grid">
+          <div class="dm-fld full"><label for="de-desk">Deskripsi Aplikasi / Project</label><input type="text" id="de-desk" class="form-control" maxlength="500"></div>
+          <div class="dm-fld"><label for="de-pic">User PIC FIS</label><select id="de-pic" class="form-control"><option value=""></option>{% for p in listPic %}<option value="{{ p.nama }}">{{ p.nama }}</option>{% endfor %}</select></div>
+          <div class="dm-fld"><label for="de-jenis">Jenis Project</label><select id="de-jenis" class="form-control"><option value=""></option><option>Planned</option><option>Unplanned</option></select></div>
+          <div class="dm-fld"><label for="de-prio">Prioritas</label><input type="number" id="de-prio" class="form-control" min="1" step="1"></div>
+          <div class="dm-fld"><label for="de-sr">No. SR</label><input type="text" id="de-sr" class="form-control" maxlength="500"></div>
+          <div class="dm-fld"><label for="de-app">Approval IT</label><select id="de-app" class="form-control"><option value=""></option><option>Done</option><option>Nok</option></select></div>
+          <div class="dm-fld"><label for="de-status">Status SR</label><select id="de-status" class="form-control"><option value=""></option><option>Disetujui</option><option>Nok</option></select></div>
+          <div class="dm-fld"><label for="de-mulai">Jadwal Mulai</label><input type="month" id="de-mulai" class="form-control" placeholder="YYYY-MM"></div>
+          <div class="dm-fld"><label for="de-selesai">Jadwal Selesai</label><input type="month" id="de-selesai" class="form-control" placeholder="YYYY-MM"></div>
+          <div class="dm-fld"><label for="de-kap" style="color:#dc3545">Target Kapasitas (Modul)</label><input type="number" id="de-kap" class="form-control" min="0" max="9999" step="any"></div>
+        </div>
+        <div class="dm-note-box" id="de-note-box">
+          <label for="de-note"><i class="fas fa-exclamation-circle mr-1"></i>Note / Alasan Status Nok:</label>
+          <textarea id="de-note" maxlength="2000" placeholder="Tuliskan alasan/keterangan mengapa status SR ini Nok..."></textarea>
+        </div>
+      </div>
+
+      <div class="dm-sec">
+        <div class="dm-sec-title"><span><i class="fas fa-check-square mr-2"></i>Status Dokumen &amp; Tahapan Prosedur</span><small>Centang jika sudah selesai</small></div>
+        <div class="dm-checks">
+          {% for key, label in dok %}<label class="dm-check"><input type="checkbox" class="de-dok" data-k="{{ key }}">{{ label }}</label>{% endfor %}
+        </div>
+      </div>
+
+      <div class="dm-sec">
+        <div class="dm-sec-title"><span><i class="fas fa-calculator mr-2"></i>Edit Realisasi Modul Bulanan</span></div>
+        <div class="dm-grid six">
+          {% for b in bulan %}<div class="dm-fld"><label for="de-m-{{ loop.index }}">{{ b|capitalize }}</label><input type="number" id="de-m-{{ loop.index }}" class="form-control de-bln" min="0" max="9999" step="any"></div>{% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="dm-dialog-foot">
+      <span class="dm-msg" id="de-msg" role="status" aria-live="polite"></span>
+      <div>
+        <button type="button" class="btn btn-light border" id="de-cancel">Batal</button>
+        <button type="button" class="btn btn-primary ml-1" id="de-save"><i class="fas fa-save mr-1"></i>Simpan</button>
       </div>
     </div>
   </div>
@@ -508,6 +581,112 @@ document.addEventListener('DOMContentLoaded', function () {
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
+  });
+
+  // ===== Modal Edit Data Master (tombol pensil) =====
+  var EDIT_URL = {{ url_for('pms_v2.simpanDataMasterAdmin')|tojson }};
+  var DOK_KEYS = ['formFmb', 'prosedur', 'package', 'uat', 'toDok', 'production', 'dummy', 'userManual'];
+  var BLN_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  var em = document.getElementById('dm-edit'), eMsg = document.getElementById('de-msg'),
+      eSave = document.getElementById('de-save'), eNo = null, eLastFocus = null, eStatusAwal = '';
+  var F = {};
+  ['desk', 'pic', 'jenis', 'prio', 'sr', 'app', 'status', 'mulai', 'selesai', 'kap', 'note'].forEach(function (k) {
+    F[k] = document.getElementById('de-' + k);
+  });
+  var eDok = Array.prototype.slice.call(em.querySelectorAll('.de-dok'));
+  var eBln = Array.prototype.slice.call(em.querySelectorAll('.de-bln'));
+  document.body.appendChild(em);
+
+  function eMsgShow(t, kind) { eMsg.textContent = t || ''; eMsg.className = 'dm-msg' + (kind ? ' ' + kind : ''); }
+  function setSelect(sel, value) {   // nilai lama di database yang tidak ada di daftar tetap ditampilkan
+    value = value || '';
+    var has = Array.prototype.some.call(sel.options, function (o) { return o.value === value; });
+    if (value && !has) { var o = document.createElement('option'); o.value = o.textContent = value; sel.appendChild(o); }
+    sel.value = value;
+  }
+  function toggleNote() {
+    var nok = F.app.value.toLowerCase() === 'nok' || F.status.value.toLowerCase() === 'nok';
+    document.getElementById('de-note-box').classList.toggle('show', nok);
+  }
+  F.app.addEventListener('change', toggleNote);
+  F.status.addEventListener('change', toggleNote);
+
+  function openEdit(no) {
+    var d = byNo[String(no)];
+    if (!d) return;
+    eNo = d.no;
+    eMsgShow('');
+    eSave.disabled = false;
+    F.desk.value = d.deskripsi || '';
+    setSelect(F.pic, d.pic);
+    setSelect(F.jenis, d.jenisProject);
+    F.prio.value = d.prioritas == null ? '' : d.prioritas;
+    F.sr.value = d.noSr || '';
+    setSelect(F.app, d.approvalIt);
+    setSelect(F.status, d.statusSr);
+    eStatusAwal = F.status.value;
+    F.mulai.value = d.jadwalMulai || '';
+    F.selesai.value = d.jadwalSelesai || '';
+    F.kap.value = d.modulDisetujui || '';
+    F.note.value = d.keterangan || '';
+    eDok.forEach(function (c) { c.checked = !!d[c.dataset.k]; });
+    eBln.forEach(function (inp, i) { inp.value = d[BLN_KEYS[i]] || ''; });
+    toggleNote();
+    eLastFocus = document.activeElement;
+    em.classList.add('open');
+    em.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    F.desk.focus();
+  }
+  function closeEdit() {
+    em.classList.remove('open');
+    em.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    eNo = null;
+    if (eLastFocus && eLastFocus.focus) eLastFocus.focus();
+  }
+  function saveEdit() {
+    if (eNo === null) return;
+    var dok = {}, bulan = {};
+    eDok.forEach(function (c) { dok[c.dataset.k] = c.checked; });
+    eBln.forEach(function (inp, i) { bulan[String(i + 1)] = inp.value.trim(); });
+    var payload = {
+      no: eNo, deskripsi: F.desk.value, pic: F.pic.value, jenisProject: F.jenis.value,
+      prioritas: F.prio.value, noSr: F.sr.value, approvalIt: F.app.value,
+      statusSr: F.status.value, statusSrUbah: F.status.value !== eStatusAwal,
+      jadwalMulai: F.mulai.value, jadwalSelesai: F.selesai.value,
+      kapasitas: F.kap.value, noted: F.note.value, dok: dok, bulan: bulan
+    };
+    eSave.disabled = true;
+    eMsgShow('Menyimpan...');
+    fetch(EDIT_URL, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      return r.json().catch(function () { return { status: 'error', message: 'Respons server tidak valid. Coba muat ulang halaman.' }; });
+    }).then(function (res) {
+      if (res.status === 'success') {
+        eMsgShow(res.message || 'Data tersimpan.', 'ok');
+        setTimeout(function () { location.reload(); }, 600);   // tabel dirender server, muat ulang (halaman ?page= tetap)
+      } else {
+        eMsgShow(res.message || 'Simpan gagal.', 'err');
+        eSave.disabled = false;
+      }
+    }).catch(function () {
+      eMsgShow('Tidak dapat terhubung ke server.', 'err');
+      eSave.disabled = false;
+    });
+  }
+  tbl.tBodies[0].addEventListener('click', function (e) {
+    var btn = e.target.closest('.dm-edit');
+    if (btn) openEdit(btn.dataset.no);
+  });
+  document.getElementById('de-x').addEventListener('click', closeEdit);
+  document.getElementById('de-cancel').addEventListener('click', closeEdit);
+  eSave.addEventListener('click', saveEdit);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && em.classList.contains('open')) closeEdit();
   });
 
   function csvCell(v) { return '"' + String(v).replace(/\s*\n\s*/g, ' ').replace(/"/g, '""').trim() + '"'; }
