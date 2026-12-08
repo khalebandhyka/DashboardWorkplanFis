@@ -57,5 +57,6 @@ def dataMaster():
     context = {
         'listData': transaction.getDataMaster(),
         'listPic':  master_kategori_trx.getPicFis(),
+        'progress': transaction.getProgressBulanan(),
     }
     return render_template('monitoring-dan-progres.html', **context)
