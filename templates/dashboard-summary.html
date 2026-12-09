@@ -7,7 +7,6 @@
   .ds-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 1.5rem; margin-bottom: 1rem;
               background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.25rem; }
   .ds-hello { display: flex; align-items: center; gap: 1rem; min-width: 0; }
-  .ds-hello img { flex: none; }
   .ds-title h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -.01em; margin: 0; }
   .ds-greet { font-size: .95rem; color: #495057; margin: .2rem 0 0; }
   .ds-greet b { color: var(--ink); }
@@ -69,8 +68,15 @@
   .ds-bar span { display: block; height: 100%; background: var(--c); border-radius: 999px; transition: width .4s; }
 
   .ds-rekap-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-  .ds-rekap-tools .nav-link { padding: .25rem .65rem; font-size: .8rem; }
-  .ds-rekap-tools input { height: 30px; font-size: .8rem; max-width: 200px; }
+  .ds-rekap-tools .nav { gap: .25rem; }
+  .ds-rekap-tools .nav-link { padding: 0 .7rem; height: 30px; display: flex; align-items: center; gap: .35rem; border-radius: 6px; font-size: .8rem; color: #495057; }
+  .ds-rekap-tools .nav-link:hover { background: #f1f3f5; color: var(--ink); }
+  .ds-rekap-tools .nav-link.active { background: #e7f1ff; color: #0b5ed7; font-weight: 600; }
+  .ds-rekap-tools .nav-link span { font-size: .72rem; font-weight: 400; color: var(--muted); }
+  .ds-rekap-tools .nav-link.active span { color: #0b5ed7; }
+  .ds-rekap-tools input { height: 30px; font-size: .8rem; width: 200px; flex: none; border-radius: 6px; }
+  /* Tab + cari tetap satu baris sejajar; baru turun di layar kecil */
+  @media (min-width: 768px) { .ds-rekap-tools, .ds-rekap-tools .nav { flex-wrap: nowrap; } }
   .ds-rekap { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .4rem; padding: .85rem 1rem; max-height: 340px; overflow: auto; }
   .ds-rekap button { display: flex; align-items: center; gap: .5rem; width: 100%; background: #f8f9fa; border: 1px solid transparent; border-radius: 6px; padding: .4rem .6rem; font-size: .8rem; text-align: left; }
   .ds-rekap button:hover { border-color: #b6d4fe; background: #f1f7ff; }
@@ -117,7 +123,6 @@
 
   <div class="ds-title">
     <div class="ds-hello">
-      <img src="{{ url_for('static', filename='dist/img/Admin.png') }}" class="img-circle elevation-1" alt="" width="52" height="52">
       <div>
         <h1>Dashboard Workplan</h1>
         <p class="ds-greet">Selamat datang, <b>{{ session.nama }}</b>{% if session.jabatan %} &middot; {{ session.jabatan }}{% endif %}</p>
@@ -181,7 +186,7 @@
   <!-- REKAP JUMLAH -->
   <div class="ds-card" style="height:auto">
     <div class="ds-card-head flex-wrap">
-      <h2><i class="fas fa-list-ol mr-1 text-success"></i>Rekap Jumlah SR</h2>
+      <h2><i class="fas fa-list-ol mr-1 text-primary"></i>Rekap Jumlah SR</h2>
       <div class="ds-rekap-tools">
         <ul class="nav nav-pills" id="ds-rekap-tabs"></ul>
         <input type="search" class="form-control" id="ds-rekap-q" placeholder="Cari..." aria-label="Cari rekap">
@@ -459,7 +464,7 @@
   var REKAP = [['aplikasi', 'Aplikasi/Sistem'], ['pic', 'PIC FIS'], ['kategori', 'Kategori'], ['dept', 'Dept Pengaju']];
   var rekapKey = 'aplikasi';
   document.getElementById('ds-rekap-tabs').innerHTML = REKAP.map(function (x) {
-    return '<li class="nav-item"><a href="#" class="nav-link" data-k="' + x[0] + '">' + x[1] + ' <span class="badge badge-light" data-n></span></a></li>';
+    return '<li class="nav-item"><a href="#" class="nav-link" data-k="' + x[0] + '">' + x[1] + '<span data-n></span></a></li>';
   }).join('');
   document.querySelectorAll('#ds-rekap-tabs a').forEach(function (a) {
     a.onclick = function (e) { e.preventDefault(); rekapKey = a.dataset.k; renderRekap(filtered()); };
