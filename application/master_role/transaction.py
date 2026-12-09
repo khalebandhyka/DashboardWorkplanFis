@@ -7,7 +7,7 @@ from application.auth.transaction import _group_sort_key
 Log = Logger()
 
 
-ADMIN_ROLE_NAMES = ('admin', 'administrator')
+ADMIN_ROLE_NAMES = ('admin', 'administrator', 'fis', 'finance information system')
 
 
 def getRole(dept_id):
@@ -43,8 +43,10 @@ def SimpanRole(txt_nama_apl, idUser, txt_kdDept, kd_page=None):
                 return _err('Role tidak ditemukan.')
             nama_lama = (current['data'][0][1] or '').strip().upper()
             if nama_lama.lower() in ADMIN_ROLE_NAMES:
-                if nama != nama_lama:
-                    return _err('Nama role Admin tidak dapat diubah.')
+                # Status admin ditentukan dari nama role, jadi nama baru harus tetap nama admin
+                if not nama_admin:
+                    return _err('Role admin hanya bisa diganti ke nama FIS, FINANCE INFORMATION SYSTEM, '
+                                'ADMIN, atau ADMINISTRATOR supaya akses penuhnya tidak hilang.')
             elif nama_admin:
                 return _err('Nama Admin/Administrator tidak boleh dipakai role lain.')
         elif nama_admin:

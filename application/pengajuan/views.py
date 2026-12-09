@@ -20,7 +20,8 @@ def pengajuanSystem():
         'costCenter': profile.get('costCenter') or '',
         'departemen': profile.get('jabatan') or '',
         'listDraft': transaction.getDraftPengajuan(nik),
-        'listMonitoring': transaction.getMonitoringPengajuan(profile.get('costCenter') or ''),
+        'listMonitoring': transaction.getMonitoringPengajuan(
+            None if auth_trx.isAdminUser(nik) else profile.get('costCenter') or ''),
     }
     return render_template('pengajuan-system.html', **context)
 
@@ -103,7 +104,9 @@ def hapusDraftPengajuan():
 @pengajuan_bp.route('/pengajuan-system/file/<int:file_id>/')
 @login_required
 def bukaFilePengajuan(file_id):
-    file_data = transaction.getWorkplanFile(file_id, session['nik_portal'])
+    nik = session['nik_portal']
+    # Admin/FIS boleh membuka semua file (nik None = tanpa filter pengunggah)
+    file_data = transaction.getWorkplanFile(file_id, None if auth_trx.isAdminUser(nik) else nik)
     if file_data['status'] == 'not_found':
         abort(404)
     if file_data['status'] != 'success':

@@ -226,8 +226,13 @@ def _status_dev(x):
     return 'Progres' if x['mulai'] or x['realisasi'] > 0 else 'Belum Mulai'
 
 
-def getDashboardSummary():
-    data = getDashboardSummary_model()
+def getDashboardSummary(costCenter=None):
+    # costCenter None = semua data (Admin/FIS); '' = user tanpa cost center, tidak ada data
+    if costCenter is not None:
+        costCenter = str(costCenter).strip()
+        if not costCenter:
+            return []
+    data = getDashboardSummary_model(costCenter)
     if not data.get('status'):
         Log.error("getDashboardSummary: " + str(data.get('msg') or data.get('message')))
         return []

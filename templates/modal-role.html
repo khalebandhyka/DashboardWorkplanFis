@@ -1,4 +1,4 @@
-{% set isAdminRole = deptUser and deptUser.namaDept|trim|lower in ('admin', 'administrator') %}
+{% set isAdminRole = deptUser and deptUser.namaDept|trim|lower in ('admin', 'administrator', 'fis', 'finance information system') %}
 <style>
   .mr { --line: #e3e6ea; --muted: #5f6368; }
   .mr .modal-header { align-items: flex-start; padding: 1.1rem 1.5rem .9rem; border-bottom: 1px solid var(--line); }
@@ -33,9 +33,9 @@
     <div class="form-group mb-0">
       <label for="txt_nama_dept">Nama Role</label>
       <input type="text" class="form-control" id="txt_nama_dept" name="txt_nama_dept" value="{{ deptUser.namaDept if deptUser else '' }}"
-             placeholder="Mis. FIS, ICON" autocomplete="off" required aria-describedby="mr-hint"{% if isAdminRole %} readonly{% endif %}>
+             placeholder="Mis. FIS, ICON" autocomplete="off" required aria-describedby="mr-hint">
       <span class="mr-hint" id="mr-hint">
-        {% if isAdminRole %}Nama role Admin tidak dapat diubah.{% else %}Disimpan dalam huruf besar.{% endif %}
+        Disimpan dalam huruf besar.
       </span>
     </div>
     {% if not deptUser %}
@@ -46,10 +46,8 @@
   </div>
 
   <div class="modal-footer">
-    <button type="button" class="btn btn-light border" data-dismiss="modal">{{ 'Tutup' if isAdminRole else 'Batal' }}</button>
-    {% if not isAdminRole %}
+    <button type="button" class="btn btn-light border" data-dismiss="modal">Batal</button>
     <button type="submit" class="btn btn-primary" id="mr-save">{{ 'Simpan Perubahan' if deptUser else 'Tambah Role' }}</button>
-    {% endif %}
   </div>
 </form>
 

@@ -1,3 +1,4 @@
+from datetime import datetime
 from common.satconnectserver2 import DatabasePG
 import globalVar
 from common.satconnectserver2.satlog import Logger
@@ -56,6 +57,8 @@ def getReviewPengajuanFile_model(param):
 
 
 def SimpanReview_model(param):
+    # Jam server aplikasi (WIB): jam server database tidak akurat
+    param = dict(param, waktu=datetime.now())
     conn = DatabasePG(globalVar.DB_APL)
     try:
         sql = """UPDATE public.penampung_pengajuan
@@ -74,8 +77,8 @@ def SimpanReview_model(param):
                      nama_aplikasi=%(namaAplikasi)s,
                      deskripsi=CASE WHEN %(ubahTeks)s THEN %(namaSystem)s ELSE deskripsi END,
                      keterangan=CASE WHEN %(ubahTeks)s THEN %(deskripsi)s ELSE keterangan END,
-                     u_review=%(nikUser)s, tgl_review=now(),
-                     tgl_update=now(), u_update=%(nikUser)s
+                     u_review=%(nikUser)s, tgl_review=%(waktu)s,
+                     tgl_update=%(waktu)s, u_update=%(nikUser)s
                  WHERE id=%(no)s AND status_sinkronisasi='BELUM'
                    AND status_review <> 'DRAFT'
                  RETURNING id, no_faktur, deskripsi, keterangan, prioritas_user,
@@ -111,7 +114,7 @@ def SimpanReview_model(param):
                     %(dept)s, %(costCenter)s, %(noFaktur)s, 'APPROVE', %(catatan)s,
                     %(jenis)s, %(grup)s, %(pic)s, %(noSr)s, %(jenisProject)s, %(tahunDev)s,
                     %(picIt)s, %(programmer)s, %(kapasitas)s, %(uReview)s,
-                    now(), %(tglInput)s, %(namaAplikasi)s,
+                    %(waktu)s, %(tglInput)s, %(namaAplikasi)s,
                     (SELECT string_agg(nama_file, '; ' ORDER BY kategori)
                      FROM public.penampung_pengajuan_file
                      WHERE pengajuan_id=%(stageNo)s))
@@ -138,6 +141,7 @@ def SimpanReview_model(param):
                     'tglInput': row[20],
                     'namaAplikasi': row[21],
                     'noFaktur': row[1],
+                    'waktu': param['waktu'],
                     'stageNo': row[0],
                 },
             )
@@ -169,9 +173,9 @@ def SimpanReview_model(param):
             marked = conn.executeDataNoCommit(
                 """UPDATE public.penampung_pengajuan
                    SET status_sinkronisasi='TERKIRIM', fis_workplan_no=%(mainNo)s,
-                       tgl_update=now(), u_update=%(nikUser)s
+                       tgl_update=%(waktu)s, u_update=%(nikUser)s
                    WHERE id=%(stageNo)s AND status_sinkronisasi='BELUM'""",
-                {'mainNo': main_no, 'stageNo': row[0], 'nikUser': param['nikUser']},
+                {'mainNo': main_no, 'stageNo': row[0], 'nikUser': param['nikUser'], 'waktu': param['waktu']},
             )
             if not marked.get('status') or int(marked.get('rowcount') or 0) != 1:
                 conn.close()

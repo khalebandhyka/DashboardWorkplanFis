@@ -1,3 +1,4 @@
+from datetime import datetime
 from common.satconnectserver2 import DatabasePG
 import globalVar
 from common.satconnectserver2.satlog import Logger
@@ -89,8 +90,8 @@ def getMonitoringPengajuan_model(param):
                  left join public.penampung_pengajuan_file pendukung
                    on pendukung.pengajuan_id=p.id
                   and pendukung.kategori='DATA_PENDUKUNG'
-                 where nullif(btrim(%(costCenter)s), '') is not null
-                   and upper(btrim(p.cost_centre))=upper(btrim(%(costCenter)s))
+                 where (%(costCenter)s::text is null
+                        or upper(btrim(p.cost_centre))=upper(btrim(%(costCenter)s)))
                    and p.status_review <> 'DRAFT'
                  order by p.id desc"""
         data = conn.selectData(sql, param)
@@ -126,7 +127,7 @@ def getWorkplanFile_model(param):
     try:
         sql = """select nama_file, isi, file_path
                  from public.penampung_pengajuan_file
-                 where id=%(id)s and uploaded_by=%(nik)s"""
+                 where id=%(id)s and (%(nik)s::text is null or uploaded_by=%(nik)s)"""
         data = conn.selectData(sql, param)
         conn.close()
         return data
@@ -136,6 +137,8 @@ def getWorkplanFile_model(param):
 
 
 def simpanDraftPengajuan_model(param):
+    # Jam server aplikasi (WIB): jam server database tidak akurat
+    param = dict(param, waktu=datetime.now())
     conn = DatabasePG(globalVar.DB_APL)
     try:
         no = param.get('no')
@@ -200,7 +203,7 @@ def simpanDraftPengajuan_model(param):
                               from next_faktur)
                          ),
                          -- Revisi tetap berstatus REVISI (catatan reviewer dipertahankan) sampai dikirim ulang
-                         tgl_input=coalesce(tgl_input, now()), tgl_update=now(), u_update=%(nik)s
+                         tgl_input=coalesce(tgl_input, %(waktu)s), tgl_update=%(waktu)s, u_update=%(nik)s
                      where id=%(no)s and nik_pengusul=%(nik)s
                        and status_review in ('DRAFT', 'REVISI')
                        and status_sinkronisasi='BELUM'
@@ -220,7 +223,7 @@ def simpanDraftPengajuan_model(param):
                      select %(namaSystem)s, %(deskripsi)s, %(prioritas)s, %(nama)s, %(nik)s,
                             %(dept)s, %(costCenter)s, %(tahunDev)s,
                             lpad(nomor_terakhir::text, 4, '0') || '/SD/MUI-FIS/SZ01/' || tahun::text,
-                            'DRAFT', now(), now(), %(nik)s
+                            'DRAFT', %(waktu)s, %(waktu)s, %(nik)s
                      from next_faktur
                      returning id, no_faktur, status_review"""
         data = conn.selectData(sql, param)
@@ -258,17 +261,18 @@ def simpanDraftPengajuan_model(param):
                 'filePath': uploaded_file['path'],
                 'ukuran': uploaded_file['ukuran'],
                 'uploadedBy': param['nik'],
+                'waktu': param['waktu'],
             }
             saved_file = conn.executeDataNoCommit(
                 """insert into public.penampung_pengajuan_file
                    (pengajuan_id, nama_file, kategori, isi, file_path, ukuran, uploaded_by, uploaded_at)
                    values (%(pengajuanId)s, %(namaFile)s, %(kategori)s, %(isi)s, %(filePath)s,
-                           %(ukuran)s, %(uploadedBy)s, now())
+                           %(ukuran)s, %(uploadedBy)s, %(waktu)s)
                    on conflict (pengajuan_id, kategori)
                    do update set nama_file=excluded.nama_file, isi=excluded.isi,
                                  file_path=excluded.file_path,
                                  ukuran=excluded.ukuran, uploaded_by=excluded.uploaded_by,
-                                 uploaded_at=now()""",
+                                 uploaded_at=%(waktu)s""",
                 file_param,
             )
             if not saved_file.get('status'):
@@ -316,11 +320,13 @@ def simpanDraftPengajuan_model(param):
 
 
 def kirimDraftPengajuan_model(param):
+    # Jam server aplikasi (WIB): jam server database tidak akurat
+    param = dict(param, waktu=datetime.now())
     conn = DatabasePG(globalVar.DB_APL)
     try:
         sql = """update public.penampung_pengajuan
-                 set status_review='PENDING', tgl_kirim=now(),
-                     tgl_update=now(), u_update=%(nik)s
+                 set status_review='PENDING', tgl_kirim=%(waktu)s,
+                     tgl_update=%(waktu)s, u_update=%(nik)s
                  where id=%(no)s and nik_pengusul=%(nik)s
                    and status_review in ('DRAFT', 'REVISI') and status_sinkronisasi='BELUM'
                  returning id"""

@@ -50,9 +50,11 @@ def getDraftPengajuan(nik, revisi=False):
 
 
 def getMonitoringPengajuan(costCenter):
-    costCenter = (costCenter or '').strip()
-    if not costCenter:
-        return []
+    # costCenter None = semua data (Admin/FIS); kosong = tidak ada data
+    if costCenter is not None:
+        costCenter = costCenter.strip()
+        if not costCenter:
+            return []
 
     data = getMonitoringPengajuan_model({'costCenter': costCenter})
     if not data.get('status'):

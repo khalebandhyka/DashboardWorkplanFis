@@ -17,7 +17,7 @@ def getMenu_model(param):
                   ON ra.role_id = mu.role_id AND ra.kd_apl = mu.kd_apl
                 WHERE mu.nik = %(nikUser)s
                   AND mu.kd_apl = 'D_FIS'
-                  AND lower(btrim(ra.role_name)) IN ('admin', 'administrator')
+                  AND lower(btrim(ra.role_name)) IN ('admin', 'administrator', 'fis', 'finance information system')
             )
         """
         admin_res = conn.selectData(check_admin_sql, param)
@@ -62,7 +62,7 @@ def isAdminUser_model(param):
                      join public.fis_ms_role_apl ra
                        on ra.role_id=mu.role_id and ra.kd_apl=mu.kd_apl
                      where mu.nik=%(nik)s and mu.kd_apl='D_FIS'
-                       and lower(btrim(ra.role_name)) in ('admin', 'administrator')
+                       and lower(btrim(ra.role_name)) in ('admin', 'administrator', 'fis', 'finance information system')
                  )"""
         return conn.selectData(sql, param)
     except Exception as e:

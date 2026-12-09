@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 from common.satconnectserver2 import DatabasePG
 import globalVar
 from common.satconnectserver2.satlog import Logger
@@ -30,9 +31,9 @@ def _insert_pages(conn, role_id, pages):
             continue
         ins = conn.executeDataNoCommit(
             """INSERT INTO public.fis_ms_user_page (nik, kd_page, kd_apl, tgl_input)
-               VALUES (%(kd_role)s, %(kdpage)s, 'D_FIS', now())
+               VALUES (%(kd_role)s, %(kdpage)s, 'D_FIS', %(waktu)s)
                ON CONFLICT (nik, kd_page, kd_apl) DO NOTHING;""",
-            {'kd_role': str(role_id), 'kdpage': kdpage})
+            {'kd_role': str(role_id), 'kdpage': kdpage, 'waktu': datetime.now()})
         if not ins['status']:
             return False
     return True
@@ -44,7 +45,8 @@ def SimpanRole_model(param):
         params = {
             'namaDept': param.get('namaDept'),
             'user':     param.get('nikUser'),
-            'kdrole':   param.get('kdDept')
+            'kdrole':   param.get('kdDept'),
+            'waktu':    datetime.now(),
         }
         if param.get('kdDept'):
             updHdr = conn.executeData("""UPDATE public.fis_ms_role_apl
@@ -57,7 +59,7 @@ def SimpanRole_model(param):
         # Role baru + hak aksesnya dalam satu transaksi: gagal salah satu, tidak ada yang tersimpan
         ins = conn.selectData("""INSERT INTO public.fis_ms_role_apl
                                  (kd_apl, role_name, tgl_buat, u_buat, status_aktif)
-                                 VALUES('D_FIS', %(namaDept)s, NOW(), %(user)s, 'T'::character varying)
+                                 VALUES('D_FIS', %(namaDept)s, %(waktu)s, %(user)s, 'T'::character varying)
                                  RETURNING role_id""", params)
         if not (ins['status'] and ins['data']) or not _insert_pages(conn, ins['data'][0][0], param.get('pages') or []):
             Log.error(message="gagal tambah Master Role")
@@ -83,7 +85,7 @@ def HapusRole_model(param):
 
         delete_role_sql = """DELETE FROM public.fis_ms_role_apl role
                              WHERE role.role_id=%(role_id)s AND role.kd_apl='D_FIS'
-                               AND lower(btrim(role.role_name)) NOT IN ('admin', 'administrator')
+                               AND lower(btrim(role.role_name)) NOT IN ('admin', 'administrator', 'fis', 'finance information system')
                                AND NOT EXISTS (
                                    SELECT 1
                                    FROM public.fis_ms_user user_role
@@ -122,7 +124,7 @@ def Get_listMenu_model(param):
         """
         role_res = conn.selectData(role_sql, param)
         role_name = role_res['data'][0][0] if (role_res.get('status') and role_res.get('data')) else ''
-        is_admin_role = role_name.strip().lower() in ('admin', 'administrator')
+        is_admin_role = role_name.strip().lower() in ('admin', 'administrator', 'fis', 'finance information system')
 
         # Ambil seluruh daftar menu + status akses (jika admin, paksa tercentang semua).
         # Semua halaman tampil di daftar centang agar Admin yang menentukan aksesnya,
@@ -170,7 +172,7 @@ def SimpanRolePage_model(param):
     try:
         # Proteksi: Role Admin tidak perlu/tidak boleh diubah manual karena selalu full akses
         check_sql = """
-            SELECT lower(btrim(role_name)) IN ('admin', 'administrator')
+            SELECT lower(btrim(role_name)) IN ('admin', 'administrator', 'fis', 'finance information system')
             FROM public.fis_ms_role_apl
             WHERE role_id = %(kd_role)s AND kd_apl = 'D_FIS'
         """

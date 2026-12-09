@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 from common.satconnectserver2 import DatabasePG
 import globalVar
 from common.satconnectserver2.satlog import Logger
@@ -37,14 +38,14 @@ def SimpanUser_model(param):
               exists (select 1 from public.fis_ms_user mu
                       join public.fis_ms_role_apl ra on ra.role_id=mu.role_id and ra.kd_apl=mu.kd_apl
                       where mu.nik=%(txt_nik)s and mu.kd_apl='D_FIS'
-                        and lower(btrim(ra.role_name)) in ('admin', 'administrator')),
+                        and lower(btrim(ra.role_name)) in ('admin', 'administrator', 'fis', 'finance information system')),
               exists (select 1 from public.fis_ms_role_apl ra
                       where ra.role_id=%(txt_kd_role)s and ra.kd_apl='D_FIS'
-                        and lower(btrim(ra.role_name)) in ('admin', 'administrator')),
+                        and lower(btrim(ra.role_name)) in ('admin', 'administrator', 'fis', 'finance information system')),
               exists (select 1 from public.fis_ms_user mu
                       join public.fis_ms_role_apl ra on ra.role_id=mu.role_id and ra.kd_apl=mu.kd_apl
                       where mu.nik<>%(txt_nik)s and mu.kd_apl='D_FIS'
-                        and lower(btrim(ra.role_name)) in ('admin', 'administrator'))
+                        and lower(btrim(ra.role_name)) in ('admin', 'administrator', 'fis', 'finance information system'))
         """, param)
         if not guard.get('status') or not guard.get('data'):
             return json.dumps({'status': 'error', 'message': 'Simpan Gagal!', 'title': 'Gagal'})
@@ -58,11 +59,11 @@ def SimpanUser_model(param):
             })
 
         sqlUser = """INSERT INTO public.fis_ms_user
-                     (nik, kd_apl, role_id, u_buat) values
-                     (%(txt_nik)s, 'D_FIS', %(txt_kd_role)s, %(nikUser)s)
+                     (nik, kd_apl, role_id, u_buat, tgl_buat) values
+                     (%(txt_nik)s, 'D_FIS', %(txt_kd_role)s, %(nikUser)s, %(waktu)s)
                      ON CONFLICT (nik, kd_apl)
-                     DO UPDATE SET role_id=%(txt_kd_role)s, tgl_upd=now(), u_upd=%(nikUser)s;"""
-        instUser = conn.executeDataNoCommit(sqlUser, param)
+                     DO UPDATE SET role_id=%(txt_kd_role)s, tgl_upd=%(waktu)s, u_upd=%(nikUser)s;"""
+        instUser = conn.executeDataNoCommit(sqlUser, dict(param, waktu=datetime.now()))
         if not instUser['status']:
             Log.error(message="gagal simpan Master User")
             return json.dumps({'status': 'error', 'message': 'Simpan Gagal!', 'title': 'Gagal'})
@@ -91,7 +92,7 @@ def HapusUser_model(param):
                        NOT EXISTS (
                            SELECT 1 FROM public.fis_ms_role_apl ra
                            WHERE ra.role_id=mu.role_id AND ra.kd_apl=mu.kd_apl
-                             AND lower(btrim(ra.role_name)) IN ('admin', 'administrator')
+                             AND lower(btrim(ra.role_name)) IN ('admin', 'administrator', 'fis', 'finance information system')
                        )
                        -- Admin: hanya boleh dihapus jika masih ada akun Admin lain
                        OR EXISTS (
@@ -99,7 +100,7 @@ def HapusUser_model(param):
                            JOIN public.fis_ms_role_apl ra2
                              ON ra2.role_id=ou.role_id AND ra2.kd_apl=ou.kd_apl
                            WHERE ou.kd_apl='D_FIS' AND ou.nik <> mu.nik
-                             AND lower(btrim(ra2.role_name)) IN ('admin', 'administrator')
+                             AND lower(btrim(ra2.role_name)) IN ('admin', 'administrator', 'fis', 'finance information system')
                        )
                    )"""
         result = conn.executeDataNoCommit(sql, param)

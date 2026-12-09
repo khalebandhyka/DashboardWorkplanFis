@@ -90,7 +90,7 @@
         </thead>
         <tbody>
         {% for dept in listDept %}
-          {% set isAdmin = dept.namaDept|trim|lower in ('admin', 'administrator') %}
+          {% set isAdmin = dept.namaDept|trim|lower in ('admin', 'administrator', 'fis', 'finance information system') %}
           {% set akses = aksesRole.get(dept.kodeDept|string) %}
           {% set nUser = jumlahUser.get(dept.kodeDept|string, 0) %}
           <tr data-search="{{ [dept.namaDept, (akses.menu|join(' ') if akses else '')]|select|join(' ')|lower }}">

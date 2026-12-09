@@ -16,6 +16,13 @@ def isAdminUser(nik):
     return bool(data.get('status') and data.get('data') and data['data'][0][0])
 
 
+def dataCostCenter():
+    """Filter data: None (semua data) untuk Admin/FIS, selain itu cost center user login ('' = tidak ada data)."""
+    if isAdminUser(session.get('nik_portal')):
+        return None
+    return session.get('cost_center') or ''
+
+
 def cek_login(nik, pin):
     nik = (nik or '').strip()
     if len(nik) != 10:

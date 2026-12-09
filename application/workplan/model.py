@@ -160,7 +160,7 @@ def simpanDataMaster_model(param):
         conn.close()
 
 
-def getDashboardSummary_model():
+def getDashboardSummary_model(costCenter=None):
     conn = DatabasePG(globalVar.DB_APL)
     kap = ", ".join(f"kap_{i}" for i in range(1, 13))
     # fis_workplan_dtl hanya berisi pengajuan yang sudah APPROVE (data lama status_review NULL ikut dianggap disetujui);
@@ -168,15 +168,17 @@ def getDashboardSummary_model():
     sql = f"""
         SELECT CASE WHEN status_review IN ('REVISI', 'HOLD', 'REJECT') THEN status_review ELSE 'APPROVE' END,
                no_sr, deskripsi, kategori, nama_aplikasi, kategori_grup, pic_fis, jenis_project, dept_pengaju,
-               sr_tahun::text,
+               coalesce(sr_tahun::text, substring(no_faktur from '([0-9]{{4}})$'), tahun_dev::text),
                to_char(jadwal_develove, 'YYYY-MM-DD'), to_char(jadwal_develove2, 'YYYY-MM-DD'),
                kapasitas_modul, {kap},
                form_fmb, prosedur, p_package, uat, p_to, production, dummy, user_manual,
                catatan_review
         FROM public.fis_workplan_dtl
+        WHERE %(costCenter)s::text IS NULL OR upper(btrim(cost_centre)) = upper(btrim(%(costCenter)s))
         UNION ALL
         SELECT status_review, no_sr, deskripsi, kategori, nama_aplikasi, kategori_grup, pic_fis, jenis_project, dept_pengaju,
-               extract(year FROM coalesce(tgl_kirim, tgl_input))::int::text,
+               -- Tahun dari no_faktur (dibuat oleh jam server aplikasi); now() di DB tidak bisa dipercaya
+               coalesce(substring(no_faktur from '([0-9]{{4}})$'), tahun_dev::text),
                NULL, NULL,
                kapasitas_modul, {", ".join(["NULL"] * 12)},
                {", ".join(["NULL"] * 8)},
@@ -184,9 +186,10 @@ def getDashboardSummary_model():
         FROM public.penampung_pengajuan
         WHERE status_sinkronisasi = 'BELUM'
           AND status_review IN ('PENDING', 'REVISI', 'HOLD', 'REJECT')
+          AND (%(costCenter)s::text IS NULL OR upper(btrim(cost_centre)) = upper(btrim(%(costCenter)s)))
     """
     try:
-        return conn.selectData(sql, {})
+        return conn.selectData(sql, {'costCenter': costCenter})
     except Exception as e:
         Log.error(message=f"Error Dashboard Summary : {e}")
         return {"status": False, "message": "Failed to retrieve data"}

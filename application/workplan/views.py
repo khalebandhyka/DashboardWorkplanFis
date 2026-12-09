@@ -2,6 +2,7 @@ from flask import redirect, render_template, request, Blueprint, session, jsonif
 from common.decorators import login_required, role_required
 from . import transaction
 from application.master_kategori import transaction as master_kategori_trx
+from application.auth import transaction as auth_trx
 
 workplan_bp = Blueprint("workplan", __name__)
 
@@ -17,11 +18,12 @@ def dataMasterLama():
 @login_required
 @role_required
 def workplanAdmin():
+    cost_center = auth_trx.dataCostCenter()
     context = {
         'submenu': 'workplan_admin',
-        'listData': transaction.getDataMaster(),
+        'listData': transaction.getDataMaster(cost_center),
         'listPic': master_kategori_trx.getPicFis(),
-        'progress': transaction.getProgressBulanan(),
+        'progress': transaction.getProgressBulanan(cost_center),
     }
     return render_template('workplan-admin.html', **context)
 
@@ -47,14 +49,14 @@ def simpanDataMasterAdmin():
 @role_required
 def dashboardSummary():
     return render_template('dashboard-summary.html', submenu='dash_sum',
-                           listData=transaction.getDashboardSummary())
+                           listData=transaction.getDashboardSummary(auth_trx.dataCostCenter()))
 
 
 # Menu "Workplan" di fis_ms_page mengarah ke /workplan/; isinya halaman Data Master.
 @workplan_bp.route('/monitoring-dan-progres/')
 @login_required
 def dataMaster():
-    cost_center = session.get('cost_center')
+    cost_center = auth_trx.dataCostCenter()
     context = {
         'listData': transaction.getDataMaster(cost_center),
         'listPic':  master_kategori_trx.getPicFis(),
