@@ -127,6 +127,7 @@ def simpanDataMaster_model(param):
             'jenisProject': param['jenisProject'], 'prioritas': param['prioritas'],
             'noSr': param['noSr'], 'approvalIt': param['approvalIt'],
             'statusSr': param['statusSr'], 'statusSrUbah': param['statusSrUbah'],
+            'statusProject': param['statusProject'],
             'mulai': param['mulai'], 'selesai': param['selesai'],
             'kapasitas': param['kapasitas'], 'noted': param['noted'],
         }
@@ -140,6 +141,9 @@ def simpanDataMaster_model(param):
                       prioritas_user=%(prioritas)s, no_sr=%(noSr)s, app_it=%(approvalIt)s,
                       -- status_review juga dipakai alur workplan (APPROVE/REVISI/...), hanya diubah jika user mengubahnya
                       status_review=CASE WHEN %(statusSrUbah)s THEN %(statusSr)s ELSE status_review END,
+                      -- status_project: N = New, L = Lanjut, T = Take Out. Yang sudah Take Out dikunci (tidak bisa diubah)
+                      status_project=CASE WHEN upper(btrim(status_project)) IN ('T', 'TAKE OUT', 'TAKEOUT')
+                                          THEN status_project ELSE %(statusProject)s END,
                       jadwal_develove=%(mulai)s::date, jadwal_develove2=%(selesai)s::date,
                       kapasitas_modul=%(kapasitas)s, noted=%(noted)s, """
                + dok_sets + ", " + kap_sets +

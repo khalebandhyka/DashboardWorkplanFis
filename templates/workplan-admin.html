@@ -2,6 +2,7 @@
 {% block content %}
 {% set dok = [('formFmb','Form/FMB'),('prosedur','Prosedur'),('package','Package'),('uat','UAT'),('toDok','TO'),('production','Production'),('dummy','Dummy'),('userManual','User Manual')] %}
 {% set bulan = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'] %}
+{% set bisaTakeOut = bisaTakeOut|default(true) %}
 <style>
   .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; --group: #eef3f8; --no-w: 48px; --th1-h: 35px; color: var(--text); }
 
@@ -70,6 +71,9 @@
 
   .dm-badge { display: inline-block; min-width: 72px; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; text-align: center; background: #f1f3f5; color: #6c757d; }
   .dm-badge.ok { background: #e9f6ec; color: #28a745; }
+  .dm-badge.new { background: #e7f1ff; color: #007bff; }
+  .dm-badge.lanjut { background: #e9f6ec; color: #28a745; }
+  .dm-badge.out { background: #fdeaea; color: #dc3545; }
 
   .dm-ico { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; font-size: .7rem; background: #f1f3f5; color: #adb5bd; }
   .dm-ico.on { background: #e9f6ec; color: #28a745; }
@@ -157,7 +161,7 @@
 
   <div class="dm-card">
     <div class="dm-card-head">
-      <h2>Daftar Workplan</h2>
+      <h2 id="dm-title">Daftar Workplan</h2>
       <small id="dm-shown" aria-live="polite"></small>
     </div>
 
@@ -169,6 +173,10 @@
       <select id="dm-pic" class="form-control" aria-label="Filter PIC FIS">
         <option value="">Semua PIC</option>
         {% for p in listData|map(attribute='pic')|select|unique|sort %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+      </select>
+      <select id="dm-status" class="form-control" aria-label="Filter Status Project">
+        <option value="">Semua</option>
+        {% if bisaTakeOut %}<option value="T">Take Out</option>{% endif %}
       </select>
       <select id="dm-tahun" class="form-control" aria-label="Filter Tahun">
         <option value="">Semua Tahun</option>
@@ -190,7 +198,7 @@
             <th rowspan="2">Status SR</th>
             <th rowspan="2" class="dm-left">Note / Alasan</th>
             <th rowspan="2">Jadwal</th>
-            <th rowspan="2">Status Dev</th>
+            <th rowspan="2">Status Project</th>
             <th rowspan="2">Target Modul</th>
             <th rowspan="2">Modul Disetujui</th>
             <th rowspan="2">Total Realisasi</th>
@@ -206,7 +214,7 @@
         </thead>
         <tbody>
         {% for d in listData %}
-          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jadwal, d.statusDev]|select|join(' ')|lower }}" data-pic="{{ d.pic or '' }}" data-tahun="{{ d.tahun or '' }}">
+          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jadwal, d.statusDev]|select|join(' ')|lower }}" data-pic="{{ d.pic or '' }}" data-tahun="{{ d.tahun or '' }}" data-status="{{ d.statusDevKode }}">
             <td class="dm-c dm-muted dm-no"></td>
             <td class="dm-app">{{ d.deskripsi }}</td>
             <td class="dm-pic">{% if d.pic %}{{ d.pic }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
@@ -216,7 +224,7 @@
             <td class="dm-c">{% if d.statusSr %}<span class="dm-badge {{ 'ok' if d.statusSr|lower in ['done','disetujui'] }}">{{ d.statusSr }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-note">{% if d.keterangan %}{{ d.keterangan }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-jadwal">{{ d.jadwal or 'Belum Terjadwal' }}</td>
-            <td class="dm-c">{% if d.statusDev %}<span class="dm-badge {{ 'ok' if d.statusDev|lower == 'done' }}">{{ d.statusDev }}</span>{% else %}<span class="dm-badge">Belum Mulai</span>{% endif %}</td>
+            <td class="dm-c">{% if d.statusDev %}<span class="dm-badge {{ d.statusDevClass }}">{{ d.statusDev }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-num">{{ d.targetModul }}</td>
             <td class="dm-num">{{ d.modulDisetujui }}</td>
             <td class="dm-num total">{{ d.totalRealisasi }}</td>
@@ -304,9 +312,10 @@
           <div class="dm-fld"><label for="de-sr">No. SR</label><input type="text" id="de-sr" class="form-control" maxlength="500"></div>
           <div class="dm-fld"><label for="de-app">Approval IT</label><select id="de-app" class="form-control"><option value=""></option><option value="T">Done</option><option value="F">Belum</option></select></div>
           <div class="dm-fld"><label for="de-status">Status SR</label><select id="de-status" class="form-control"><option value=""></option><option>Disetujui</option><option>Nok</option></select></div>
+          <div class="dm-fld"><label for="de-sproj">Status Project</label><select id="de-sproj" class="form-control"><option value=""></option><option value="N">New</option><option value="L">Lanjut</option>{% if bisaTakeOut %}<option value="T">Take Out</option>{% endif %}</select><small id="de-sproj-lock" class="text-muted" style="display:none">Sudah Take Out, tidak bisa diubah.</small></div>
+          <div class="dm-fld"><label for="de-kap" style="color:#dc3545">Target Kapasitas (Modul)</label><input type="number" id="de-kap" class="form-control" min="0" max="9999" step="any"></div>
           <div class="dm-fld"><label for="de-mulai">Jadwal Mulai</label><input type="month" id="de-mulai" class="form-control" placeholder="YYYY-MM"></div>
           <div class="dm-fld"><label for="de-selesai">Jadwal Selesai</label><input type="month" id="de-selesai" class="form-control" placeholder="YYYY-MM"></div>
-          <div class="dm-fld"><label for="de-kap" style="color:#dc3545">Target Kapasitas (Modul)</label><input type="number" id="de-kap" class="form-control" min="0" max="9999" step="any"></div>
         </div>
         <div class="dm-note-box" id="de-note-box">
           <label for="de-note"><i class="fas fa-exclamation-circle mr-1"></i>Note / Alasan Status Nok:</label>
@@ -352,16 +361,38 @@ document.addEventListener('DOMContentLoaded', function () {
   Array.prototype.forEach.call(tbl.querySelectorAll('.dm-prog-bar span[data-w]'), function (s) { s.style.width = s.dataset.w + '%'; });
   var q = document.getElementById('dm-q');
   var fPic = document.getElementById('dm-pic'), fTahun = document.getElementById('dm-tahun');
+  var fStatus = document.getElementById('dm-status');
+  var wrap = document.getElementById('dm-wrap');
+
+  // Judul, nama file, dan nama sheet export menurut pilihan dropdown status
+  // '' = Semua (New dan Lanjut), 'T' = Take Out
+  var TAB = {
+    '':  ['Daftar Workplan', 'workplan-admin', 'Workplan'],
+    'T': ['Daftar Take Out', 'take-out', 'Take Out']
+  };
+
+  // Kondisi terakhir (tombol, pencarian, filter, halaman, scroll). Setelah simpan kondisi dititipkan di sessionStorage
+  // sebelum halaman dimuat ulang; kalau tidak ada, dibaca dari URL.
+  var st = null;
+  try { st = JSON.parse(sessionStorage.getItem('dm-state') || 'null'); sessionStorage.removeItem('dm-state'); } catch (e) { st = null; }
+  var qs = new URLSearchParams(location.search);
+  function pick(k) { return (st && st[k] !== undefined && st[k] !== null) ? String(st[k]) : (qs.get(k) || ''); }
 
   // Jumlah baris per halaman: pilihan user diingat di browser (localStorage bisa diblokir, maka try/catch)
   var SIZE_KEY = 'dm-page-size', pageSize = 25;
   try { var saved = Number(localStorage.getItem(SIZE_KEY)); if ([10, 25, 50].indexOf(saved) !== -1) pageSize = saved; } catch (e) {}
-  // Halaman dibaca dari ?page= agar refresh tidak balik ke halaman 1
-  var urlPage = parseInt(new URLSearchParams(location.search).get('page'), 10);
+
+  var status = pick('status');
+  fStatus.value = status;
+  status = fStatus.value;   // nilai tidak dikenal (atau Take Out untuk non-admin) kembali ke Semua
+  var urlPage = parseInt(pick('page'), 10);
   var page = urlPage > 0 ? urlPage : 1, filtered = [];
   var elInfo = document.getElementById('dm-info'), elPager = document.getElementById('dm-pager'),
       sizeSel = document.getElementById('dm-size'), card = document.querySelector('.dm-card');
   sizeSel.value = String(pageSize);
+  q.value = pick('q');
+  fPic.value = pick('pic');
+  fTahun.value = pick('tahun');
 
   function node(tag, cls, text) {
     var n = document.createElement(tag);
@@ -393,13 +424,15 @@ document.addEventListener('DOMContentLoaded', function () {
     item('\u203A', page + 1, { disabled: page === totalPages, aria: 'Berikutnya' });
   }
 
-  // reset = true: kembali ke halaman 1 (dipakai saat pencarian/filter berubah)
+  // reset = true: kembali ke halaman 1 (dipakai saat tombol/pencarian/filter berubah)
   function apply(reset) {
     if (reset) page = 1;
     var kw = q.value.trim().toLowerCase(),
         pic = fPic.value.toLowerCase(),
         tahun = fTahun.value;
-    filtered = rows.filter(function (r) {
+    // Semua = New dan Lanjut (bukan Take Out); Take Out = status project T
+    var inTab = rows.filter(function (r) { return status === 'T' ? r.dataset.status === 'T' : r.dataset.status !== 'T'; });
+    filtered = inTab.filter(function (r) {
       return (!kw || r.dataset.search.indexOf(kw) > -1)
           && (!pic || r.dataset.pic.toLowerCase() === pic)
           && (!tahun || r.dataset.tahun === tahun);
@@ -414,22 +447,39 @@ document.addEventListener('DOMContentLoaded', function () {
       if (i >= start && i < end) r.style.display = '';
     });
 
+    document.getElementById('dm-title').textContent = TAB[status][0];
+
     var url = new URL(location.href);
-    if (page > 1) url.searchParams.set('page', page); else url.searchParams.delete('page');
+    [['page', page > 1 ? page : ''], ['q', q.value.trim()], ['pic', fPic.value], ['tahun', fTahun.value], ['status', status]].forEach(function (p) {
+      if (p[1]) url.searchParams.set(p[0], p[1]); else url.searchParams.delete(p[0]);
+    });
     history.replaceState(null, '', url);
 
-    document.getElementById('dm-shown').textContent = filtered.length + ' dari ' + rows.length + ' data';
+    document.getElementById('dm-shown').textContent = filtered.length + ' dari ' + inTab.length + ' data';
     elInfo.textContent = filtered.length
       ? 'Menampilkan ' + (start + 1) + '\u2013' + Math.min(end, filtered.length) + ' dari ' + filtered.length
       : '';
+    document.getElementById('dm-empty').textContent = inTab.length ? 'Tidak ada data yang sesuai dengan pencarian/filter.' : 'Belum ada data.';
     document.getElementById('dm-empty').style.display = filtered.length ? 'none' : 'block';
     renderPager(totalPages);
     syncSize();
   }
+
+  // Titipkan kondisi saat ini sebelum halaman dimuat ulang (dipanggil setelah simpan)
+  function saveState() {
+    try {
+      sessionStorage.setItem('dm-state', JSON.stringify({
+        status: status, q: q.value.trim(), pic: fPic.value, tahun: fTahun.value, page: page,
+        y: window.pageYOffset, top: wrap.scrollTop, left: wrap.scrollLeft
+      }));
+    } catch (e) {}
+  }
+
   var timer;
   q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { apply(true); }, 150); });
   fPic.addEventListener('change', function () { apply(true); });
   fTahun.addEventListener('change', function () { apply(true); });
+  fStatus.addEventListener('change', function () { status = fStatus.value; apply(true); });
 
   elPager.addEventListener('click', function (e) {
     var a = e.target.closest('a[data-page]');
@@ -592,12 +642,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // ===== Modal Edit Data Master (tombol pensil) =====
   var EDIT_URL = document.getElementById('dm-urls').dataset.edit;
-  var DOK_KEYS = ['formFmb', 'prosedur', 'package', 'uat', 'toDok', 'production', 'dummy', 'userManual'];
   var BLN_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   var em = document.getElementById('dm-edit'), eMsg = document.getElementById('de-msg'),
       eSave = document.getElementById('de-save'), eNo = null, eLastFocus = null, eStatusAwal = '';
   var F = {};
-  ['desk', 'pic', 'jenis', 'prio', 'sr', 'app', 'status', 'mulai', 'selesai', 'kap', 'note'].forEach(function (k) {
+  ['desk', 'pic', 'jenis', 'prio', 'sr', 'app', 'status', 'sproj', 'mulai', 'selesai', 'kap', 'note'].forEach(function (k) {
     F[k] = document.getElementById('de-' + k);
   });
   var eDok = Array.prototype.slice.call(em.querySelectorAll('.de-dok'));
@@ -630,6 +679,11 @@ document.addEventListener('DOMContentLoaded', function () {
     F.sr.value = d.noSr || '';
     setSelect(F.app, d.approvalIt);
     setSelect(F.status, d.statusSr);
+    setSelect(F.sproj, d.statusDevKode);
+    // Project yang sudah Take Out: status project dikunci
+    var terkunci = d.statusDevKode === 'T';
+    F.sproj.disabled = terkunci;
+    document.getElementById('de-sproj-lock').style.display = terkunci ? 'block' : 'none';
     eStatusAwal = F.status.value;
     F.mulai.value = d.jadwalMulai || '';
     F.selesai.value = d.jadwalSelesai || '';
@@ -660,6 +714,7 @@ document.addEventListener('DOMContentLoaded', function () {
       no: eNo, deskripsi: F.desk.value, pic: F.pic.value, jenisProject: F.jenis.value,
       prioritas: F.prio.value, noSr: F.sr.value, approvalIt: F.app.value,
       statusSr: F.status.value, statusSrUbah: F.status.value !== eStatusAwal,
+      statusProject: F.sproj.value,
       jadwalMulai: F.mulai.value, jadwalSelesai: F.selesai.value,
       kapasitas: F.kap.value, noted: F.note.value, dok: dok, bulan: bulan
     };
@@ -674,7 +729,8 @@ document.addEventListener('DOMContentLoaded', function () {
     }).then(function (res) {
       if (res.status === 'success') {
         eMsgShow(res.message || 'Data tersimpan.', 'ok');
-        setTimeout(function () { location.reload(); }, 600);   // tabel dirender server, muat ulang (halaman ?page= tetap)
+        saveState();   // tombol, pencarian, filter, halaman, dan scroll dititipkan lalu dipulihkan setelah muat ulang
+        setTimeout(function () { location.reload(); }, 600);   // tabel dirender server, jadi harus dimuat ulang
       } else {
         eMsgShow(res.message || 'Simpan gagal.', 'err');
         eSave.disabled = false;
@@ -717,7 +773,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var blob = new Blob(['\ufeff' + out.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'workplan-admin.csv';
+    a.download = TAB[status][1] + '.csv';
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -750,7 +806,7 @@ document.addEventListener('DOMContentLoaded', function () {
     for (i = 0; i < cols; i++) widths.push(8);
 
     var wb = new ExcelJS.Workbook();
-    var ws = wb.addWorksheet('Workplan', { views: [{ state: 'frozen', xSplit: 2, ySplit: hRows }] });
+    var ws = wb.addWorksheet(TAB[status][2], { views: [{ state: 'frozen', xSplit: 2, ySplit: hRows }] });
     var thin = { style: 'thin', color: { argb: 'FFBFBFBF' } };
     var border = { top: thin, left: thin, bottom: thin, right: thin };
 
@@ -768,7 +824,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     for (i = 1; i <= hRows; i++) ws.getRow(i).height = 24;
 
-    // Isi: hanya baris yang tampil (hasil filter)
+    // Isi: hanya baris yang tampil (hasil tombol + pencarian + filter)
     var n = 0;
     rows.forEach(function (tr) {
       if (tr.style.display === 'none') return;
@@ -797,11 +853,12 @@ document.addEventListener('DOMContentLoaded', function () {
     ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 
     var d = new Date(), stamp = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    var fileName = TAB[status][1];
     wb.xlsx.writeBuffer().then(function (buf) {
       var blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'workplan-admin-' + stamp + '.xlsx';
+      a.download = fileName + '-' + stamp + '.xlsx';
       a.click();
       URL.revokeObjectURL(a.href);
     });
@@ -828,7 +885,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // Scrollbar horizontal yang selalu terlihat di bawah layar, disinkronkan dengan tabel
-  var wrap = document.getElementById('dm-wrap'), bar = document.getElementById('dm-hbar'),
+  var bar = document.getElementById('dm-hbar'),
       barIn = document.getElementById('dm-hbar-in'), lock = false;
   function syncSize() {
     syncStickyMetrics();
@@ -842,6 +899,15 @@ document.addEventListener('DOMContentLoaded', function () {
   window.addEventListener('resize', syncSize);
 
   apply();
+
+  // Pulihkan posisi scroll setelah simpan
+  if (st) {
+    requestAnimationFrame(function () {
+      wrap.scrollTop = Number(st.top) || 0;
+      wrap.scrollLeft = Number(st.left) || 0;
+      window.scrollTo(0, Number(st.y) || 0);
+    });
+  }
 });
 </script>
 {% endblock content %}
