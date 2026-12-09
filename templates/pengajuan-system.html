@@ -74,22 +74,22 @@
       <div class="ps-tabs" role="group" aria-label="Pilih tabel pengajuan">
         <button type="button" class="submission-view-choice active" id="show-drafts"
                 aria-controls="draft-panel" aria-pressed="true">
-          <span><i class="fas fa-file-alt mr-2" aria-hidden="true"></i>Tabel Draft</span>
+          <span><i class="fas fa-file-alt mr-2" aria-hidden="true"></i>Draft Pengajuan</span>
           <span class="badge badge-light">{{ listDraft|length }}</span>
         </button>
         <button type="button" class="submission-view-choice" id="show-monitoring"
                 aria-controls="monitoring-panel" aria-pressed="false">
-          <span><i class="fas fa-clipboard-check mr-2" aria-hidden="true"></i>Monitoring Status Pengajuan</span>
+          <span><i class="fas fa-clipboard-check mr-2" aria-hidden="true"></i>Monitoring Pengajuan</span>
           <span class="badge badge-light">{{ listMonitoring|length }}</span>
         </button>
       </div>
 
       <div class="alert ps-notice">
-        Simpan pengajuan yang belum siap sebagai Draft. Pengajuan yang sudah dikirim dapat dipantau melalui pilihan Monitoring Status Pengajuan.
+        Simpan pengajuan yang belum siap sebagai Draft. Pengajuan yang sudah dikirim dapat dipantau melalui pilihan Monitoring Pengajuan.
       </div>
 
       <div id="draft-panel" aria-labelledby="show-drafts">
-        <h3 class="ps-section-title">Tabel Draft</h3>
+        <h3 class="ps-section-title">Draft Pengajuan</h3>
         <div class="table-responsive">
           <table class="ps-table">
             <thead>
@@ -111,7 +111,24 @@
       </div>
 
       <div id="monitoring-panel" aria-labelledby="show-monitoring" hidden>
-        <h3 class="ps-section-title">Monitoring Status Pengajuan</h3>
+        <h3 class="ps-section-title">Monitoring Pengajuan</h3>
+        <div class="form-row mb-3">
+          <div class="form-group col-md-5 mb-md-0">
+            <label class="sr-only" for="monitoring-search">Cari Nama Pengajuan</label>
+            <input type="search" class="form-control" id="monitoring-search"
+                   placeholder="Cari Nama Pengajuan..." aria-label="Filter Nama Pengajuan">
+          </div>
+          <div class="form-group col-md-3 mb-0">
+            <label class="sr-only" for="monitoring-year-filter">Filter Tahun SR</label>
+            <select class="form-control" id="monitoring-year-filter" aria-label="Filter Tahun SR">
+              <option value="">Semua Tahun SR</option>
+              <option value="2026">2026</option>
+              <option value="2027">2027</option>
+              <option value="2028">2028</option>
+              <option value="2029">2029</option>
+            </select>
+          </div>
+        </div>
         <div class="table-responsive">
           <table class="ps-table">
             <thead>
@@ -119,6 +136,7 @@
                 <th style="width: 55px;" class="text-center">No</th>
                 <th style="width: 250px;">Nomor Faktur</th>
                 <th>Nama Pengajuan</th>
+                <th style="width: 100px;">Tahun SR</th>
                 <th>Deskripsi</th>
                 <th>Nama Pengusul</th>
                 <th style="width: 140px;">Status</th>
@@ -255,7 +273,7 @@
           <i class="fas fa-save mr-1"></i>Simpan Draft
         </button>
         <button type="button" class="btn btn-primary" id="kirim-pengajuan">
-          <i class="fas fa-paper-plane mr-1"></i>Validasi &amp; Kirim
+          <i class="fas fa-paper-plane mr-1"></i>Kirim
         </button>
       </div>
     </form>
@@ -363,7 +381,7 @@
 
       if (missing.length) {
         status.className = 'alert alert-danger mt-3';
-        status.textContent = 'Unggah dokumen berikut sebelum Validasi & Kirim: ' + missing.join(', ') + '.';
+        status.textContent = 'Unggah dokumen berikut sebelum mengirim: ' + missing.join(', ') + '.';
         return false;
       }
       return true;
@@ -425,7 +443,18 @@
     function renderMonitoring() {
       const body = document.getElementById('monitoring-table-body');
       body.replaceChildren();
-      document.getElementById('monitoring-empty').hidden = monitoring.length > 0;
+      const search = document.getElementById('monitoring-search').value.trim().toLocaleLowerCase();
+      const year = document.getElementById('monitoring-year-filter').value;
+      const visibleMonitoring = monitoring.filter(function (item) {
+        const matchesName = !search || String(item.namaSystem || '').toLocaleLowerCase().includes(search);
+        const matchesYear = !year || String(item.yearDev || '') === year;
+        return matchesName && matchesYear;
+      });
+      const emptyMessage = document.getElementById('monitoring-empty');
+      emptyMessage.hidden = visibleMonitoring.length > 0;
+      emptyMessage.textContent = monitoring.length
+        ? 'Tidak ada pengajuan yang cocok dengan filter.'
+        : 'Belum ada pengajuan yang sudah dikirim.';
       const labels = {
         APPROVED: 'Approved',
         REVISI: 'Perlu Revisi',
@@ -441,11 +470,12 @@
         REJECTED: 'badge-danger'
       };
 
-      monitoring.forEach(function (item, index) {
+      visibleMonitoring.forEach(function (item, index) {
         const row = document.createElement('tr');
         appendCell(row, String(index + 1), 'text-center');
         appendCell(row, item.noFaktur, 'text-nowrap');
         appendCell(row, item.namaSystem);
+        appendCell(row, item.yearDev == null ? '-' : String(item.yearDev), 'text-center');
         appendCell(row, item.deskripsi);
         appendCell(row, item.namaPengusul);
 
@@ -520,7 +550,7 @@
         : '<i class="fas fa-save mr-1"></i>Simpan Draft';
       document.getElementById('kirim-pengajuan').innerHTML = isRevisi
         ? '<i class="fas fa-paper-plane mr-1"></i>Kirim Revisi'
-        : '<i class="fas fa-paper-plane mr-1"></i>Validasi &amp; Kirim';
+        : '<i class="fas fa-paper-plane mr-1"></i>Kirim';
     }
 
     function openModal(draft) {
@@ -774,6 +804,8 @@
     document.getElementById('open-add-pengajuan').addEventListener('click', function () { openModal(null); });
     draftViewButton.addEventListener('click', function () { showSubmissionView('drafts', true); });
     monitoringViewButton.addEventListener('click', function () { showSubmissionView('monitoring', true); });
+    document.getElementById('monitoring-search').addEventListener('input', renderMonitoring);
+    document.getElementById('monitoring-year-filter').addEventListener('change', renderMonitoring);
     document.getElementById('simpan-draft').addEventListener('click', function () {
       clearSupportingDocumentValidation();
       saveDraft();
