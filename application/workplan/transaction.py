@@ -48,6 +48,26 @@ def _tahun(v):
     return s[:-2] if s.endswith('.0') else s
 
 
+# Status Project disimpan sebagai N / L / T, ditampilkan sebagai New / Lanjut / Take Out
+STATUS_PROJECT = {
+    'N': ('New', 'new'),
+    'L': ('Lanjut', 'lanjut'),
+    'T': ('Take Out', 'out'),
+}
+STATUS_PROJECT_ALIAS = {'NEW': 'N', 'LANJUT': 'L', 'TAKE OUT': 'T', 'TAKEOUT': 'T'}
+
+
+def _status_project(v):
+    """Return (kode, label, kelas css). Nilai lama di database yang tidak dikenal ditampilkan apa adanya."""
+    s = str(v).strip() if v is not None else ''
+    kode = s.upper()
+    kode = STATUS_PROJECT_ALIAS.get(kode, kode)
+    if kode in STATUS_PROJECT:
+        label, css = STATUS_PROJECT[kode]
+        return kode, label, css
+    return s, s, ''   # nilai lama yang tidak dikenal dipertahankan apa adanya (termasuk huruf besar/kecilnya)
+
+
 def getDataMaster(costCenter=None):
     if costCenter is not None:
         costCenter = str(costCenter).strip()
@@ -70,6 +90,9 @@ def getDataMaster(costCenter=None):
             x[k] = _int(x[k])
         x['totalRealisasi'] = sum(x[b] for b in BULAN_KEYS)
         x['tahun'] = _tahun(x['tahun'])
+
+        # Status Project: statusDev berisi label, statusDevKode berisi N/L/T
+        x['statusDevKode'], x['statusDev'], x['statusDevClass'] = _status_project(x['statusDev'])
 
         # Approval IT: nilai di database T/F, tampilan Done/Belum (approvalIt tetap kode T/F untuk form edit)
         x['approvalIt'] = _approval_it(x['approvalIt'])
@@ -147,11 +170,13 @@ def SimpanDataMaster(form, idUser):
     app_it, bad5 = teks('approvalIt', 50)
     status_sr, bad6 = teks('statusSr', 50)
     noted, bad7 = teks('noted', 2000)
+    status_project, bad8 = teks('statusProject', 50)
     if not deskripsi:
         return {'status': 'error', 'message': 'Deskripsi aplikasi wajib diisi.', 'title': 'Gagal'}
-    if any((bad1, bad2, bad3, bad4, bad5, bad6, bad7)):
+    if any((bad1, bad2, bad3, bad4, bad5, bad6, bad7, bad8)):
         return {'status': 'error', 'message': 'Ada isian yang terlalu panjang.', 'title': 'Gagal'}
     app_it = _approval_it(app_it)   # simpan sebagai T / F
+    status_project = _status_project(status_project)[0]   # simpan sebagai N / L / T
 
     def angka(v, label):
         v = str(v if v is not None else '').strip()
@@ -200,6 +225,7 @@ def SimpanDataMaster(form, idUser):
         'no': no, 'deskripsi': deskripsi, 'pic': pic or None, 'jenisProject': jenis or None,
         'prioritas': prioritas, 'noSr': no_sr or None, 'approvalIt': app_it or None,
         'statusSr': status_sr or None, 'statusSrUbah': bool(form.get('statusSrUbah')),
+        'statusProject': status_project or None,
         'mulai': (mulai + '-01') if mulai else None,
         'selesai': (selesai + '-01') if selesai else None,
         'kapasitas': kapasitas, 'noted': noted or None, 'bulan': bulan, 'dok': dok,
@@ -226,13 +252,8 @@ def _status_dev(x):
     return 'Progres' if x['mulai'] or x['realisasi'] > 0 else 'Belum Mulai'
 
 
-def getDashboardSummary(costCenter=None):
-    # costCenter None = semua data (Admin/FIS); '' = user tanpa cost center, tidak ada data
-    if costCenter is not None:
-        costCenter = str(costCenter).strip()
-        if not costCenter:
-            return []
-    data = getDashboardSummary_model(costCenter)
+def getDashboardSummary():
+    data = getDashboardSummary_model()
     if not data.get('status'):
         Log.error("getDashboardSummary: " + str(data.get('msg') or data.get('message')))
         return []

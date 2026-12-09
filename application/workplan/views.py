@@ -2,9 +2,21 @@ from flask import redirect, render_template, request, Blueprint, session, jsonif
 from common.decorators import login_required, role_required
 from . import transaction
 from application.master_kategori import transaction as master_kategori_trx
-from application.auth import transaction as auth_trx
+from application.auth import transaction as auth_transaction
 
 workplan_bp = Blueprint("workplan", __name__)
+
+
+# ===== Aturan akses data Workplan Admin =====
+# Role Admin/Administrator dan FIS (dicek ke database lewat isAdminUser): melihat semua cost center dan data Take Out.
+# Role lain hanya melihat data cost center miliknya, tanpa Take Out.
+def _is_admin():
+    return auth_transaction.isAdminUser(session.get('nik_portal'))
+
+
+def _cost_center_filter():
+    """None = semua cost center (Admin/FIS); selain itu cost center user login ('' = tidak ada data)."""
+    return auth_transaction.dataCostCenter()
 
 
 @workplan_bp.route('/data-master/')
@@ -18,10 +30,16 @@ def dataMasterLama():
 @login_required
 @role_required
 def workplanAdmin():
-    cost_center = auth_trx.dataCostCenter()
+    cost_center = _cost_center_filter()
+    bisa_take_out = _is_admin()
+    data = transaction.getDataMaster(cost_center)
+    if not bisa_take_out:
+        # Take Out hanya boleh dilihat admin
+        data = [d for d in data if d['statusDevKode'] != 'T']
     context = {
         'submenu': 'workplan_admin',
-        'listData': transaction.getDataMaster(cost_center),
+        'listData': data,
+        'bisaTakeOut': bisa_take_out,
         'listPic': master_kategori_trx.getPicFis(),
         'progress': transaction.getProgressBulanan(cost_center),
     }
@@ -49,14 +67,14 @@ def simpanDataMasterAdmin():
 @role_required
 def dashboardSummary():
     return render_template('dashboard-summary.html', submenu='dash_sum',
-                           listData=transaction.getDashboardSummary(auth_trx.dataCostCenter()))
+                           listData=transaction.getDashboardSummary())
 
 
 # Menu "Workplan" di fis_ms_page mengarah ke /workplan/; isinya halaman Data Master.
 @workplan_bp.route('/monitoring-dan-progres/')
 @login_required
 def dataMaster():
-    cost_center = auth_trx.dataCostCenter()
+    cost_center = session.get('cost_center')
     context = {
         'listData': transaction.getDataMaster(cost_center),
         'listPic':  master_kategori_trx.getPicFis(),
