@@ -1,0 +1,436 @@
+{% extends "index.html" %}
+{% block content %}
+<style>
+  .sa { --line: #dce3ec; --muted: #64748b; --ink: #123052; --soft: #eef2f7; color: var(--ink); }
+  .sa-layout { display: block; }
+  .sa-panel, .sa-filter-panel { background: #fff; border: 1px solid var(--line); border-radius: 9px; }
+  .sa-filter-panel { padding: .8rem 1rem; margin-bottom: 1rem; }
+  .sa-filter-toolbar, .sa-filter-meta { display: flex; align-items: center; gap: .75rem; }
+  .sa-filter-toolbar { justify-content: space-between; margin-bottom: .8rem; }
+  .sa-filter-meta { flex-wrap: wrap; }
+  .sa-db-status { display: flex; align-items: center; gap: .5rem; padding: .35rem .55rem;
+                  border: 1px solid var(--line); border-radius: 7px; background: #f8fafc; font-size: .78rem; }
+  .sa-db-status strong { color: #155e75; }
+  .sa-db-status.error strong { color: #b42318; }
+  .sa-filter-title { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin: .2rem 0 .75rem;
+                     color: #b42318; font-size: .82rem; font-weight: 700; text-transform: uppercase; }
+  .sa-filter-toolbar .sa-filter-title { margin: 0; }
+  .sa-reset { border: 0; padding: 0; background: none; color: #b42318; font-size: .78rem; text-decoration: underline; }
+  .sa-filters-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .75rem; }
+  .sa-filter { min-width: 0; }
+  .sa-filter label { display: block; margin-bottom: .3rem; color: #475569; font-size: .78rem; }
+  .sa-filter .form-control { height: 38px; padding: .4rem .55rem; border-color: var(--line); font-size: .82rem; }
+  .sa-count { margin: 0; padding: 0; color: #b42318; font-size: .78rem; }
+  .sa-main { min-width: 0; overflow: hidden; }
+  .sa-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .75rem 1rem;
+             border-bottom: 1px solid var(--line); background: #f8fafc; }
+  .sa-head h1 { margin: 0; color: #123052; font-size: 1rem; font-weight: 800; text-transform: uppercase; }
+  .sa-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .sa-actions .btn { padding: .4rem .7rem; font-size: .8rem; }
+  .sa-table-wrap { max-height: calc(100vh - 300px); overflow: auto; }
+  .sa-table { width: 100%; min-width: 1680px; margin: 0; border-collapse: separate; border-spacing: 0; table-layout: fixed;
+              font-size: .8rem; font-variant-numeric: tabular-nums; }
+  .sa-table th, .sa-table td { padding: .55rem .4rem; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: center; }
+  .sa-table th { position: sticky; z-index: 2; background: #e8edf4; color: #263b55; font-size: .72rem; font-weight: 700;
+                 line-height: 1.25; text-transform: uppercase; overflow-wrap: anywhere; }
+  .sa-table thead tr:first-child th { top: 0; height: 112px; }
+  .sa-table thead tr:nth-child(2) th { top: 112px; height: 36px; background: #f2f5f9; }
+  .sa-table th:first-child, .sa-table td:first-child { position: sticky; left: 0; z-index: 1; width: 250px; text-align: left; }
+  .sa-table th:first-child { z-index: 3; }
+  .sa-table td:first-child { background: #fff; }
+  .sa-table tbody tr:hover td { background: #f8fafc; }
+  .sa-table tbody tr:hover td:first-child { background: #f8fafc; }
+  .sa-table tbody td { color: #132d4b; }
+  .sa-table .sa-label { padding-left: .55rem; text-align: left; white-space: nowrap; }
+  .sa-table .sa-category td { background: #f3f6fa; color: #a32020; font-weight: 800; }
+  .sa-table .sa-category td:first-child { background: #f3f6fa; }
+  .sa-table .sa-section td { background: #f3f6fa; color: #a32020; font-weight: 800; text-align: left; }
+  .sa-table .sa-subtotal td { background: #f8fafc; color: #a32020; font-weight: 800; }
+  .sa-table .sa-subtotal td:first-child { background: #f8fafc; }
+  .sa-table .sa-total td { background: #e4eaf2; color: #0f2c4d; font-weight: 800; }
+  .sa-table .sa-total td:first-child { background: #e4eaf2; }
+  .sa-table .sa-good { color: #00804b; font-weight: 700; }
+  .sa-table .sa-low { color: #b45309; font-weight: 700; }
+  .sa-empty { padding: 1.5rem; color: var(--muted); text-align: center; font-size: .8rem; }
+  .sa-modal-table { width: 100%; font-size: .8rem; }
+  .sa-modal-table th, .sa-modal-table td { padding: .55rem; border: 1px solid var(--line); text-align: right; }
+  .sa-modal-table th:first-child, .sa-modal-table td:first-child { text-align: left; }
+  @media (max-width: 900px) {
+    .sa-filters-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (max-width: 767px) {
+    .sa-filter-toolbar { align-items: flex-start; flex-direction: column; gap: .5rem; }
+    .sa-filters-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+    .sa-table-wrap { max-height: 70vh; }
+  }
+  @media (max-width: 575px) {
+    .sa-filters-grid { grid-template-columns: 1fr; }
+    .sa-head { align-items: flex-start; flex-direction: column; }
+    .sa-filter-meta { align-items: flex-start; flex-direction: column; gap: .4rem; }
+  }
+</style>
+
+<div class="container-fluid pt-3 pb-4 sa">
+  <div class="sa-layout">
+    <aside class="sa-filter-panel" aria-label="Filter Summary All">
+      <div class="sa-filter-toolbar">
+        <div class="sa-filter-title">
+          <span><i class="fas fa-filter mr-1"></i>FILTER DATA</span>
+          <a class="sa-reset" href="{{ url_for('summary_all.summaryAll') }}">Reset Semua</a>
+        </div>
+        <div class="sa-filter-meta">
+          <div class="sa-db-status {{ 'error' if not result.status }}">
+            <span><i class="fas fa-database mr-1"></i>DATABASE STATUS</span>
+            {% if result.status %}
+            <strong><i class="fas fa-check-circle mr-1"></i>Terhubung ({{ result.record_count }} baris)</strong>
+            {% else %}
+            <strong><i class="fas fa-exclamation-circle mr-1"></i>Gagal dimuat</strong>
+            {% endif %}
+          </div>
+          <p class="sa-count" aria-live="polite">
+            {% if result.status %}
+            Menampilkan {{ result.filtered_count }} dari {{ result.record_count }} data
+            {% else %}
+            Data Summary All tidak tersedia
+            {% endif %}
+          </p>
+        </div>
+      </div>
+      <form id="summary-all-filters" method="get" action="{{ url_for('summary_all.summaryAll') }}">
+        <div class="sa-filters-grid">
+          <div class="sa-filter">
+            <label for="filter-year">Periode Tahun SR</label>
+            <select class="form-control" id="filter-year" name="year">
+              <option value="">Semua Periode Tahun</option>
+              {% for year in filterChoices.year %}
+              <option value="{{ year }}" {% if filters.year == year %}selected{% endif %}>{{ year }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="sa-filter">
+            <label for="filter-status-dev">Status Dev</label>
+            <select class="form-control" id="filter-status-dev" name="status_dev">
+              <option value="">Semua Status Dev</option>
+              {% for value in filterChoices.status_dev %}
+              <option value="{{ value }}" {% if filters.status_dev == value %}selected{% endif %}>{{ value }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="sa-filter">
+            <label for="filter-status-approval">Status Approval</label>
+            <select class="form-control" id="filter-status-approval" name="status_approval">
+              <option value="">Semua Status Approval</option>
+              {% for value, label in approvalChoices %}
+              <option value="{{ value }}" {% if filters.status_approval == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="sa-filter">
+            <label for="filter-category">Kategori</label>
+            <select class="form-control" id="filter-category" name="category">
+              <option value="">Semua Kategori</option>
+              {% for value in filterChoices.category %}
+              <option value="{{ value }}" {% if filters.category == value %}selected{% endif %}>{{ value }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="sa-filter">
+            <label for="filter-pic">User PIC (PIC FIS)</label>
+            <select class="form-control" id="filter-pic" name="pic">
+              <option value="">Semua PIC</option>
+              {% for value in picOptions %}
+              <option value="{{ value }}" {% if filters.pic == value %}selected{% endif %}>{{ value }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="sa-filter">
+            <label for="filter-application">Aplikasi/Sistem</label>
+            <select class="form-control" id="filter-application" name="application">
+              <option value="">Semua Aplikasi/Sistem</option>
+              {% for value in applications %}
+              <option value="{{ value }}" {% if filters.application == value %}selected{% endif %}>{{ value }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="sa-filter">
+            <label for="filter-department">Dept yang Mengajukan</label>
+            <select class="form-control" id="filter-department" name="department">
+              <option value="">Semua Departemen</option>
+              {% for value in departments %}
+              <option value="{{ value }}" {% if filters.department == value %}selected{% endif %}>{{ value }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </form>
+    </aside>
+
+    <main class="sa-panel sa-main">
+      <div class="sa-head">
+        <h1><i class="fas fa-list-ul mr-1 text-danger"></i>SUMMARY DEVELOPMENT TAHUN <span>{{ filters.year or 'ALL' }}</span></h1>
+        <div class="sa-actions">
+          <button type="button" class="btn btn-success" id="summary-export">
+            <i class="fas fa-file-excel mr-1"></i>Export Excel
+          </button>
+          <button type="button" class="btn btn-outline-danger" data-toggle="modal" data-target="#summary-recap">
+            <i class="fas fa-chart-pie mr-1"></i>Rekapitulasi Kategori &amp; Persentase Modul
+          </button>
+        </div>
+      </div>
+      {% if not result.status %}
+      <div class="alert alert-danger m-3" role="alert">{{ result.message }}</div>
+      {% endif %}
+      <div class="sa-table-wrap">
+        <table class="sa-table" id="summary-table">
+          <thead>
+            <tr>
+              <th rowspan="2">Aplikasi (Kategori)</th>
+              <th rowspan="2">Jumlah SR yang Diajukan</th>
+              <th rowspan="2">Target Jumlah Modul yang Diajukan</th>
+              <th rowspan="2">Jumlah SR yang Disetujui di-Develop Tahun {{ filters.year or 'ALL' }}</th>
+              <th rowspan="2">Persentase Jumlah SR Disetujui di-Develop Tahun {{ filters.year or 'ALL' }}</th>
+              <th rowspan="2">Jumlah Modul berdasarkan SR yang Disetujui</th>
+              <th colspan="13">Persentase Penyelesaian Aplikasi atas SR yang Sudah Disetujui</th>
+            </tr>
+            <tr>
+              {% for month in months %}<th>{{ month }}</th>{% endfor %}
+              <th>YTD {{ filters.year or 'ALL' }}</th>
+            </tr>
+          </thead>
+          <tbody id="summary-table-body"></tbody>
+        </table>
+        {% if result.status and result.filtered_count == 0 %}
+        <p class="sa-empty">Tidak ada data untuk filter yang dipilih.</p>
+        {% endif %}
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="modal fade" id="summary-recap" tabindex="-1" role="dialog" aria-labelledby="summary-recap-title" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="summary-recap-title">Rekapitulasi Kategori &amp; Persentase Modul</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <div class="table-responsive">
+          <table class="sa-modal-table">
+            <thead>
+              <tr><th>Aplikasi (Kategori)</th><th>Modul Disetujui</th><th>Modul Selesai YTD</th><th>Persentase</th></tr>
+            </thead>
+            <tbody id="summary-recap-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="summary-all-data">{{ result.rows|default([], true)|tojson }}</script>
+<script type="application/json" id="summary-recap-data">{{ result.recap|default([], true)|tojson }}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script>
+  (function () {
+    'use strict';
+    const rows = JSON.parse(document.getElementById('summary-all-data').textContent);
+    const recap = JSON.parse(document.getElementById('summary-recap-data').textContent);
+    const monthLabels = {{ months|tojson }};
+    const columnCount = 19;
+
+    function numberText(value) {
+      return Number(value || 0).toLocaleString('id-ID', {maximumFractionDigits: 2});
+    }
+
+    function percentageText(value) {
+      return Number(value || 0).toFixed(2) + '%';
+    }
+
+    function appendCell(row, value, className) {
+      const cell = document.createElement('td');
+      if (className) cell.className = className;
+      cell.textContent = value;
+      row.appendChild(cell);
+    }
+
+    function renderSummary() {
+      const body = document.getElementById('summary-table-body');
+      body.replaceChildren();
+      rows.forEach(function (item) {
+        const row = document.createElement('tr');
+        row.className = item.type === 'total' ? 'sa-total'
+          : item.type === 'subtotal' ? 'sa-subtotal'
+          : item.type === 'category' ? 'sa-category'
+          : item.type === 'section' ? 'sa-section' : '';
+        if (item.type === 'section') {
+          const section = document.createElement('td');
+          section.colSpan = columnCount;
+          section.textContent = item.label;
+          row.appendChild(section);
+        } else {
+          appendCell(row, item.label, 'sa-label');
+          appendCell(row, numberText(item.submitted_sr));
+          appendCell(row, numberText(item.target_modules));
+          appendCell(row, numberText(item.approved_sr));
+          appendCell(row, percentageText(item.approved_sr_percentage),
+            item.approved_sr_percentage >= 75 ? 'sa-good' : 'sa-low');
+          appendCell(row, numberText(item.approved_modules));
+          item.monthly_percentages.forEach(function (percentage) {
+            appendCell(row, percentageText(percentage));
+          });
+          appendCell(row, percentageText(item.ytd_percentage),
+            item.ytd_percentage >= 75 ? 'sa-good' : 'sa-low');
+        }
+        body.appendChild(row);
+      });
+    }
+
+    function renderRecap() {
+      const body = document.getElementById('summary-recap-body');
+      body.replaceChildren();
+      recap.forEach(function (item) {
+        const row = document.createElement('tr');
+        if (item.type === 'total') row.style.fontWeight = '700';
+        appendCell(row, item.label);
+        appendCell(row, numberText(item.approved_modules));
+        appendCell(row, numberText(item.completed_modules));
+        appendCell(row, percentageText(item.percentage));
+        body.appendChild(row);
+      });
+    }
+
+    function exportRows() {
+      const headers = [
+        'Aplikasi (Kategori)', 'Jumlah SR yang Diajukan', 'Target Jumlah Modul yang Diajukan',
+        'Jumlah SR yang Disetujui di-Develop Tahun {{ filters.year or "ALL" }}',
+        'Persentase Jumlah SR Disetujui di-Develop Tahun {{ filters.year or "ALL" }}',
+        'Jumlah Modul berdasarkan SR yang Disetujui'
+      ].concat(monthLabels).concat(['YTD']);
+      const values = rows.map(function (item) {
+        if (item.type === 'section') return [item.label].concat(Array(columnCount - 1).fill(''));
+        return [
+          item.label, item.submitted_sr, item.target_modules, item.approved_sr,
+          item.approved_sr_percentage / 100, item.approved_modules
+        ].concat(item.monthly_percentages.map(function (value) { return value / 100; }))
+          .concat([item.ytd_percentage / 100]);
+      });
+      return {headers: headers, values: values};
+    }
+
+    function csvCell(value) {
+      let text = String(value == null ? '' : value);
+      if (/^[=+@-]/.test(text)) text = "'" + text;
+      return '"' + text.replace(/"/g, '""') + '"';
+    }
+
+    function exportCsv() {
+      const data = exportRows();
+      const csvValues = data.values.map(function (row) {
+        return row.map(function (value, index) {
+          return typeof value === 'number' && (index === 4 || index >= 6)
+            ? percentageText(value * 100) : value;
+        });
+      });
+      const body = [data.headers].concat(csvValues).map(function (row) {
+        return row.map(csvCell).join(',');
+      }).join('\r\n');
+      const blob = new Blob(['\uFEFF' + body], {type: 'text/csv;charset=utf-8'});
+      const link = document.createElement('a');
+      const objectUrl = URL.createObjectURL(blob);
+      link.href = objectUrl;
+      link.download = 'summary-development-{{ filters.year or "all" }}.csv';
+      link.click();
+      URL.revokeObjectURL(objectUrl);
+    }
+
+    async function exportExcel() {
+      const data = exportRows();
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet('Summary All', {views: [{state: 'frozen', xSplit: 1, ySplit: 2}]});
+      const headers = data.headers;
+      const headerRow1 = [
+        headers[0], headers[1], headers[2], headers[3], headers[4], headers[5],
+        'Persentase Penyelesaian Aplikasi atas SR yang Sudah Disetujui'
+      ];
+      headerRow1.forEach(function (label, index) {
+        const cell = sheet.getCell(1, index + 1);
+        cell.value = label;
+        if (index < 6) sheet.mergeCells(1, index + 1, 2, index + 1);
+      });
+      sheet.mergeCells(1, 7, 1, columnCount);
+      monthLabels.concat(['YTD {{ filters.year or "ALL" }}']).forEach(function (label, index) {
+        sheet.getCell(2, index + 7).value = label;
+      });
+
+      const thin = {style: 'thin', color: {argb: 'FFDCE3EC'}};
+      const border = {top: thin, left: thin, bottom: thin, right: thin};
+      for (let rowIndex = 1; rowIndex <= 2; rowIndex++) {
+        for (let columnIndex = 1; columnIndex <= columnCount; columnIndex++) {
+          const cell = sheet.getCell(rowIndex, columnIndex);
+          cell.font = {bold: true, color: {argb: 'FF263B55'}, size: 9};
+          cell.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: rowIndex === 1 ? 'FFE8EDF4' : 'FFF2F5F9'}};
+          cell.alignment = {horizontal: 'center', vertical: 'middle', wrapText: true};
+          cell.border = border;
+        }
+      }
+
+      data.values.forEach(function (values, index) {
+        const rowIndex = index + 3;
+        const item = rows[index];
+        if (item.type === 'section') {
+          sheet.mergeCells(rowIndex, 1, rowIndex, columnCount);
+          const cell = sheet.getCell(rowIndex, 1);
+          cell.value = item.label;
+          cell.font = {bold: true, color: {argb: 'FFA32020'}};
+          cell.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FFF3F6FA'}};
+          cell.border = border;
+          return;
+        }
+        values.forEach(function (value, columnIndex) {
+          const cell = sheet.getCell(rowIndex, columnIndex + 1);
+          cell.value = value;
+          cell.border = border;
+          cell.alignment = {horizontal: columnIndex === 0 ? 'left' : 'center', vertical: 'middle'};
+          if (columnIndex === 4 || columnIndex >= 6) cell.numFmt = '0.00%';
+          if (item.type === 'total' || item.type === 'subtotal' || item.type === 'category') {
+            cell.font = {bold: true, color: {argb: item.type === 'total' ? 'FF0F2C4D' : 'FFA32020'}};
+            cell.fill = {type: 'pattern', pattern: 'solid',
+              fgColor: {argb: item.type === 'total' ? 'FFE4EAF2' : 'FFF8FAFC'}};
+          }
+        });
+      });
+      sheet.getColumn(1).width = 34;
+      for (let column = 2; column <= columnCount; column++) sheet.getColumn(column).width = column <= 6 ? 16 : 12;
+      sheet.pageSetup = {orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0};
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+      const link = document.createElement('a');
+      const objectUrl = URL.createObjectURL(blob);
+      link.href = objectUrl;
+      link.download = 'summary-development-{{ filters.year or "all" }}.xlsx';
+      link.click();
+      URL.revokeObjectURL(objectUrl);
+    }
+
+    document.getElementById('summary-all-filters').querySelectorAll('select').forEach(function (select) {
+      select.addEventListener('change', function () {
+        document.getElementById('summary-all-filters').submit();
+      });
+    });
+    document.getElementById('summary-export').addEventListener('click', function () {
+      if (!window.ExcelJS) {
+        window.alert('Library Excel tidak tersedia; ekspor dilakukan dalam format CSV.');
+        exportCsv();
+        return;
+      }
+      exportExcel().catch(function () {
+        window.alert('File Excel gagal dibuat. Silakan coba lagi.');
+      });
+    });
+
+    renderSummary();
+    renderRecap();
+  })();
+</script>
+{% endblock content %}
