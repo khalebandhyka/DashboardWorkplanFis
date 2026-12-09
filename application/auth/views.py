@@ -8,9 +8,10 @@ auth_bp = Blueprint("auth", __name__)
 @auth_bp.route("/")
 @login_required
 def main():
-    if 'nik_portal' in session:
-        return render_template('home.html')
-    return render_template('login.html')
+    # Halaman awal = Dashboard Workplan; home.html hanya untuk user tanpa akses dashboard (hindari 403)
+    if '/dashboard-summary/' in transaction.getMenuDet(session['nik_portal']):
+        return redirect(url_for('workplan.dashboardSummary'))
+    return render_template('home.html')
 
 
 @auth_bp.route('/login', methods=['POST', 'GET'])

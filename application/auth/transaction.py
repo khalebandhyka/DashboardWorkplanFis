@@ -106,7 +106,7 @@ def getMenu(idUser):
             if i[2] is not None and str(i[2]) in menu_dict and i[4] != 'det_role':
                 menu_dict[str(i[2])]["submenus"].append({
                     "code": i[4],
-                    "name": i[0],
+                    "name": 'Dashboard Workplan' if i[4] == 'dash_sum' else i[0],
                     "url":  i[1],
                     "icon": SUBMENU_ICON.get(i[4], "fa-circle")
                 })

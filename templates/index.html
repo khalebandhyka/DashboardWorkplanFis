@@ -33,6 +33,10 @@
     }
     @media (prefers-reduced-motion: reduce) { .alfa-loader-fill { animation: none; } }
 
+    /* Tanggal hari ini di navbar */
+    .nav-today { display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .85rem; border-radius: 999px;
+                 background: #f1f3f5; border: 1px solid #e3e6ea; font-size: .85rem; font-weight: 600; color: #343a40; white-space: nowrap; }
+    .nav-today i { color: #dc3545; }
     /* Judul pemisah menu: kecil dan pudar agar tidak bersaing dengan item menu */
     .nav-sidebar .nav-header { padding: 1.1rem .75rem .35rem; font-size: .7rem; font-weight: 600;
                                letter-spacing: .06em; text-transform: uppercase; }
@@ -135,6 +139,8 @@
         <a class="nav-link" data-widget="pushmenu" href="#" role="button" aria-label="Buka atau tutup menu"><i class="fas fa-bars"></i></a>
       </li>
     </ul>
+    <span class="nav-today ml-auto mr-2"><i class="far fa-calendar-alt" aria-hidden="true"></i><span id="nav-today"></span></span>
+    <script>document.getElementById('nav-today').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });</script>
   </nav>
 
   <!-- Main Sidebar Container -->

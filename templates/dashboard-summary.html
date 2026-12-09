@@ -3,17 +3,17 @@
 <style>
   .ds { --line: #e3e6ea; --muted: #6c757d; --ink: #212529; --soft: #eceef1; --rej: #dc3545; font-variant-numeric: tabular-nums; }
 
-  /* Judul + temuan + filter tahun */
-  .ds-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: .75rem 1.5rem; margin-bottom: 1rem; }
+  /* Judul + filter tahun */
+  .ds-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 1.5rem; margin-bottom: 1rem;
+              background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.25rem; }
+  .ds-hello { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+  .ds-hello img { flex: none; }
   .ds-title h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -.01em; margin: 0; }
-  .ds-finding { font-size: .95rem; color: #495057; margin: .2rem 0 0; }
-  .ds-finding b { color: var(--ink); }
-  .ds-finding .neg { color: var(--rej); font-weight: 600; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+  .ds-greet { font-size: .95rem; color: #495057; margin: .2rem 0 0; }
+  .ds-greet b { color: var(--ink); }
   .ds-tools { display: flex; align-items: center; gap: .5rem; max-width: 100%; }
-  .ds-seg { display: flex; background: var(--soft); border-radius: 8px; padding: 3px; overflow-x: auto; scrollbar-width: none; }
-  .ds-seg button { border: 0; background: none; height: 30px; padding: 0 .8rem; border-radius: 6px; font-size: .85rem; color: #495057; white-space: nowrap; }
-  .ds-seg button:hover { color: var(--ink); }
-  .ds-seg button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .ds-year-lbl { font-size: .875rem; font-weight: 400; color: #495057; margin: 0 .25rem 0 0; }
+  .ds-year { width: auto; min-width: 110px; height: 36px; border-radius: 8px; font-size: .875rem; }
   .ds-refresh { width: 36px; height: 36px; border-radius: 8px; background: var(--soft); border: 0; color: #495057; flex: none; }
   .ds-refresh:hover { color: var(--ink); background: #e2e5e9; }
 
@@ -57,7 +57,7 @@
   .ds-card-head h2 { font-size: .95rem; font-weight: 600; margin: 0; }
   .ds-card-head small { color: var(--muted); }
   .ds-chart { height: 300px; padding: .5rem; }
-  .ds-chart.sm { height: 260px; overflow-x: hidden; overflow-y: auto; }
+  .ds-chart.sm { height: 320px; overflow-x: hidden; overflow-y: auto; }
 
   /* Filter tambahan dari klik chart */
   .ds-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .5rem; font-size: .8rem; color: var(--muted); }
@@ -67,12 +67,6 @@
 
   .ds-bar { height: 8px; background: #e9ecef; border-radius: 999px; overflow: hidden; margin: .45rem 0 .35rem; }
   .ds-bar span { display: block; height: 100%; background: var(--c); border-radius: 999px; transition: width .4s; }
-
-  .ds-alert-list { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow: auto; }
-  .ds-alert-list li { padding: .55rem 1rem; border-bottom: 1px solid #f1f3f5; font-size: .82rem; }
-  .ds-alert-list li:last-child { border-bottom: 0; }
-  .ds-alert-list .t { font-weight: 600; }
-  .ds-alert-list .d { color: var(--muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .ds-rekap-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
   .ds-rekap-tools .nav-link { padding: .25rem .65rem; font-size: .8rem; }
@@ -85,22 +79,54 @@
   .ds-rekap .c { font-weight: 700; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 .45rem; }
 
   .ds-empty { color: var(--muted); font-size: .85rem; text-align: center; padding: 2rem 1rem; }
-  .ds-st { font-size: .72rem; font-weight: 600; padding: .1rem .45rem; border-radius: 4px; color: #fff; white-space: nowrap; }
-  #ds-modal .table { font-size: .82rem; }
-  #ds-modal .table td.desc { min-width: 260px; }
-  .ds-mini { width: 90px; }
+  /* Modal rincian SR */
+  #ds-modal .modal-content { border: 0; border-radius: 12px; overflow: hidden; }
+  #ds-modal .modal-header { align-items: center; padding: 1rem 1.5rem; border-bottom: 1px solid var(--line); }
+  #ds-modal .modal-body { padding: 0; }
+  .ds-m-title { font-size: 1.05rem; font-weight: 600; margin: 0; }
+  .ds-m-sub { font-size: .8rem; color: var(--muted); }
+  .ds-m-search { width: 240px; height: 32px; font-size: .85rem; border-radius: 6px; }
+  .ds-tbl { width: 100%; table-layout: fixed; font-size: .875rem; border-collapse: separate; border-spacing: 0; }
+  .ds-tbl th { position: sticky; top: 0; z-index: 1; background: #f8f9fa; padding: .6rem 1rem; border-bottom: 1px solid var(--line);
+               font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
+  .ds-tbl td { padding: .85rem 1rem; vertical-align: top; border-bottom: 1px solid #f1f3f5; line-height: 1.45; }
+  .ds-tbl td:first-child, .ds-tbl th:first-child { padding-left: 1.5rem; }
+  .ds-tbl td:last-child, .ds-tbl th:last-child { padding-right: 1.5rem; }
+  .ds-sr { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  .ds-sr.none { font-weight: 400; color: #adb5bd; }
+  .ds-sub { margin-top: .15rem; font-size: .78rem; color: var(--muted); }
+  .ds-desc { color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ds-note { margin-top: .35rem; font-size: .78rem; color: #495057; }
+  /* Baris yang deskripsinya terpotong: klik/Enter untuk membuka */
+  .ds-trunc { cursor: pointer; }
+  .ds-trunc:hover td { background: #fafbfc; }
+  .ds-trunc:focus { outline: 2px solid #86b7fe; outline-offset: -2px; }
+  .ds-chev { display: none; margin-top: .2rem; font-size: .65rem; color: var(--muted); transition: transform .15s; }
+  .ds-trunc .ds-chev { display: inline-block; }
+  .ds-trunc.open .ds-chev { transform: rotate(180deg); }
+  .ds-trunc.open .ds-desc { display: block; }
+  .ds-dot { display: flex; align-items: center; gap: .45rem; white-space: nowrap; }
+  .ds-dot::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+  .ds-dot + .ds-dot { margin-top: .2rem; font-size: .78rem; color: var(--muted); }
+  .ds-prog b { font-weight: 600; }
+  .ds-prog .ds-bar { height: 4px; margin: .35rem 0 .3rem; }
+  .ds-prog small { display: block; color: var(--muted); }
 </style>
 
 <div class="container-fluid pt-3 pb-4 ds">
 
   <div class="ds-title">
-    <div>
-      <h1>Dashboard Summary</h1>
-      <p class="ds-finding" id="ds-finding"></p>
-      <div class="ds-chips" id="ds-chips"></div>
+    <div class="ds-hello">
+      <img src="{{ url_for('static', filename='dist/img/Admin.png') }}" class="img-circle elevation-1" alt="" width="52" height="52">
+      <div>
+        <h1>Dashboard Workplan</h1>
+        <p class="ds-greet">Selamat datang, <b>{{ session.nama }}</b>{% if session.jabatan %} &middot; {{ session.jabatan }}{% endif %}</p>
+        <div class="ds-chips" id="ds-chips"></div>
+      </div>
     </div>
     <div class="ds-tools">
-      <div class="ds-seg" id="ds-year" role="group" aria-label="Periode tahun SR"></div>
+      <label for="ds-year" class="ds-year-lbl">Tahun</label>
+      <select class="form-control ds-year" id="ds-year"></select>
       <button type="button" class="ds-refresh" onclick="location.reload()" title="Muat ulang data" aria-label="Muat ulang data"><i class="fas fa-sync-alt"></i></button>
     </div>
   </div>
@@ -138,7 +164,7 @@
     </div>
     <div class="col-lg-4 mb-3">
       <div class="ds-card">
-        <div class="ds-card-head"><h2><i class="fas fa-chart-bar mr-1 text-primary"></i>Progres per Quarter</h2><small>% kumulatif terhadap target</small></div>
+        <div class="ds-card-head"><h2><i class="fas fa-chart-bar mr-1 text-primary"></i>Progres per YTD</h2><small>% kumulatif terhadap target</small></div>
         <div class="ds-chart" id="ch-quarter"></div>
       </div>
     </div>
@@ -150,22 +176,6 @@
     <div class="col-xl-3 col-md-6 mb-3"><div class="ds-card"><div class="ds-card-head"><h2>Distribusi Aplikasi/Sistem</h2></div><div class="ds-chart sm" id="ch-apl"></div></div></div>
     <div class="col-xl-3 col-md-6 mb-3"><div class="ds-card"><div class="ds-card-head"><h2>% Penyelesaian Aplikasi</h2></div><div class="ds-chart sm" id="ch-apl-pct"></div></div></div>
     <div class="col-xl-3 col-md-6 mb-3"><div class="ds-card"><div class="ds-card-head"><h2>Progres per PIC FIS</h2></div><div class="ds-chart sm" id="ch-pic"></div></div></div>
-  </div>
-
-  <!-- DOKUMEN & PERLU PERHATIAN -->
-  <div class="row">
-    <div class="col-lg-6 mb-3">
-      <div class="ds-card">
-        <div class="ds-card-head"><h2><i class="fas fa-file-alt mr-1 text-info"></i>Status Dokumen &amp; Prosedur</h2><small>SR disetujui · klik batang untuk SR yang belum lengkap</small></div>
-        <div class="ds-chart" id="ch-dok"></div>
-      </div>
-    </div>
-    <div class="col-lg-6 mb-3">
-      <div class="ds-card">
-        <div class="ds-card-head"><h2><i class="fas fa-exclamation-triangle mr-1 text-warning"></i>Perlu Perhatian</h2><button type="button" class="btn btn-link btn-sm p-0" id="ds-alert-all"></button></div>
-        <ul class="ds-alert-list" id="ds-alert"></ul>
-      </div>
-    </div>
   </div>
 
   <!-- REKAP JUMLAH -->
@@ -186,15 +196,20 @@
   <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title" id="ds-modal-title"></h5>
-        <div class="ml-auto">
-          <button type="button" class="btn btn-sm btn-success" id="ds-modal-csv"><i class="fas fa-file-csv mr-1"></i>Export CSV</button>
-          <button type="button" class="close ml-2" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
+        <div class="mr-3">
+          <h5 class="ds-m-title" id="ds-modal-title"></h5>
+          <span class="ds-m-sub" id="ds-modal-sub" aria-live="polite"></span>
+        </div>
+        <div class="ml-auto d-flex align-items-center">
+          <input type="search" class="form-control ds-m-search" id="ds-modal-q" placeholder="Cari SR, deskripsi, PIC" aria-label="Cari di daftar SR">
+          <button type="button" class="btn btn-sm btn-outline-success ml-2" id="ds-modal-csv"><i class="fas fa-file-csv mr-1"></i>Export CSV</button>
+          <button type="button" class="close ml-3" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
         </div>
       </div>
-      <div class="modal-body p-0">
-        <table class="table table-sm table-hover mb-0">
-          <thead class="thead-light"><tr><th>No. SR</th><th>Aplikasi/Sistem</th><th>Deskripsi</th><th>PIC FIS</th><th>Status</th><th>Status Dev</th><th class="text-center">Modul</th><th class="text-center">Realisasi</th><th>Progres</th></tr></thead>
+      <div class="modal-body">
+        <table class="ds-tbl">
+          <colgroup><col style="width:220px"><col><col style="width:150px"><col style="width:120px"><col style="width:150px"></colgroup>
+          <thead><tr><th>No. SR / Aplikasi</th><th>Deskripsi</th><th>PIC FIS</th><th>Status</th><th>Progres</th></tr></thead>
           <tbody id="ds-modal-body"></tbody>
         </table>
       </div>
@@ -207,7 +222,6 @@
 (function () {
   var DATA = {{ listData|tojson }};
   var BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  var DOK = ['FORM/FMB', 'Prosedur', 'Package', 'UAT', 'TO', 'Production', 'Dummy', 'User Manual'];
   var STATUS = {
     APPROVE: { label: 'Disetujui', color: '#28a745' },
     REVISI:  { label: 'Revisi', color: '#fd7e14' },
@@ -241,7 +255,6 @@
     rows.forEach(function (r) { var k = val(r, key); (m[k] = m[k] || []).push(r); });
     return m;
   }
-  function today() { return new Date().toISOString().slice(0, 10); }
 
   Highcharts.setOptions({
     lang: { thousandsSep: '.', decimalPoint: ',', months: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] },
@@ -254,17 +267,21 @@
   });
 
   // ===== Filter =====
-  // Filter utama hanya tahun; filter lain datang dari klik chart dan tampil sebagai label
+  // Filter utama hanya tahun; filter lain datang dari klik chart dan tampil sebagai label.
+  // Pilihan tahun diambil dari data, jadi tahun baru muncul sendiri begitu ada SR yang memakainya.
   var state = {};
   var years = Object.keys(groupBy(DATA, 'tahun')).sort(function (a, b) {
     var na = /^\d+$/.test(a), nb = /^\d+$/.test(b);
     return na && nb ? b.localeCompare(a) : na ? -1 : nb ? 1 : 0;
   });
   var yearBox = document.getElementById('ds-year');
-  yearBox.innerHTML = [''].concat(years).map(function (y) {
-    return '<button type="button" data-y="' + esc(y) + '">' + esc(y || 'Semua tahun') + '</button>';
+  yearBox.innerHTML = years.map(function (y) {
+    return '<option value="' + esc(y) + '">' + esc(y) + '</option>';
   }).join('');
-  yearBox.querySelectorAll('button').forEach(function (b) { b.onclick = function () { setFilter('tahun', b.dataset.y); }; });
+  // Default tahun berjalan; kalau belum ada SR tahun ini, pakai tahun terbaru yang ada
+  var thisYear = String(new Date().getFullYear());
+  if (years.length) state.tahun = years.indexOf(thisYear) >= 0 ? thisYear : years[0];
+  yearBox.onchange = function () { setFilter('tahun', yearBox.value); };
 
   function setFilter(key, v) {
     if (v) state[key] = v; else delete state[key];
@@ -281,7 +298,7 @@
   }
 
   function renderChips(rows) {
-    yearBox.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String((state.tahun || '') === b.dataset.y)); });
+    yearBox.value = state.tahun || '';
     var keys = Object.keys(state).filter(function (k) { return k !== 'tahun'; });
     var el = document.getElementById('ds-chips');
     if (!keys.length) { el.innerHTML = ''; return; }
@@ -340,17 +357,6 @@
     var devLabels = { 'DONE': 'Selesai', 'Progres': 'Progres', 'Belum Mulai': 'Belum mulai' };
     document.getElementById('ds-dev-n').textContent = fmt(ok.length, 0) + ' SR disetujui';
     renderGroup('ds-dev', devOrder, DEV_COLOR, devLabels, ok, 'statusDev', 'Development');
-
-    // Temuan utama di bawah judul (angka realisasi sudah ada di panel, jangan diulang)
-    var late = attention(rows).filter(function (a) { return !a.w; });
-    var pend = rows.filter(function (r) { return r.status === 'PENDING'; }).length;
-    var f = document.getElementById('ds-finding');
-    f.innerHTML = (late.length
-      ? '<button type="button" class="neg" id="ds-late">' + late.length + ' SR disetujui lewat jadwal</button> dan belum selesai.'
-      : 'Semua SR disetujui masih sesuai jadwal.') +
-      (pend ? ' <b>' + pend + '</b> pengajuan menunggu review.' : '');
-    var lb = document.getElementById('ds-late');
-    if (lb) lb.onclick = function () { openList('SR lewat jadwal', late.map(function (a) { return a.r; })); };
   }
 
   // ===== Chart =====
@@ -417,10 +423,10 @@
     draw(id, {
       chart: { type: 'pie' },
       tooltip: { pointFormat: '<b>{point.y} SR</b> ({point.percentage:.1f}%)' },
-      // Banyak irisan: label nama di luar donut (legend akan berhalaman); sedikit irisan: legend biasa
-      plotOptions: { pie: { innerSize: '55%', showInLegend: !top, dataLabels: top
-        ? { enabled: true, format: '{point.name}: {point.percentage:.0f}%', distance: 12, style: { fontSize: '10px', fontWeight: '500', textOutline: 'none' } }
-        : { enabled: true, format: '{point.percentage:.0f}%', distance: -18, style: { textOutline: 'none', color: '#fff', fontSize: '11px' }, filter: { property: 'percentage', operator: '>', value: 6 } } } },
+      // Nama di legend, % di dalam irisan: label di luar donut membuat donut menyusut di kartu sempit
+      legend: { itemStyle: { fontWeight: '500', fontSize: '10px' }, itemMarginTop: 2, symbolHeight: 8 },
+      plotOptions: { pie: { innerSize: '55%', showInLegend: true,
+        dataLabels: { enabled: true, format: '{point.percentage:.0f}%', distance: -18, style: { textOutline: 'none', color: '#fff', fontSize: '11px' }, filter: { property: 'percentage', operator: '>', value: 6 } } } },
       series: [{ name: FMAP[key].label, data: items, point: { events: { click: function () {
         if (this.rest) openList(FMAP[key].label + ': Lainnya', rows.filter(function (r) { return this.rest.indexOf(val(r, key)) >= 0; }, this));
         else toggleFilter(key, this.name);
@@ -447,49 +453,6 @@
     });
     // Tinggi menyesuaikan jumlah batang agar label tidak bertumpuk
     charts[id].setSize(null, Math.max(240, items.length * 26 + 60), false);
-  }
-
-  function renderDok(rows) {
-    var ok = rows.filter(isOk);
-    if (emptyChart('ch-dok', ok)) return;
-    var data = DOK.map(function (d, i) {
-      var n = ok.filter(function (r) { return r.dok[i]; }).length;
-      return { name: d, y: Math.round(pct(n, ok.length) * 10) / 10, n: n, idx: i };
-    });
-    draw('ch-dok', {
-      chart: { type: 'bar' },
-      xAxis: { type: 'category' },
-      yAxis: { title: { text: null }, labels: { format: '{value}%' }, min: 0, max: 100 },
-      legend: { enabled: false },
-      tooltip: { formatter: function () { return '<b>' + this.point.name + '</b><br>Lengkap: ' + this.point.n + ' dari ' + ok.length + ' SR (' + fmt(this.y) + '%)'; } },
-      series: [{ data: data, color: '#17a2b8', borderRadius: 3, dataLabels: { enabled: true, format: '{y}%' },
-        point: { events: { click: function () {
-          var i = this.idx;
-          openList(DOK[i] + ' belum lengkap', ok.filter(function (r) { return !r.dok[i]; }));
-        } } } }]
-    });
-  }
-
-  // ===== Perlu Perhatian =====
-  function attention(rows) {
-    var t = today();
-    return rows.filter(function (r) { return isOk(r) && r.statusDev !== 'DONE'; }).map(function (r) {
-      if (r.selesai && r.selesai < t) return { r: r, w: 0, why: 'Lewat jadwal (selesai ' + r.selesai + '), progres ' + fmt(pct(r.realisasi, r.target), 0) + '%' };
-      if (r.mulai && r.mulai <= t && !r.realisasi) return { r: r, w: 1, why: 'Sudah mulai ' + r.mulai + ', belum ada realisasi' };
-      return null;
-    }).filter(Boolean).sort(function (a, b) { return a.w - b.w || String(a.r.selesai || a.r.mulai).localeCompare(String(b.r.selesai || b.r.mulai)); });
-  }
-  function renderAttention(rows) {
-    var list = attention(rows);
-    var el = document.getElementById('ds-alert');
-    el.innerHTML = list.length ? list.slice(0, 7).map(function (a) {
-      return '<li><span class="t">' + esc(a.r.noSr || '(tanpa No. SR)') + '</span> · ' + esc(val(a.r, 'aplikasi')) + ' · ' + esc(val(a.r, 'pic')) +
-        '<span class="d" title="' + esc(a.r.deskripsi) + '">' + esc(a.r.deskripsi) + '</span>' +
-        '<span class="' + (a.w ? 'text-warning' : 'text-danger') + '"><i class="fas fa-' + (a.w ? 'hourglass-half' : 'clock') + ' mr-1"></i>' + esc(a.why) + '</span></li>';
-    }).join('') : '<li class="ds-empty"><i class="fas fa-check-circle text-success mr-1"></i>Tidak ada SR yang terlambat.</li>';
-    var all = document.getElementById('ds-alert-all');
-    all.textContent = list.length ? 'Lihat semua (' + list.length + ') →' : '';
-    all.onclick = function () { openList('SR Perlu Perhatian', list.map(function (a) { return a.r; })); };
   }
 
   // ===== Rekap =====
@@ -525,21 +488,63 @@
 
   // ===== Modal rincian =====
   var modalRows = [];
-  function statusBadge(s) { var x = STATUS[s] || { label: s, color: '#6c757d' }; return '<span class="ds-st" style="background:' + x.color + '">' + esc(x.label) + '</span>'; }
+  var DEV_LABEL = { 'DONE': 'Selesai', 'Progres': 'Progres', 'Belum Mulai': 'Belum mulai' };
+  function dot(label, c) { return '<span class="ds-dot" style="--c:' + c + '">' + esc(label) + '</span>'; }
+  var mBody = document.getElementById('ds-modal-body');
+  var mSub = document.getElementById('ds-modal-sub');
+  var mQ = document.getElementById('ds-modal-q');
+
   function openList(title, rows) {
     modalRows = rows || [];
-    document.getElementById('ds-modal-title').textContent = title + ' (' + modalRows.length + ' SR)';
-    document.getElementById('ds-modal-body').innerHTML = modalRows.length ? modalRows.map(function (r) {
+    // Status pengajuan hanya ditampilkan kalau daftarnya campuran; kalau seragam sudah tersirat di judul
+    var mixed = modalRows.some(function (r) { return r.status !== modalRows[0].status; });
+    document.getElementById('ds-modal-title').textContent = title;
+    mQ.value = '';
+    mSub.textContent = fmt(modalRows.length, 0) + ' SR';
+    mBody.innerHTML = modalRows.length ? modalRows.map(function (r) {
       var p = r.target > 0 ? Math.min(100, pct(r.realisasi, r.target)) : 0;
-      return '<tr><td class="text-nowrap">' + esc(r.noSr || '-') + '</td><td>' + esc(val(r, 'aplikasi')) + '</td><td class="desc">' + esc(r.deskripsi) +
-        (r.catatan && r.status !== 'APPROVE' ? '<div class="text-muted small"><i class="fas fa-comment-dots mr-1"></i>' + esc(r.catatan) + '</div>' : '') + '</td>' +
-        '<td>' + esc(val(r, 'pic')) + '</td><td>' + statusBadge(r.status) + '</td>' +
-        '<td>' + (r.statusDev ? '<span class="ds-st" style="background:' + DEV_COLOR[r.statusDev] + '">' + r.statusDev + '</span>' : '-') + '</td>' +
-        '<td class="text-center">' + fmt(r.target) + '</td><td class="text-center">' + fmt(r.realisasi) + '</td>' +
-        '<td><div class="ds-bar ds-mini" style="--c:' + (p >= 100 ? '#28a745' : '#007bff') + '"><span style="width:' + p + '%"></span></div><small>' + fmt(p, 0) + '%</small></td></tr>';
-    }).join('') : '<tr><td colspan="9" class="ds-empty">Tidak ada data.</td></tr>';
-    $('#ds-modal').modal('show');
+      var st = STATUS[r.status] || { label: r.status, color: '#6c757d' };
+      var find = [r.noSr, r.deskripsi, r.aplikasi, r.pic].join(' ').toLowerCase();
+      return '<tr data-q="' + esc(find) + '">' +
+        '<td><div class="ds-sr' + (r.noSr ? '' : ' none') + '">' + esc(r.noSr || 'Tanpa No. SR') + '</div><div class="ds-sub">' + esc(val(r, 'aplikasi')) + '</div></td>' +
+        '<td><div class="ds-desc">' + esc(r.deskripsi || '-') + '</div><i class="fas fa-chevron-down ds-chev" aria-hidden="true"></i>' +
+        (r.catatan && r.status !== 'APPROVE' ? '<div class="ds-note"><i class="fas fa-comment-dots mr-1 text-muted"></i>' + esc(r.catatan) + '</div>' : '') + '</td>' +
+        '<td>' + esc(val(r, 'pic')) + '</td>' +
+        '<td>' + (r.statusDev ? dot(DEV_LABEL[r.statusDev] || r.statusDev, DEV_COLOR[r.statusDev] || '#6c757d') : '') +
+          (mixed || !r.statusDev ? dot(st.label, st.color) : '') + '</td>' +
+        '<td class="ds-prog"><b>' + fmt(p, 0) + '%</b>' +
+        '<div class="ds-bar" style="--c:' + (p >= 100 ? '#28a745' : '#007bff') + '"><span style="width:' + p + '%"></span></div>' +
+        '<small>' + fmt(r.realisasi) + ' / ' + fmt(r.target) + ' modul</small></td></tr>';
+    }).join('') : '<tr><td colspan="5" class="ds-empty">Tidak ada data.</td></tr>';
+    $('#ds-modal').one('shown.bs.modal', function () {
+      // Hanya baris yang deskripsinya benar-benar terpotong yang bisa dibuka (ukuran baru ada setelah modal tampil)
+      mBody.querySelectorAll('.ds-desc').forEach(function (d) {
+        if (d.scrollHeight <= d.clientHeight + 1) return;
+        var tr = d.closest('tr');
+        tr.classList.add('ds-trunc');
+        tr.tabIndex = 0;
+        tr.setAttribute('aria-expanded', 'false');
+      });
+      mQ.focus();
+    }).modal('show');
   }
+  function toggleRow(tr) {
+    if (!tr || !tr.classList.contains('ds-trunc') || window.getSelection().toString()) return;
+    tr.setAttribute('aria-expanded', String(tr.classList.toggle('open')));
+  }
+  mBody.addEventListener('click', function (e) { toggleRow(e.target.closest('tr')); });
+  mBody.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.tagName === 'TR') { e.preventDefault(); toggleRow(e.target); }
+  });
+  mQ.addEventListener('input', function () {
+    var q = mQ.value.trim().toLowerCase(), n = 0;
+    mBody.querySelectorAll('tr[data-q]').forEach(function (tr) {
+      var hit = !q || tr.dataset.q.indexOf(q) >= 0;
+      tr.hidden = !hit;
+      if (hit) n++;
+    });
+    mSub.textContent = q ? fmt(n, 0) + ' dari ' + fmt(modalRows.length, 0) + ' SR' : fmt(modalRows.length, 0) + ' SR';
+  });
   function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/\s+/g, ' ').replace(/"/g, '""').trim() + '"'; }
   document.getElementById('ds-modal-csv').onclick = function () {
     var head = ['No. SR', 'Aplikasi/Sistem', 'Kategori', 'Deskripsi', 'PIC FIS', 'Dept', 'Jenis Project', 'Tahun', 'Status', 'Status Dev', 'Jadwal Mulai', 'Jadwal Selesai', 'Target Modul', 'Realisasi'].concat(BULAN);
@@ -563,8 +568,6 @@
     pie('ch-apl', 'aplikasi', rows, 8);
     progressBar('ch-apl-pct', 'aplikasi', rows);
     progressBar('ch-pic', 'pic', rows);
-    renderDok(rows);
-    renderAttention(rows);
     renderRekap(rows);
   }
   render();

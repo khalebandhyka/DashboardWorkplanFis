@@ -1,17 +1,22 @@
 <nav class="mt-2">
     <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
-        <!-- Home selalu tampil -->
+        {# Dashboard Workplan berdiri sendiri di atas, tanpa judul grup #}
+        {% for m in menus %}{% for sm in m.submenus if sm.code == 'dash_sum' %}
         <li class="nav-item">
-          <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
-            <i class="nav-icon fas fa-home"></i>
-            <p>Home</p>
+          <a href="{{ sm.url }}" class="nav-link {% if submenu == sm.code or request.path == sm.url %}active{% endif %}">
+            <i class="nav-icon fas {{ sm.icon }}"></i>
+            <p>{{ sm.name }}</p>
           </a>
         </li>
+        {% endfor %}{% endfor %}
 
         {# Seluruh menu dinamis dari database sesuai hak akses role user #}
         {% for m in menus %}
-        <li class="nav-header">{{ m.name }}</li>
-        {% for sm in m.submenus %}
+        {% set subs = m.submenus|rejectattr('code', 'equalto', 'dash_sum')|list %}
+        {% if subs %}
+        <li class="nav-header">{{ 'Summary' if m.name|upper == 'DASHBOARD' else m.name }}</li>
+        {% endif %}
+        {% for sm in subs %}
         <li class="nav-item">
           <a href="{{ sm.url }}" class="nav-link {% if submenu == sm.code or request.path == sm.url %}active{% endif %}">
             <i class="nav-icon fas {{ sm.icon }}"></i>
