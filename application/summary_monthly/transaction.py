@@ -92,7 +92,7 @@ def getSummaryMonthly(costCenter=None):
     keys = (
         'no', 'namaAplikasi', 'deskripsi', 'kategoriGrup', 'jenisAplikasi', 'pic', 'jenisProject',
         'noSr', 'approvalIt', 'statusSr', 'keterangan', 'jadwal', 'statusDev', 'target'
-    ) + DOK_KEYS + BULAN_KEYS + ('tahun',)
+    ) + DOK_KEYS + BULAN_KEYS + ('tahun', 'prioritas')
 
     hasil = []
     for row in data['data']:

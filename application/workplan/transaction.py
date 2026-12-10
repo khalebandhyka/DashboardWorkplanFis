@@ -241,7 +241,7 @@ def _num(v):
 
 DASH_KEYS = ('status', 'noSr', 'deskripsi', 'aplikasi', 'namaAplikasi', 'kategori', 'pic', 'jenis', 'dept',
              'tahun', 'mulai', 'selesai', 'target') + BULAN_KEYS + DOK_KEYS + ('catatan',
-             'workplan', 'approvalIt', 'statusProject')
+             'approvalIt', 'statusProject')
 
 
 def _status_dev(x):
@@ -270,7 +270,6 @@ def getDashboardSummary():
             x[k] = ' '.join(str(x[k] or '').split())
         x['statusDev'] = _status_dev(x)
         # Status project sama dengan page Workplan: approvalIt T/F, statusProject N/L/T
-        x['workplan'] = bool(x['workplan'])
         x['approvalIt'] = _approval_it(x['approvalIt'])
         x['statusProject'] = _status_project(x['statusProject'])[0]
         hasil.append(x)

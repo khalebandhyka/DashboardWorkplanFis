@@ -40,7 +40,8 @@ def getSummaryMonthly_model(costCenter=None):
             kap_5, kap_6, kap_7, kap_8,
             kap_9, kap_10, kap_11, kap_12,
             -- Tahun SR dari pengajuan; data lama yang belum punya tahun_dev tetap pakai sr_tahun
-            COALESCE(tahun_dev::text, sr_tahun::text) AS tahun
+            COALESCE(tahun_dev::text, sr_tahun::text) AS tahun,
+            prioritas_user AS prioritas
         FROM fis_workplan_dtl
     """
     params = {}
