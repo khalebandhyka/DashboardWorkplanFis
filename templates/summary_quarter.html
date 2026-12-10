@@ -1,0 +1,526 @@
+{% extends "index.html" %}
+{% block content %}
+{% set quarter = [('Q1', 'Jan – Mar'), ('Q2', 'Jan – Jun'), ('Q3', 'Jan – Sep'), ('Q4', 'Jan – Des')] %}
+{% set bisaTakeOut = bisaTakeOut|default(false) %}
+<style>
+  .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; --group: #eef3f8; --no-w: 48px; --nama-w: 180px; --th1-h: 35px; color: var(--text); }
+
+  .dm-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
+  .dm-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
+
+  .dm-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .dm-card-head { display: flex; align-items: center; justify-content: space-between; padding: .9rem 1.25rem; border-bottom: 1px solid var(--line); }
+  .dm-card-head h2 { font-size: 1rem; font-weight: 600; margin: 0; }
+  .dm-card-head small { color: var(--muted); }
+
+  .dm-filters { display: flex; flex-wrap: wrap; gap: .5rem; padding: .85rem 1.25rem; border-bottom: 1px solid var(--line); background: #fcfcfd; }
+  .dm-filters .form-control { height: 34px; font-size: .85rem; border-color: var(--line); }
+  .dm-search { position: relative; flex: 1 1 260px; }
+  .dm-search .fas { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: #adb5bd; font-size: .8rem; }
+  .dm-search input { padding-left: 2rem; }
+  .dm-filters select.form-control:not([size]):not([multiple]) { height: 34px; flex: 0 1 190px; min-width: 150px; }
+  .dm-export { height: 34px; font-size: .85rem; }
+
+  #dm-wrap { max-height: 70vh; overflow: auto; position: relative; scrollbar-width: none; }
+  #dm-wrap::-webkit-scrollbar { display: none; }
+
+  .dm-table { width: 100%; margin: 0; font-size: .875rem; border-collapse: separate; border-spacing: 0; }
+  .dm-table th { background: var(--soft); color: var(--muted); font-size: .8rem; font-weight: 600;
+                 padding: .6rem .6rem; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line-soft); white-space: nowrap; text-align: center; vertical-align: middle; }
+  .dm-table th.dm-left { text-align: left; }
+  .dm-table th.dm-mon { background: var(--group); color: #495057; line-height: 1.25; }
+  .dm-table th.dm-mon small { display: block; font-weight: 400; color: var(--muted); }
+  .dm-table th.dm-sub { padding: .4rem .4rem; font-size: .75rem; }
+  .dm-table td { background: #fff; padding: .7rem .6rem; border-top: 1px solid var(--line-soft); border-left: 1px solid var(--line-soft); vertical-align: middle; }
+  .dm-table tbody tr:first-child td { border-top: 0; }
+  .dm-table tbody tr:hover td { background: #fafbfc; }
+  .dm-table th:first-child, .dm-table td:first-child { border-left: 0; }
+
+  /* Freeze 2 baris header (scroll vertikal) */
+  .dm-table thead tr:nth-child(1) th { position: sticky; top: 0; z-index: 3; }
+  .dm-table thead tr:nth-child(2) th { position: sticky; top: var(--th1-h); z-index: 3; }
+
+  /* Baris TOTAL selalu terlihat di bawah tabel */
+  .dm-table tfoot td { position: sticky; bottom: 0; z-index: 3; background: var(--group); font-weight: 700; border-top: 2px solid var(--line); }
+  .dm-tot-label { text-transform: uppercase; letter-spacing: .03em; color: #495057; }
+
+  /* Freeze kolom No, Nama Aplikasi & Deskripsi (scroll horizontal) */
+  .dm-table thead tr:first-child th:nth-child(1),
+  .dm-table tbody td:nth-child(1), .dm-table tfoot td:nth-child(1) { position: sticky; left: 0; width: var(--no-w); min-width: var(--no-w); max-width: var(--no-w); box-sizing: border-box; }
+
+  .dm-table thead tr:first-child th:nth-child(2),
+  .dm-table tbody td:nth-child(2), .dm-table tfoot td:nth-child(2) { position: sticky; left: var(--no-w); }
+
+  .dm-table thead tr:first-child th:nth-child(3),
+  .dm-table tbody td:nth-child(3), .dm-table tfoot td:nth-child(3) { position: sticky; left: calc(var(--no-w) + var(--nama-w)); box-shadow: 2px 0 5px -2px rgba(0, 0, 0, .08); }
+
+  .dm-table tbody td:nth-child(-n+3) { z-index: 2; }
+  .dm-table thead tr:first-child th:nth-child(-n+3), .dm-table tfoot td:nth-child(-n+3) { z-index: 5; }
+
+  .dm-muted { color: #adb5bd; }
+  .dm-c { text-align: center; }
+  .dm-nama { min-width: 180px; font-weight: 500; line-height: 1.35; }
+  .dm-desk { min-width: 260px; line-height: 1.35; }
+  .dm-pic { min-width: 120px; }
+  .dm-sr { min-width: 150px; color: var(--muted); font-size: .8rem; line-height: 1.5; }
+  .dm-jadwal { min-width: 100px; text-align: center; color: var(--muted); font-size: .8rem; }
+  .dm-num { text-align: center; font-weight: 600; }
+
+  /* Realisasi kumulatif: M = modul, % = persentase terhadap target modul */
+  .dm-mod { min-width: 38px; padding-left: .3rem !important; padding-right: .3rem !important; text-align: center; font-weight: 600; color: #1f2d5a; }
+  .dm-mod.total { color: #17a2b8; }
+  .dm-pct { min-width: 78px; padding-left: .3rem !important; padding-right: .3rem !important; text-align: center; font-weight: 700; white-space: nowrap; }
+  .dm-table td.dm-pct.plow { background: #ffe0e0; color: #d32f2f; }
+  .dm-table td.dm-pct.pmid { background: #fff3c4; color: #c77700; }
+  .dm-table td.dm-pct.p100 { background: #dcfce7; color: #15803d; }
+  .dm-table td.dm-pct.pn { color: #adb5bd; font-weight: 400; }
+
+  .dm-badge { display: inline-block; min-width: 72px; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; text-align: center; background: #f1f3f5; color: #6c757d; }
+  .dm-badge.ok { background: #e9f6ec; color: #28a745; }
+  .dm-badge.new { background: #e7f1ff; color: #007bff; }
+  .dm-badge.lanjut { background: #e9f6ec; color: #28a745; }
+  .dm-badge.out { background: #fdeaea; color: #dc3545; }
+
+  .dm-hbar { position: sticky; bottom: 0; z-index: 6; height: 17px; overflow-x: auto; overflow-y: hidden; background: #fff; border-top: 1px solid var(--line); }
+  .dm-hbar > div { height: 1px; }
+
+  .dm-empty { display: none; text-align: center; color: var(--muted); padding: 3rem 1rem; }
+
+  .dm-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+             padding: .75rem 1.25rem; border-top: 1px solid var(--line); font-size: .85rem; color: var(--muted); }
+  .dm-foot .pagination { margin: 0; }
+  .dm-foot-left { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; }
+  /* label.dm-size menimpa label:not(...){font-weight:700} bawaan AdminLTE */
+  .dm-foot label.dm-size { display: flex; align-items: center; gap: .5rem; margin: 0; font-weight: 400; }
+  .dm-size select { width: auto; height: 30px; padding: .15rem .5rem; font-size: .85rem; border-color: var(--line); }
+  .dm-foot .page-link { color: var(--text); border-color: var(--line); min-width: 34px; text-align: center; }
+  .dm-foot .page-item.active .page-link { background: #007bff; border-color: #007bff; color: #fff; }
+</style>
+
+<div class="container-fluid pt-3 pb-4 dm">
+  <div class="dm-head mb-3">
+    <h1>Summary Quarter / YTD</h1>
+  </div>
+
+  <div class="dm-card">
+    <div class="dm-card-head">
+      <h2 id="dm-title">Daftar Summary Quarter / YTD</h2>
+      <small id="dm-shown" aria-live="polite"></small>
+    </div>
+
+    <div class="dm-filters">
+      <div class="dm-search">
+        <i class="fas fa-search"></i>
+        <input type="search" id="dm-q" class="form-control" placeholder="Cari nama aplikasi / deskripsi / no SR..." aria-label="Cari summary quarter">
+      </div>
+      <select id="dm-pic" class="form-control" aria-label="Filter PIC FIS">
+        <option value="">Semua PIC</option>
+        {% for p in listData|map(attribute='pic')|select|unique|sort %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+      </select>
+      <select id="dm-status" class="form-control" aria-label="Filter Status Project">
+        <option value="">Semua</option>
+        {% if bisaTakeOut %}<option value="T">Take Out</option>{% endif %}
+      </select>
+      <select id="dm-tahun" class="form-control" aria-label="Filter Tahun">
+        <option value="">Semua Tahun</option>
+        {% for t in listData|map(attribute='tahun')|select|unique|sort(reverse=true) %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+      </select>
+      <button type="button" id="dm-export" class="btn btn-success dm-export"><i class="fas fa-file-excel mr-1"></i>Export Excel</button>
+    </div>
+
+    <div id="dm-wrap">
+      <table class="dm-table" id="dm-tbl">
+        <thead>
+          <tr>
+            <th rowspan="2">No</th>
+            <th rowspan="2" class="dm-left">Nama Aplikasi</th>
+            <th rowspan="2" class="dm-left">Deskripsi</th>
+            <th rowspan="2" class="dm-left">User PIC FIS</th>
+            <th rowspan="2" class="dm-left">Jenis Project</th>
+            <th rowspan="2">Prioritas</th>
+            <th rowspan="2" class="dm-left">No. SR</th>
+            <th rowspan="2">Approval IT</th>
+            <th rowspan="2">Status SR</th>
+            <th rowspan="2">Jadwal</th>
+            <th rowspan="2">Status Project</th>
+            <th rowspan="2">Target Modul</th>
+            <th rowspan="2">Modul Disetujui</th>
+            <th colspan="2" class="dm-mon">Total Realisasi YTD</th>
+            {% for kode, rentang in quarter %}<th colspan="2" class="dm-mon">{{ kode }}<small>{{ rentang }}</small></th>{% endfor %}
+          </tr>
+          <tr>
+            {% for i in range(5) %}<th class="dm-sub">M</th><th class="dm-sub">%</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+        {% for d in listData %}
+          <tr data-search="{{ [d.namaAplikasi, d.deskripsi, d.pic, d.jenisProject, d.noSr, d.jadwal, d.statusDev]|select|join(' ')|lower }}" data-pic="{{ d.pic or '' }}" data-tahun="{{ d.tahun or '' }}" data-status="{{ d.statusDevKode }}"
+              data-t="{{ d.target }}" data-q="{{ d.q|join(',') }}">
+            <td class="dm-c dm-muted dm-no"></td>
+            <td class="dm-nama">{% if d.namaAplikasi %}{{ d.namaAplikasi }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-desk">{{ d.deskripsi }}</td>
+            <td class="dm-pic">{% if d.pic %}{{ d.pic }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td>{% if d.jenisProject %}{{ d.jenisProject }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-c">{% if d.prioritas is not none %}{{ d.prioritas }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-sr">{% if d.noSr %}{% for s in d.noSr.replace(';', ',').split(',') %}{{ s.strip() }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-c">{% if d.approvalIt %}<span class="dm-badge {{ 'ok' if d.approvalIt == 'T' }}">{{ d.approvalItLabel }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-c">{% if d.statusSr %}<span class="dm-badge {{ 'ok' if d.statusSr|lower in ['done','disetujui'] }}">{{ d.statusSr }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-jadwal">{{ d.jadwal or 'Belum Terjadwal' }}</td>
+            <td class="dm-c">{% if d.statusDev %}<span class="dm-badge {{ d.statusDevClass }}">{{ d.statusDev }}</span>{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-num">{{ d.target }}</td>
+            <td class="dm-num">{{ d.modulDisetujui }}</td>
+            {# Kolom pertama = Total Realisasi YTD (sama dengan Q4, Jan–Des), lalu Q1–Q4 #}
+            {% for i in [3, 0, 1, 2, 3] %}<td class="dm-mod{{ ' total' if loop.first }}">{{ d.q[i] }}</td><td class="dm-pct {{ d.qPctClass[i] }}">{% if d.qPct[i] is not none %}{{ '%.2f'|format(d.qPct[i]) }}%{% else %}-{% endif %}</td>{% endfor %}
+          </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td></td>
+            <td class="dm-tot-label">Total</td>
+            {% for i in range(9) %}<td></td>{% endfor %}
+            <td class="dm-num" id="dm-tot-t"></td>
+            <td class="dm-num" id="dm-tot-d"></td>
+            {% for i in range(5) %}<td class="dm-mod{{ ' total' if i == 0 }}" data-tot-m></td><td class="dm-pct" data-tot-p></td>{% endfor %}
+          </tr>
+        </tfoot>
+      </table>
+      <div class="dm-empty" id="dm-empty">Tidak ada data yang sesuai dengan pencarian/filter.</div>
+    </div>
+    <div class="dm-hbar" id="dm-hbar" aria-hidden="true"><div id="dm-hbar-in"></div></div>
+    <div class="dm-foot">
+      <div class="dm-foot-left">
+        <span id="dm-info"></span>
+        <label class="dm-size">Baris per halaman
+          <select id="dm-size" class="form-control">
+            <option value="10">10</option><option value="25">25</option><option value="50">50</option>
+          </select>
+        </label>
+      </div>
+      <nav aria-label="Halaman"><ul class="pagination pagination-sm" id="dm-pager"></ul></nav>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var dmRoot = document.querySelector('.dm');
+  var tbl = document.getElementById('dm-tbl');
+  var rows = Array.prototype.slice.call(tbl.querySelectorAll('tbody tr'));
+  var q = document.getElementById('dm-q');
+  var fPic = document.getElementById('dm-pic'), fTahun = document.getElementById('dm-tahun');
+  var fStatus = document.getElementById('dm-status');
+  var wrap = document.getElementById('dm-wrap');
+
+  // Judul, nama file, dan nama sheet export menurut pilihan dropdown status
+  // '' = Semua (New dan Lanjut), 'T' = Take Out
+  var TAB = {
+    '':  ['Daftar Summary Quarter / YTD', 'summary-quarter', 'Summary Quarter'],
+    'T': ['Daftar Take Out', 'summary-quarter-take-out', 'Take Out']
+  };
+
+  // Pencarian, filter, dan halaman dibaca dari URL agar refresh tidak kembali ke default
+  var qs = new URLSearchParams(location.search);
+  function pick(k) { return qs.get(k) || ''; }
+
+  // Jumlah baris per halaman: sama dengan Summary Monthly, pilihan user diingat di browser
+  var SIZE_KEY = 'dm-page-size', pageSize = 25;
+  try { var saved = Number(localStorage.getItem(SIZE_KEY)); if ([10, 25, 50].indexOf(saved) !== -1) pageSize = saved; } catch (e) {}
+
+  var status = pick('status');
+  fStatus.value = status;
+  status = fStatus.value;   // nilai tidak dikenal (atau Take Out untuk non-admin) kembali ke Semua
+  var urlPage = parseInt(pick('page'), 10);
+  var page = urlPage > 0 ? urlPage : 1, filtered = [];
+  var elInfo = document.getElementById('dm-info'), elPager = document.getElementById('dm-pager'),
+      sizeSel = document.getElementById('dm-size'), card = document.querySelector('.dm-card');
+  sizeSel.value = String(pageSize);
+  q.value = pick('q');
+  fPic.value = pick('pic');
+  fTahun.value = pick('tahun');
+
+  function node(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  function renderPager(totalPages) {
+    elPager.replaceChildren();
+    if (totalPages <= 1) return;
+    function item(label, target, opts) {
+      var li = node('li', 'page-item' + (opts.active ? ' active' : '') + (opts.disabled ? ' disabled' : ''));
+      var a = node(opts.disabled ? 'span' : 'a', 'page-link', label);
+      if (!opts.disabled) { a.href = '#'; a.dataset.page = target; }
+      if (opts.active) a.setAttribute('aria-current', 'page');
+      if (opts.aria) a.setAttribute('aria-label', opts.aria);
+      li.appendChild(a);
+      elPager.appendChild(li);
+    }
+    item('‹', page - 1, { disabled: page === 1, aria: 'Sebelumnya' });
+    var pages = [1, page - 1, page, page + 1, totalPages].filter(function (n, i, a) {
+      return n >= 1 && n <= totalPages && a.indexOf(n) === i;
+    }).sort(function (a, b) { return a - b; });
+    pages.forEach(function (n, i) {
+      if (i && n - pages[i - 1] > 1) item('…', 0, { disabled: true });
+      item(String(n), n, { active: n === page });
+    });
+    item('›', page + 1, { disabled: page === totalPages, aria: 'Berikutnya' });
+  }
+
+  // ===== Baris TOTAL: dihitung dari semua baris hasil filter (bukan hanya halaman yang tampil) =====
+  var totM = tbl.querySelectorAll('tfoot [data-tot-m]'), totP = tbl.querySelectorAll('tfoot [data-tot-p]');
+  function r2(n) { return Math.round(n * 100) / 100; }
+  // Batas warna sama dengan PCT_KUNING / PCT_HIJAU di application/summary_monthly/transaction.py
+  function pctClass(p) { return p === null ? 'pn' : p >= 100 ? 'p100' : p >= 50 ? 'pmid' : 'plow'; }
+  function renderTotal() {
+    var t = 0, qs4 = [0, 0, 0, 0];
+    filtered.forEach(function (r) {
+      t += Number(r.dataset.t) || 0;
+      r.dataset.q.split(',').forEach(function (v, i) { qs4[i] += Number(v) || 0; });
+    });
+    t = r2(t);
+    document.getElementById('dm-tot-t').textContent = t;
+    document.getElementById('dm-tot-d').textContent = t;
+    [qs4[3]].concat(qs4).forEach(function (m, i) {
+      var p = t > 0 ? r2(m * 100 / t) : null;
+      totM[i].textContent = r2(m);
+      totP[i].textContent = p === null ? '-' : p.toFixed(2) + '%';
+      totP[i].className = 'dm-pct ' + pctClass(p);
+    });
+    tbl.tFoot.style.display = filtered.length ? '' : 'none';
+  }
+
+  // reset = true: kembali ke halaman 1 (dipakai saat pencarian/filter berubah)
+  function apply(reset) {
+    if (reset) page = 1;
+    var kw = q.value.trim().toLowerCase(),
+        pic = fPic.value.toLowerCase(),
+        tahun = fTahun.value;
+    // Semua = New dan Lanjut (bukan Take Out); Take Out = status project T
+    var inTab = rows.filter(function (r) { return status === 'T' ? r.dataset.status === 'T' : r.dataset.status !== 'T'; });
+    filtered = inTab.filter(function (r) {
+      return (!kw || r.dataset.search.indexOf(kw) > -1)
+          && (!pic || r.dataset.pic.toLowerCase() === pic)
+          && (!tahun || r.dataset.tahun === tahun);
+    });
+    var totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    page = Math.min(page, totalPages);
+    var start = (page - 1) * pageSize, end = start + pageSize;
+
+    rows.forEach(function (r) { r.style.display = 'none'; });
+    filtered.forEach(function (r, i) {
+      r.querySelector('.dm-no').textContent = i + 1;   // nomor urut berlanjut antar halaman
+      if (i >= start && i < end) r.style.display = '';
+    });
+
+    document.getElementById('dm-title').textContent = TAB[status][0];
+
+    var url = new URL(location.href);
+    [['page', page > 1 ? page : ''], ['q', q.value.trim()], ['pic', fPic.value], ['tahun', fTahun.value], ['status', status]].forEach(function (p) {
+      if (p[1]) url.searchParams.set(p[0], p[1]); else url.searchParams.delete(p[0]);
+    });
+    history.replaceState(null, '', url);
+
+    document.getElementById('dm-shown').textContent = filtered.length + ' dari ' + inTab.length + ' data';
+    elInfo.textContent = filtered.length
+      ? 'Menampilkan ' + (start + 1) + '–' + Math.min(end, filtered.length) + ' dari ' + filtered.length
+      : '';
+    document.getElementById('dm-empty').textContent = inTab.length ? 'Tidak ada data yang sesuai dengan pencarian/filter.' : 'Belum ada data.';
+    document.getElementById('dm-empty').style.display = filtered.length ? 'none' : 'block';
+    renderTotal();
+    renderPager(totalPages);
+    syncSize();
+  }
+
+  var timer;
+  q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { apply(true); }, 150); });
+  fPic.addEventListener('change', function () { apply(true); });
+  fTahun.addEventListener('change', function () { apply(true); });
+  fStatus.addEventListener('change', function () { status = fStatus.value; apply(true); });
+
+  elPager.addEventListener('click', function (e) {
+    var a = e.target.closest('a[data-page]');
+    if (!a) return;
+    e.preventDefault();
+    page = Number(a.dataset.page);
+    apply();
+    // Pindah halaman dari pager di bawah: bawa layar ke atas tabel (dikurangi tinggi navbar fixed)
+    var top = card.getBoundingClientRect().top + window.pageYOffset - 70;
+    if (window.pageYOffset > top) window.scrollTo(0, top);
+  });
+  sizeSel.addEventListener('change', function () {
+    // Pertahankan baris teratas yang sedang dilihat saat ukuran halaman berubah
+    var first = (page - 1) * pageSize;
+    pageSize = Number(sizeSel.value);
+    page = Math.floor(first / pageSize) + 1;
+    try { localStorage.setItem(SIZE_KEY, pageSize); } catch (e) {}
+    apply();
+  });
+
+  // Baris yang diexport: baris tampil + baris TOTAL
+  function exportRows() {
+    return rows.filter(function (tr) { return tr.style.display !== 'none'; })
+               .concat(filtered.length ? [tbl.tFoot.rows[0]] : []);
+  }
+
+  function csvCell(v) { return '"' + String(v).replace(/\s*\n\s*/g, ' ').replace(/"/g, '""').trim() + '"'; }
+
+  // ===== Header 2 baris -> daftar sel (dipakai export) =====
+  function headerCells() {
+    var occ = [], cells = [];
+    Array.prototype.forEach.call(tbl.tHead.rows, function (tr, r) {
+      occ[r] = occ[r] || [];
+      var c = 0;
+      Array.prototype.forEach.call(tr.cells, function (th) {
+        while (occ[r][c]) c++;
+        var rs = th.rowSpan, cs = th.colSpan;
+        for (var i = 0; i < rs; i++) {
+          occ[r + i] = occ[r + i] || [];
+          for (var j = 0; j < cs; j++) occ[r + i][c + j] = true;
+        }
+        cells.push({ r: r, c: c, rs: rs, cs: cs, text: th.innerText.replace(/\s*\n\s*/g, ' ').trim(),
+                     group: th.classList.contains('dm-mon') });
+        c += cs;
+      });
+    });
+    return cells;
+  }
+
+  // Cadangan: export CSV (dipakai hanya jika library Excel tidak termuat). Kolom quarter dinamai "Q1 Jan – Mar - M", dst.
+  function exportCsv() {
+    var hdr = headerCells(), cols = 0, names = [];
+    hdr.forEach(function (h) { cols = Math.max(cols, h.c + h.cs); });
+    for (var i = 0; i < cols; i++) names.push([]);
+    hdr.forEach(function (h) { for (var j = 0; j < h.cs; j++) names[h.c + j].push(h.text); });
+    var head = names.map(function (parts) {
+      var uniq = parts.filter(function (p, i) { return parts.indexOf(p) === i; });
+      return uniq.join(' - ');
+    });
+    var out = [head.map(csvCell).join(',')];
+    exportRows().forEach(function (tr) {
+      out.push(Array.prototype.slice.call(tr.children, 0, cols).map(function (c) { return csvCell(c.innerText); }).join(','));
+    });
+    var blob = new Blob(['﻿' + out.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = TAB[status][1] + '.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  // ===== Export Excel (.xlsx) dengan frame tabel, header berwarna, dan warna persentase =====
+  var PCT_FILL = { plow: ['FFFFE0E0', 'FFD32F2F'], pmid: ['FFFFF3C4', 'FFC77700'], p100: ['FFDCFCE7', 'FF15803D'] };
+
+  function exportXlsx() {
+    var hdr = headerCells(), hRows = tbl.tHead.rows.length, cols = 0, widths = [], i;
+    hdr.forEach(function (h) { cols = Math.max(cols, h.c + h.cs); });
+    for (i = 0; i < cols; i++) widths.push(8);
+
+    var wb = new ExcelJS.Workbook();
+    var ws = wb.addWorksheet(TAB[status][2], { views: [{ state: 'frozen', xSplit: 3, ySplit: hRows }] });
+    var thin = { style: 'thin', color: { argb: 'FFBFBFBF' } };
+    var border = { top: thin, left: thin, bottom: thin, right: thin };
+
+    hdr.forEach(function (h) {
+      var cell = ws.getCell(h.r + 1, h.c + 1);
+      cell.value = h.text;
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid',
+                    fgColor: { argb: h.group ? 'FF2E75B6' : (h.r > 0 ? 'FF4F81BD' : 'FF1F4E78') } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      cell.border = border;
+      if (h.rs > 1 || h.cs > 1) ws.mergeCells(h.r + 1, h.c + 1, h.r + h.rs, h.c + h.cs);
+      if (h.cs === 1) widths[h.c] = Math.max(widths[h.c], h.text.length + 4);
+    });
+    for (i = 1; i <= hRows; i++) ws.getRow(i).height = 22;
+
+    var n = 0, list = exportRows();
+    list.forEach(function (tr) {
+      n++;
+      var isTotal = tr.parentNode === tbl.tFoot;
+      var row = ws.getRow(hRows + n);
+      for (var c = 0; c < cols; c++) {
+        var td = tr.children[c], cl = td.classList, cell = row.getCell(c + 1), center = true,
+            text = td.innerText.replace(/\s*\n\s*/g, ', ').trim(), pctKelas = null;
+        if (cl.contains('dm-pct')) {
+          var pm = text.match(/^(-?\d+(?:\.\d+)?)\s*%$/);
+          if (pm) { cell.value = parseFloat(pm[1]) / 100; cell.numFmt = '0.00%'; } else { cell.value = text; }
+          pctKelas = ['plow', 'pmid', 'p100'].filter(function (k) { return cl.contains(k); })[0] || null;
+        } else if ((cl.contains('dm-num') || cl.contains('dm-mod') || cl.contains('dm-no')) && text !== '' && isFinite(text)) {
+          cell.value = Number(text);
+        } else {
+          cell.value = text;
+          center = cl.contains('dm-c') || cl.contains('dm-jadwal');
+        }
+        cell.alignment = { horizontal: center ? 'center' : 'left', vertical: 'middle', wrapText: true };
+        cell.border = border;
+        if (pctKelas) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PCT_FILL[pctKelas][0] } };
+          cell.font = { bold: true, color: { argb: PCT_FILL[pctKelas][1] } };
+        } else if (isTotal) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } };
+          cell.font = { bold: true };
+        } else if (n % 2 === 0) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F7FC' } };
+        }
+        widths[c] = Math.max(widths[c], Math.min(String(text).length + 3, 45));
+      }
+    });
+
+    widths.forEach(function (w, idx) { ws.getColumn(idx + 1).width = Math.min(w, 45); });
+    ws.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+
+    var d = new Date(), stamp = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    var fileName = TAB[status][1];
+    wb.xlsx.writeBuffer().then(function (buf) {
+      var blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName + '-' + stamp + '.xlsx';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  }
+
+  // Pakai .xlsx; jika library gagal dimuat (mis. tanpa internet), jatuh ke CSV
+  // Export semua baris hasil filter (bukan hanya halaman yang tampil): tampilkan dulu agar teksnya terbaca, lalu kembalikan
+  document.getElementById('dm-export').addEventListener('click', function () {
+    filtered.forEach(function (r) { r.style.display = ''; });
+    try {
+      if (window.ExcelJS) exportXlsx(); else exportCsv();
+    } finally {
+      apply();
+    }
+  });
+
+  // Hitung tinggi baris header 1 serta lebar kolom No / Nama Aplikasi secara akurat untuk posisi sticky
+  function syncStickyMetrics() {
+    var g1 = tbl.querySelector('thead tr:nth-child(1) th.dm-mon');
+    var noTh = tbl.querySelector('thead tr:first-child th:nth-child(1)');
+    var namaTh = tbl.querySelector('thead tr:first-child th:nth-child(2)');
+    if (g1) dmRoot.style.setProperty('--th1-h', g1.getBoundingClientRect().height + 'px');
+    if (noTh) dmRoot.style.setProperty('--no-w', noTh.getBoundingClientRect().width + 'px');
+    if (namaTh) dmRoot.style.setProperty('--nama-w', namaTh.getBoundingClientRect().width + 'px');
+  }
+
+  // Scrollbar horizontal yang selalu terlihat di bawah layar, disinkronkan dengan tabel
+  var bar = document.getElementById('dm-hbar'),
+      barIn = document.getElementById('dm-hbar-in'), lock = false;
+  function syncSize() {
+    syncStickyMetrics();
+    var ft = document.querySelector('.main-footer, footer');
+    bar.style.bottom = (ft && getComputedStyle(ft).position === 'fixed') ? ft.offsetHeight + 'px' : '0px';
+    barIn.style.width = wrap.scrollWidth + 'px';
+    bar.style.display = wrap.scrollWidth > wrap.clientWidth ? '' : 'none';
+  }
+  wrap.addEventListener('scroll', function () { if (lock) { lock = false; return; } lock = true; bar.scrollLeft = wrap.scrollLeft; });
+  bar.addEventListener('scroll', function () { if (lock) { lock = false; return; } lock = true; wrap.scrollLeft = bar.scrollLeft; });
+  window.addEventListener('resize', syncSize);
+
+  apply();
+});
+</script>
+{% endblock content %}
