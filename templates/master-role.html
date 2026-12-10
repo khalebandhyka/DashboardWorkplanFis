@@ -95,7 +95,7 @@
           {% set nUser = jumlahUser.get(dept.kodeDept|string, 0) %}
           <tr data-search="{{ [dept.namaDept, (akses.menu|join(' ') if akses else '')]|select|join(' ')|lower }}">
             <td class="dm-c dm-muted dm-no"></td>
-            <td class="dm-name"><span class="dm-role-name">{{ dept.namaDept }}</span>{% if isAdmin %}<span class="dm-system">(bawaan sistem)</span>{% endif %}</td>
+            <td class="dm-name"><span class="dm-role-name">{{ dept.namaDept }}</span>{% if isAdmin %}{% endif %}</td>
             <td class="dm-access">
               {% if not akses %}
                 <span class="dm-muted">-</span>

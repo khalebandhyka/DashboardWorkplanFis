@@ -74,9 +74,10 @@
   /* Realisasi per bulan: M = modul, % = persentase terhadap target modul */
   .dm-mod { min-width: 38px; padding-left: .3rem !important; padding-right: .3rem !important; text-align: center; font-weight: 600; color: #1f2d5a; }
   .dm-pct { min-width: 78px; padding-left: .3rem !important; padding-right: .3rem !important; text-align: center; font-weight: 700; white-space: nowrap; }
-  .dm-table td.dm-pct.plow { background: #ffe0e0; color: #d32f2f; }
-  .dm-table td.dm-pct.pmid { background: #fff3c4; color: #c77700; }
-  .dm-table td.dm-pct.p100 { background: #dcfce7; color: #15803d; }
+  /* Hanya angkanya yang berwarna (tanpa latar sel) */
+  .dm-table td.dm-pct.plow { color: #d32f2f; }
+  .dm-table td.dm-pct.pmid { color: #c77700; }
+  .dm-table td.dm-pct.p100 { color: #15803d; }
   .dm-table td.dm-pct.pn { color: #adb5bd; font-weight: 400; }
 
   .dm-prog { min-width: 140px; }
@@ -413,8 +414,8 @@ document.addEventListener('DOMContentLoaded', function () {
     URL.revokeObjectURL(a.href);
   }
 
-  // ===== Export Excel (.xlsx) dengan frame tabel, header berwarna, dan warna persentase =====
-  var PCT_FILL = { plow: ['FFFFE0E0', 'FFD32F2F'], pmid: ['FFFFF3C4', 'FFC77700'], p100: ['FFDCFCE7', 'FF15803D'] };
+  // ===== Export Excel (.xlsx) dengan frame tabel, header berwarna, dan angka persentase berwarna =====
+  var PCT_COLOR = { plow: 'FFD32F2F', pmid: 'FFC77700', p100: 'FF15803D' };   // hanya warna huruf, tanpa warna latar
 
   function exportXlsx() {
     var hdr = headerCells(), hRows = tbl.tHead.rows.length, cols = 0, widths = [], i;
@@ -465,12 +466,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         cell.alignment = { horizontal: center ? 'center' : 'left', vertical: 'middle', wrapText: true };
         cell.border = border;
-        if (pctKelas) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PCT_FILL[pctKelas][0] } };
-          cell.font = { bold: true, color: { argb: PCT_FILL[pctKelas][1] } };
-        } else if (n % 2 === 0) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F7FC' } };
-        }
+        if (pctKelas) cell.font = { bold: true, color: { argb: PCT_COLOR[pctKelas] } };
+        if (n % 2 === 0) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F7FC' } };
         widths[c] = Math.max(widths[c], Math.min(String(text).length + 3, 45));
       }
     });
