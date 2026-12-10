@@ -1,6 +1,7 @@
 {% extends "index.html" %}
 {% block content %}
 {% set bulan = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'] %}
+{% set bisaTakeOut = bisaTakeOut|default(false) %}
 <style>
   .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; --no-w: 48px; --nama-w: 180px; color: var(--text); }
 
@@ -128,7 +129,7 @@
 
   <div class="dm-card">
     <div class="dm-card-head">
-      <h2>Daftar Monitoring dan Progres</h2>
+      <h2 id="dm-title">Daftar Monitoring dan Progres</h2>
       <small id="dm-shown" aria-live="polite"></small>
     </div>
 
@@ -140,6 +141,10 @@
       <select id="dm-kategori" class="form-control" aria-label="Filter Kategori">
         <option value="">Semua Kategori</option>
         {% for k in listData|map(attribute='kategoriGrup')|select|unique|sort %}<option value="{{ k }}">{{ k }}</option>{% endfor %}
+      </select>
+      <select id="dm-status" class="form-control" aria-label="Filter Status Project">
+        <option value="">Semua</option>
+        {% if bisaTakeOut %}<option value="T">Take Out</option>{% endif %}
       </select>
       <select id="dm-tahun" class="form-control" aria-label="Filter Tahun SR">
         <option value="">Semua Tahun SR</option>
@@ -167,7 +172,7 @@
         </thead>
         <tbody>
         {% for d in listData %}
-          <tr data-search="{{ [d.namaAplikasi, d.kategoriGrup, d.jenisAplikasi, d.deskripsi, d.noSr, d.jenisProject]|select|join(' ')|lower }}" data-kategori="{{ d.kategoriGrup or '' }}" data-tahun="{{ d.tahun or '' }}">
+          <tr data-search="{{ [d.namaAplikasi, d.kategoriGrup, d.jenisAplikasi, d.deskripsi, d.noSr, d.jenisProject]|select|join(' ')|lower }}" data-kategori="{{ d.kategoriGrup or '' }}" data-tahun="{{ d.tahun or '' }}" data-status="{{ d.statusDevKode }}">
             <td class="dm-c dm-muted dm-no"></td>
             <td class="dm-nama">{% if d.namaAplikasi %}{{ d.namaAplikasi }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-desk">{{ d.deskripsi }}</td>
@@ -245,7 +250,8 @@ document.addEventListener('DOMContentLoaded', function () {
   Array.prototype.forEach.call(tbl.querySelectorAll('.dm-prog-bar span[data-w]'), function (s) { s.style.width = s.dataset.w + '%'; });
   var q = document.getElementById('dm-q');
   var fTahun = document.getElementById('dm-tahun'),
-      fKategori = document.getElementById('dm-kategori');
+      fKategori = document.getElementById('dm-kategori'),
+      fStatus = document.getElementById('dm-status');
 
   // Jumlah baris per halaman: pilihan user diingat di browser (localStorage bisa diblokir, maka try/catch)
   var SIZE_KEY = 'dm-page-size', pageSize = 25;
@@ -256,6 +262,15 @@ document.addEventListener('DOMContentLoaded', function () {
   var elInfo = document.getElementById('dm-info'), elPager = document.getElementById('dm-pager'),
       sizeSel = document.getElementById('dm-size'), card = document.querySelector('.dm-card');
   sizeSel.value = String(pageSize);
+
+  // Pilihan status project: '' = Semua (New dan Lanjut), 'T' = Take Out (hanya admin). Dibaca dari URL agar refresh tidak kembali ke default
+  var TAB = {
+    '':  ['Daftar Monitoring dan Progres', 'monitoring', 'monitoring'],
+    'T': ['Daftar Take Out', 'monitoring-take-out', 'take out']
+  };
+  var status = new URLSearchParams(location.search).get('status') || '';
+  fStatus.value = status;
+  status = fStatus.value;   // nilai tidak dikenal (atau Take Out untuk non-admin) kembali ke Semua
 
   function node(tag, cls, text) {
     var n = document.createElement(tag);
@@ -293,7 +308,9 @@ document.addEventListener('DOMContentLoaded', function () {
     var kw = q.value.trim().toLowerCase(),
         tahun = fTahun.value,
         kategori = fKategori.value;
-    filtered = rows.filter(function (r) {
+    // Semua = New dan Lanjut (bukan Take Out); Take Out = status project T
+    var inTab = rows.filter(function (r) { return status === 'T' ? r.dataset.status === 'T' : r.dataset.status !== 'T'; });
+    filtered = inTab.filter(function (r) {
       return (!kw || r.dataset.search.indexOf(kw) > -1)
           && (!kategori || r.dataset.kategori === kategori)
           && (!tahun || r.dataset.tahun === tahun);
@@ -310,12 +327,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var url = new URL(location.href);
     if (page > 1) url.searchParams.set('page', page); else url.searchParams.delete('page');
+    if (status) url.searchParams.set('status', status); else url.searchParams.delete('status');
     history.replaceState(null, '', url);
 
-    document.getElementById('dm-shown').textContent = filtered.length + ' dari ' + rows.length + ' data';
+    document.getElementById('dm-title').textContent = TAB[status][0];
+    document.getElementById('dm-shown').textContent = filtered.length + ' dari ' + inTab.length + ' data';
     elInfo.textContent = filtered.length
       ? 'Menampilkan ' + (start + 1) + '\u2013' + Math.min(end, filtered.length) + ' dari ' + filtered.length
       : '';
+    document.getElementById('dm-empty').textContent = inTab.length ? 'Tidak ada data yang sesuai dengan pencarian/filter.' : 'Belum ada data.';
     document.getElementById('dm-empty').style.display = filtered.length ? 'none' : 'block';
     renderPager(totalPages);
     syncSize();
@@ -324,6 +344,7 @@ document.addEventListener('DOMContentLoaded', function () {
   q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { apply(true); }, 150); });
   fTahun.addEventListener('change', function () { apply(true); });
   fKategori.addEventListener('change', function () { apply(true); });
+  fStatus.addEventListener('change', function () { status = fStatus.value; apply(true); });
 
   elPager.addEventListener('click', function (e) {
     var a = e.target.closest('a[data-page]');
@@ -425,7 +446,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var blob = new Blob(['\ufeff' + out.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'monitoring.csv';
+    a.download = TAB[status][1] + '.csv';
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -458,7 +479,7 @@ document.addEventListener('DOMContentLoaded', function () {
     for (i = 0; i < cols; i++) widths.push(8);
 
     var wb = new ExcelJS.Workbook();
-    var ws = wb.addWorksheet('monitoring', { views: [{ state: 'frozen', xSplit: 3, ySplit: hRows }] });
+    var ws = wb.addWorksheet(TAB[status][2], { views: [{ state: 'frozen', xSplit: 3, ySplit: hRows }] });
     var thin = { style: 'thin', color: { argb: 'FFBFBFBF' } };
     var border = { top: thin, left: thin, bottom: thin, right: thin };
 
@@ -509,7 +530,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'monitoring-' + stamp + '.xlsx';
+      a.download = TAB[status][1] + '-' + stamp + '.xlsx';
       a.click();
       URL.revokeObjectURL(a.href);
     });

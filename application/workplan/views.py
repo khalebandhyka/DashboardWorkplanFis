@@ -74,9 +74,16 @@ def dashboardSummary():
 @workplan_bp.route('/monitoring-dan-progres/')
 @login_required
 def dataMaster():
-    cost_center = session.get('cost_center')
+    # Admin / FIS: semua cost center. Selain itu cost center sendiri ('' = tidak ada data, bukan semua data)
+    cost_center = auth_transaction.dataCostCenter()
+    bisa_take_out = _is_admin()
+    data = transaction.getDataMaster(cost_center)
+    if not bisa_take_out:
+        # Take Out hanya boleh dilihat admin (sama seperti Workplan Admin)
+        data = [d for d in data if d['statusDevKode'] != 'T']
     context = {
-        'listData': transaction.getDataMaster(cost_center),
+        'listData': data,
+        'bisaTakeOut': bisa_take_out,
         'listPic':  master_kategori_trx.getPicFis(),
         'progress': transaction.getProgressBulanan(cost_center),
     }
