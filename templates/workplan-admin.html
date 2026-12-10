@@ -214,13 +214,11 @@
             <th rowspan="2">Modul Disetujui</th>
             <th rowspan="2">Total Realisasi</th>
             <th colspan="8" class="dm-group">Status Dokumen &amp; Prosedur</th>
-            <th colspan="12" class="dm-group">Realisasi per Bulan</th>
             <th rowspan="2">Progres</th>
             <th rowspan="2" data-noexport>Aksi</th>
           </tr>
           <tr>
             {% for key, label in dok %}<th>{{ label }}</th>{% endfor %}
-            {% for b in bulan %}<th>{{ b }}</th>{% endfor %}
           </tr>
         </thead>
         <tbody>
@@ -245,7 +243,6 @@
             {% for key, label in dok %}
             <td class="dm-c" data-x="{{ 'Ya' if d[key] else '-' }}"><span class="dm-ico {{ 'on' if d[key] }}"><i class="fas {{ 'fa-check' if d[key] else 'fa-minus' }}"></i></span></td>
             {% endfor %}
-            {% for b in bulan %}<td class="dm-bln {{ 'zero' if not d[b] }}">{{ d[b] }}</td>{% endfor %}
             {% if d.progres is not none %}
             <td class="dm-prog {{ 'done' if d.progres >= 100 }}">
               <div class="dm-prog-txt">{{ d.progres }}%</div>
