@@ -82,12 +82,17 @@
   .ds-rekap-tools input { height: 30px; font-size: .8rem; width: 200px; flex: none; border-radius: 6px; }
   /* Tab + cari tetap satu baris sejajar; baru turun di layar kecil */
   @media (min-width: 768px) { .ds-rekap-tools, .ds-rekap-tools .nav { flex-wrap: nowrap; } }
-  .ds-rekap { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .4rem; padding: .85rem 1rem; max-height: 340px; overflow: auto; }
-  .ds-rekap button { display: flex; align-items: center; gap: .5rem; width: 100%; background: #f8f9fa; border: 1px solid transparent; border-radius: 6px; padding: .4rem .6rem; font-size: .8rem; text-align: left; }
-  .ds-rekap button:hover { border-color: #b6d4fe; background: #f1f7ff; }
-  .ds-rekap .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-  .ds-rekap .p { color: var(--muted); font-size: .72rem; }
-  .ds-rekap .c { font-weight: 700; background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 0 .45rem; }
+  .ds-rekap { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .5rem; padding: .85rem 1rem; max-height: 380px; overflow: auto; }
+  /* Tile: baris 1 = nama + jumlah SR, baris 2 = meter % selesai (warna sama dengan chart: 40/80) */
+  .ds-rekap button { display: flex; flex-direction: column; gap: .4rem; width: 100%; background: #f8f9fa; border: 1px solid transparent; border-radius: 6px; padding: .55rem .7rem; font-size: .8rem; text-align: left; }
+  .ds-rekap button:hover, .ds-rekap button:focus-visible { border-color: #b6d4fe; background: #f1f7ff; outline: 0; }
+  .ds-rekap .r { display: flex; align-items: center; gap: .6rem; }
+  .ds-rekap .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
+  .ds-rekap .c { font-size: .95rem; font-weight: 700; color: var(--ink); }
+  .ds-rekap .c small { font-size: .7rem; font-weight: 400; color: var(--muted); margin-left: .15rem; }
+  .ds-rekap .bar { flex: 1; height: 4px; background: #e3e6ea; border-radius: 2px; overflow: hidden; }
+  .ds-rekap .bar i { display: block; height: 100%; background: var(--c); border-radius: 2px; }
+  .ds-rekap .p { min-width: 5.5rem; text-align: right; color: var(--muted); font-size: .72rem; }
 
   .ds-empty { color: var(--muted); font-size: .85rem; text-align: center; padding: 2rem 1rem; }
   /* Modal rincian SR */
@@ -168,13 +173,13 @@
   <div class="row">
     <div class="col-lg-8 mb-3">
       <div class="ds-card">
-        <div class="ds-card-head"><h2><i class="fas fa-chart-line mr-1 text-primary"></i>Realisasi Modul per Bulan</h2><small id="ds-month-note"></small></div>
+        <div class="ds-card-head"><h2>Realisasi Modul per Bulan</h2><small id="ds-month-note"></small></div>
         <div class="ds-chart" id="ch-month" style="height:380px"></div>
       </div>
     </div>
     <div class="col-lg-4 mb-3">
       <div class="ds-card">
-        <div class="ds-card-head"><h2><i class="fas fa-chart-bar mr-1 text-primary"></i>Progres per YTD</h2><small>Kumulatif sejak Januari, per akhir kuartal</small></div>
+        <div class="ds-card-head"><h2>Progres per YTD</h2><small>Kumulatif sejak Januari, per akhir kuartal</small></div>
         <div class="ds-chart" id="ch-quarter" style="height:380px"></div>
       </div>
     </div>
@@ -191,7 +196,7 @@
   <!-- REKAP JUMLAH -->
   <div class="ds-card" style="height:auto">
     <div class="ds-card-head flex-wrap">
-      <h2><i class="fas fa-list-ol mr-1 text-primary"></i>Rekap Jumlah SR</h2>
+      <h2>Rekap Jumlah SR</h2>
       <div class="ds-rekap-tools">
         <ul class="nav nav-pills" id="ds-rekap-tabs"></ul>
         <input type="search" class="form-control" id="ds-rekap-q" placeholder="Cari..." aria-label="Cari rekap">
@@ -445,6 +450,8 @@
     // atas = % kumulatif terhadap target vs target linier, bawah = modul selesai per bulan.
     var last = -1;
     perBulan.forEach(function (v, i) { if (v > 0) last = i; });
+    // Tahun yang sudah lewat sudah tutup buku: tampilkan sampai Desember walau bulan terakhir tanpa realisasi
+    if (/^\d{4}$/.test(state.tahun) && state.tahun < thisYear) last = 11;
     var cum = 0;
     var cumPct = perBulan.map(function (v, i) { cum += v; return i <= last ? Math.round(pct(cum, target) * 10) / 10 : null; });
     // Target per bulan mengikuti jadwal develop: target tiap SR dibagi rata ke bulan jadwal mulai..selesai.
@@ -472,7 +479,9 @@
       } },
       series: [
         { type: 'line', name: 'Realisasi kumulatif', data: cumPct.map(function (v, i) {
-            return { y: v, dataLabels: i === last ? Highcharts.merge({ align: 'left', x: 6, y: 12, color: C.data }, endLbl) : { enabled: false } };
+            // Di Desember tidak ada ruang di kanan: label pindah ke kiri bawah titik
+            var pos = i < 11 ? { align: 'left', x: 6, y: 12 } : { align: 'right', x: -6, y: 26 };
+            return { y: v, dataLabels: i === last ? Highcharts.merge(pos, { color: C.data }, endLbl) : { enabled: false } };
           }), color: C.data, lineWidth: 2.5, zIndex: 3, marker: { radius: 4, lineWidth: 2, lineColor: '#fff', symbol: 'circle' } },
         { type: 'line', name: 'Target sesuai jadwal', data: planPct.map(function (v, i) {
             return { y: v, dataLabels: i === last ? Highcharts.merge({ align: 'right', x: -6, y: -2, color: '#868e96' }, endLbl) : { enabled: false } };
@@ -523,6 +532,7 @@
 
   // Warna tetap per nilai: Planned = biru data, Unplanned = oranye (perlu perhatian), kosong = abu-abu "belum ada"
   var PIE_COLOR = { jenis: { 'Planned': C.data, 'Unplanned': '#fd7e14' } };
+  var BLUE_RAMP = ['#0b3d91', '#1456c8', '#2a72e5', '#4c8ff0', '#73aaf5', '#98c2f8', '#b8d5fa', '#d3e5fc'];
   // Teks di tengah donut, ditaruh tepat di pusat lingkaran (bukan pusat kartu, karena legend menggeser donut)
   function pieCenter(chart, big, small) {
     var s = chart.series[0];
@@ -558,6 +568,11 @@
     if (top && items.length > top) {
       var rest = items.slice(top - 1);
       items = items.slice(0, top - 1).concat([{ name: 'Lainnya', y: sum(rest, function (x) { return x.y; }), color: '#e9ecef', rest: rest.map(function (x) { return x.name; }) }]);
+    }
+    // Aplikasi: satu keluarga biru, makin gelap makin banyak SR (urutan sudah per ranking)
+    if (key === 'aplikasi') {
+      var ri = 0;
+      items.forEach(function (it) { if (!it.color) it.color = BLUE_RAMP[Math.min(ri++, BLUE_RAMP.length - 1)]; });
     }
     if (emptyChart(id, rows)) return;
     var total = rows.length;
@@ -623,8 +638,9 @@
   }
 
   // ===== Rekap =====
-  var REKAP = [['aplikasi', 'Aplikasi/Sistem'], ['pic', 'PIC FIS'], ['kategori', 'Kategori'], ['dept', 'Dept Pengaju']];
-  var rekapKey = 'aplikasi';
+  var REKAP = [['dept', 'Dept Pengaju'], ['kategori', 'Kategori'], ['aplikasi', 'Aplikasi/Sistem'], ['pic', 'PIC FIS']];
+  // Tab awal Dept Pengaju: tab Aplikasi & PIC mengulang chart di atasnya, Dept tidak ada di chart mana pun
+  var rekapKey = 'dept';
   document.getElementById('ds-rekap-tabs').innerHTML = REKAP.map(function (x) {
     return '<li class="nav-item"><a href="#" class="nav-link" data-k="' + x[0] + '">' + x[1] + '<span data-n></span></a></li>';
   }).join('');
@@ -644,8 +660,14 @@
     var el = document.getElementById('ds-rekap');
     el.innerHTML = keys.length ? keys.map(function (k, i) {
       var ok = g[k].filter(isOk);
-      var p = pct(sum(ok, function (r) { return r.realisasi; }), sum(ok, function (r) { return r.target; }));
-      return '<button type="button" data-i="' + i + '"><span class="n" title="' + esc(k) + '">' + esc(k) + '</span><span class="p">' + fmt(p, 0) + '% selesai</span><span class="c">' + g[k].length + '</span></button>';
+      var t = sum(ok, function (r) { return r.target; });
+      var p = pct(sum(ok, function (r) { return r.realisasi; }), t);
+      var c = p >= 80 ? C.ok : p >= 40 ? C.wait : C.bad;
+      return '<button type="button" data-i="' + i + '">' +
+        '<span class="r"><span class="n" title="' + esc(k) + '">' + esc(k) + '</span><span class="c">' + fmt(g[k].length, 0) + '<small>SR</small></span></span>' +
+        '<span class="r"><span class="bar" style="--c:' + c + '"><i style="width:' + Math.min(100, p) + '%"></i></span>' +
+        // Tanpa target modul, 0% menyesatkan: tulis apa adanya
+        '<span class="p">' + (t > 0 ? fmt(p, 0) + '% selesai' : 'Belum ada target') + '</span></span></button>';
     }).join('') : '<div class="ds-empty">Tidak ada data.</div>';
     el.querySelectorAll('button').forEach(function (b) {
       var k = keys[b.dataset.i];

@@ -28,8 +28,10 @@
   .rv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
   .rv-stat-num { display: block; margin-top: .2rem; font-size: 1.5rem; font-weight: 600; line-height: 1.2;
                  font-variant-numeric: tabular-nums; }
+  .rv-stat-num.is-zero { color: #adb5bd; }
+  .rv-stat-sub { display: block; margin-top: .35rem; font-size: .75rem; color: var(--muted); line-height: 1.2; min-height: 6px; }
   /* --c: warna penanda, --bg: latar pucat, --ink: teks di atas --bg (kontras >= 4.5:1) */
-  .rv-c-ALL     { --c: #17a2b8; --bg: #e8f6f8; --ink: #0c5f6c; }
+  .rv-c-ALL     { --c: #343a40; --bg: #f1f3f5; --ink: #343a40; }
   .rv-c-PENDING { --c: #6c757d; --bg: #f1f3f5; --ink: #495057; }
   .rv-c-APPROVE { --c: #28a745; --bg: #e9f6ec; --ink: #1d6b2f; }
   .rv-c-REVISI  { --c: #6f42c1; --bg: #f1ebfa; --ink: #59359a; }
@@ -218,6 +220,7 @@
             aria-pressed="{{ 'true' if key == 'ALL' else 'false' }}">
       <span class="rv-stat-label">{% if key != 'ALL' %}<span class="rv-dot" aria-hidden="true"></span>{% endif %}{{ label }}</span>
       <span class="rv-stat-num" data-count="{{ key }}">0</span>
+      <span class="rv-stat-sub" data-pct="{{ key }}">&nbsp;</span>
     </button>
     {% endfor %}
   </div>
@@ -574,7 +577,15 @@ document.addEventListener('DOMContentLoaded', function () {
   function renderCounts() {
     var c = { ALL: 0, PENDING: 0, APPROVE: 0, REVISI: 0, HOLD: 0, REJECT: 0 };
     items.forEach(function (p) { if (matches(p, true)) { c.ALL++; c[p.status]++; } });
-    Object.keys(c).forEach(function (k) { document.querySelector('[data-count="' + k + '"]').textContent = c[k]; });
+    Object.keys(c).forEach(function (k) {
+      var num = document.querySelector('[data-count="' + k + '"]');
+      num.textContent = c[k];
+      num.classList.toggle('is-zero', !c[k]);
+      var sub = document.querySelector('[data-pct="' + k + '"]');
+      // Total: progres review (semua selain yang masih menunggu)
+      if (k === 'ALL') sub.textContent = c.ALL ? (c.ALL - c.PENDING) + ' sudah ditinjau' : '–';
+      else sub.textContent = c[k] && c.ALL ? Math.round(c[k] * 100 / c.ALL) + '% dari total' : '–';
+    });
   }
 
   function renderPager(totalPages) {
