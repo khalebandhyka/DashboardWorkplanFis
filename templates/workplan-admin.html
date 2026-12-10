@@ -4,7 +4,7 @@
 {% set bulan = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'] %}
 {% set bisaTakeOut = bisaTakeOut|default(true) %}
 <style>
-  .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; --group: #eef3f8; --no-w: 48px; --th1-h: 35px; color: var(--text); }
+  .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; --group: #eef3f8; --no-w: 48px; --nama-w: 180px; --th1-h: 35px; color: var(--text); }
 
   .dm-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
   .dm-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
@@ -39,20 +39,28 @@
   .dm-table thead tr:first-child th { position: sticky; top: 0; z-index: 3; }
   .dm-table thead tr:nth-child(2) th { position: sticky; top: var(--th1-h); z-index: 3; }
 
-  /* Freeze Kolom No & Aplikasi (Scroll Horizontal) */
+  /* Freeze Kolom No, Nama Aplikasi & Deskripsi (Scroll Horizontal) */
   .dm-table thead tr:first-child th:nth-child(1),
   .dm-table tbody td:nth-child(1) { position: sticky; left: 0; width: var(--no-w); min-width: var(--no-w); max-width: var(--no-w); box-sizing: border-box; }
   .dm-table tbody td:nth-child(1) { z-index: 2; }
   .dm-table thead tr:first-child th:nth-child(1) { z-index: 5; }
 
   .dm-table thead tr:first-child th:nth-child(2),
-  .dm-table tbody td:nth-child(2) { position: sticky; left: var(--no-w); box-shadow: 2px 0 5px -2px rgba(0, 0, 0, .08); }
+  .dm-table tbody td:nth-child(2) { position: sticky; left: var(--no-w); }
   .dm-table tbody td:nth-child(2) { z-index: 2; }
   .dm-table thead tr:first-child th:nth-child(2) { z-index: 5; }
 
+  .dm-table thead tr:first-child th:nth-child(3),
+  .dm-table tbody td:nth-child(3) { position: sticky; left: calc(var(--no-w) + var(--nama-w)); box-shadow: 2px 0 5px -2px rgba(0, 0, 0, .08); }
+  .dm-table tbody td:nth-child(3) { z-index: 2; }
+  .dm-table thead tr:first-child th:nth-child(3) { z-index: 5; }
+
   .dm-muted { color: #adb5bd; }
   .dm-c { text-align: center; }
-  .dm-app { min-width: 220px; font-weight: 500; line-height: 1.35; }
+  .dm-nama { min-width: 180px; font-weight: 500; line-height: 1.35; }
+  .dm-kat { min-width: 120px; }
+  .dm-jenisapl { min-width: 130px; }
+  .dm-desk { min-width: 260px; line-height: 1.35; }
   .dm-pic { min-width: 120px; }
   .dm-sr { min-width: 150px; color: var(--muted); font-size: .8rem; line-height: 1.5; }
   .dm-note { min-width: 180px; }
@@ -168,7 +176,7 @@
     <div class="dm-filters">
       <div class="dm-search">
         <i class="fas fa-search"></i>
-        <input type="search" id="dm-q" class="form-control" placeholder="Cari deskripsi / no SR..." aria-label="Cari workplan">
+        <input type="search" id="dm-q" class="form-control" placeholder="Cari nama aplikasi / deskripsi / no SR..." aria-label="Cari workplan">
       </div>
       <select id="dm-pic" class="form-control" aria-label="Filter PIC FIS">
         <option value="">Semua PIC</option>
@@ -190,7 +198,10 @@
         <thead>
           <tr>
             <th rowspan="2">No</th>
-            <th rowspan="2" class="dm-left">Aplikasi</th>
+            <th rowspan="2" class="dm-left">Nama Aplikasi</th>
+            <th rowspan="2" class="dm-left">Deskripsi</th>
+            <th rowspan="2" class="dm-left">Kategori</th>
+            <th rowspan="2" class="dm-left">Jenis Aplikasi</th>
             <th rowspan="2" class="dm-left">User PIC FIS</th>
             <th rowspan="2" class="dm-left">Jenis Project</th>
             <th rowspan="2" class="dm-left">No. SR</th>
@@ -214,9 +225,12 @@
         </thead>
         <tbody>
         {% for d in listData %}
-          <tr data-search="{{ [d.deskripsi, d.pic, d.noSr, d.jadwal, d.statusDev]|select|join(' ')|lower }}" data-pic="{{ d.pic or '' }}" data-tahun="{{ d.tahun or '' }}" data-status="{{ d.statusDevKode }}">
+          <tr data-search="{{ [d.namaAplikasi, d.kategoriGrup, d.jenisAplikasi, d.deskripsi, d.pic, d.noSr, d.jadwal, d.statusDev]|select|join(' ')|lower }}" data-pic="{{ d.pic or '' }}" data-tahun="{{ d.tahun or '' }}" data-status="{{ d.statusDevKode }}">
             <td class="dm-c dm-muted dm-no"></td>
-            <td class="dm-app">{{ d.deskripsi }}</td>
+            <td class="dm-nama">{% if d.namaAplikasi %}{{ d.namaAplikasi }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-desk">{{ d.deskripsi }}</td>
+            <td class="dm-kat">{% if d.kategoriGrup %}{{ d.kategoriGrup }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-jenisapl">{% if d.jenisAplikasi %}{{ d.jenisAplikasi }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-pic">{% if d.pic %}{{ d.pic }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td>{% if d.jenisProject %}{{ d.jenisProject }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
             <td class="dm-sr">{% if d.noSr %}{% for s in d.noSr.replace(';', ',').split(',') %}{{ s.strip() }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
@@ -243,8 +257,6 @@
             <td class="dm-act">
               <button type="button" class="btn btn-info dm-view" title="Lihat" data-no="{{ d.no }}"><i class="fas fa-eye"></i></button>
               <button type="button" class="btn btn-primary dm-edit" title="Ubah" data-no="{{ d.no }}"><i class="fas fa-edit"></i></button>
-              <button type="button" class="btn btn-warning" title="PDF" data-no="{{ d.no }}"><i class="fas fa-file-pdf"></i></button>
-              <button type="button" class="btn btn-success" title="Dokumen" data-no="{{ d.no }}"><i class="fas fa-file-alt"></i></button>
             </td>
           </tr>
         {% endfor %}
@@ -806,7 +818,7 @@ document.addEventListener('DOMContentLoaded', function () {
     for (i = 0; i < cols; i++) widths.push(8);
 
     var wb = new ExcelJS.Workbook();
-    var ws = wb.addWorksheet(TAB[status][2], { views: [{ state: 'frozen', xSplit: 2, ySplit: hRows }] });
+    var ws = wb.addWorksheet(TAB[status][2], { views: [{ state: 'frozen', xSplit: 3, ySplit: hRows }] });
     var thin = { style: 'thin', color: { argb: 'FFBFBFBF' } };
     var border = { top: thin, left: thin, bottom: thin, right: thin };
 
@@ -882,6 +894,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var noTh = tbl.querySelector('thead tr:first-child th:first-child');
     if (groupTh) dmRoot.style.setProperty('--th1-h', groupTh.getBoundingClientRect().height + 'px');
     if (noTh) dmRoot.style.setProperty('--no-w', noTh.getBoundingClientRect().width + 'px');
+    var namaTh = tbl.querySelector('thead tr:first-child th:nth-child(2)');
+    if (namaTh) dmRoot.style.setProperty('--nama-w', namaTh.getBoundingClientRect().width + 'px');
   }
 
   // Scrollbar horizontal yang selalu terlihat di bawah layar, disinkronkan dengan tabel

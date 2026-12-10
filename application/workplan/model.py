@@ -51,7 +51,9 @@ def getDataMaster_model(costCenter=None):
             COALESCE(tahun_dev::text, sr_tahun::text) AS tahun,
             prioritas_user AS prioritas,
             to_char(jadwal_develove, 'YYYY-MM') AS jadwal_mulai,
-            to_char(jadwal_develove2, 'YYYY-MM') AS jadwal_selesai
+            to_char(jadwal_develove2, 'YYYY-MM') AS jadwal_selesai,
+            nama_aplikasi,
+            kategori
         FROM fis_workplan_dtl
     """
     params = {}

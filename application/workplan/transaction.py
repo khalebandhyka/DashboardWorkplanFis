@@ -81,7 +81,7 @@ def getDataMaster(costCenter=None):
         'no', 'deskripsi', 'dept', 'kategoriGrup', 'pic', 'jenisProject',
         'noSr', 'approvalIt', 'statusSr', 'keterangan',
         'jadwal', 'statusDev', 'targetModul', 'modulDisetujui', 'totalRealisasi'
-    ) + DOK_KEYS + BULAN_KEYS + ('tahun', 'prioritas', 'jadwalMulai', 'jadwalSelesai')
+    ) + DOK_KEYS + BULAN_KEYS + ('tahun', 'prioritas', 'jadwalMulai', 'jadwalSelesai', 'namaAplikasi', 'jenisAplikasi')
 
     hasil = []
     for row in data['data']:
