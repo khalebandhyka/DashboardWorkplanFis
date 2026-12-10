@@ -1,0 +1,635 @@
+import json
+from datetime import datetime
+from common.satconnectserver2.satlog import Logger
+from flask import flash, render_template, session
+from .model import (
+    Get_listMenu_model, HapusRole_model, HapusUser_model, SimpanRolePage_model, SimpanUser_model,
+    get_nama_user_model, getMenu_model, getRole_model,
+    SimpanRole_model, getUserAkses_model, get_pengusul_profile_model,
+    getReviewPengajuan_model, getPicFis_model, getJenisAplikasi_model, SimpanReview_model,
+    getDraftPengajuan_model, getDraftFiles_model, getWorkplanFile_model,
+    cekPrioritasPengajuan_model, simpanDraftPengajuan_model,
+    kirimDraftPengajuan_model, hapusDraftPengajuan_model, getDataMaster_model,
+    isAdminUser_model
+)
+
+STATUS_REVIEW = ('APPROVE', 'HOLD', 'REJECT')
+KATEGORI_GRUP = ('MSM', 'DIVISIONAL', 'Aplikasi Core')
+MAX_PRIORITY = 2147483647
+FIXED_LOGIN_PIN = '122333'
+ADMIN_ROLE_NAMES = ('admin', 'administrator')
+
+Log = Logger()
+
+
+def _err(message, title='Gagal'):
+    return json.dumps({'status': 'error', 'message': message, 'title': title})
+
+
+def isAdminUser(nik):
+    nik = str(nik or '').strip()
+    if not nik:
+        return False
+    data = isAdminUser_model({'nik': nik})
+    return bool(data.get('status') and data.get('data') and data['data'][0][0])
+
+
+def cek_login(nik, pin):
+    nik = (nik or '').strip()
+    if len(nik) != 10:
+        flash('NIK Tidak Sesuai!')
+        return render_template('login.html')
+    if pin != FIXED_LOGIN_PIN:
+        flash('PIN Tidak Sesuai!')
+        return render_template('login.html')
+
+    profile = getPengusulProfile(nik)
+    if not profile.get('status'):
+        if profile.get('message') == 'User tidak ditemukan':
+            flash('NIK Tidak Terdaftar!')
+        else:
+            Log.error("cek_login: " + str(profile.get('message')))
+            flash('Gagal membaca data karyawan.')
+        return render_template('login.html')
+
+    profile_nik = str(profile.get('nik') or '').strip()
+    if not profile_nik:
+        Log.error("cek_login: NIK karyawan kosong untuk NIK " + nik)
+        flash('Gagal membaca data karyawan.')
+        return render_template('login.html')
+
+    session['nik_portal'] = profile_nik
+    session['nama'] = profile.get('nama') or ''
+    session['jabatan'] = profile.get('jabatan') or ''
+    session['cost_center'] = profile.get('costCenter') or ''
+    session['toko_absen'] = '-'
+    session['kd_branch'] = '-'
+    session['email'] = '-'
+    session['divisi'] = '-'
+    session.permanent = True
+    return render_template('home.html')
+
+
+def getMenu(idUser):
+    menu_dict = {}
+    try:
+        values = {'nikUser': idUser}
+        data = getMenu_model(values)
+        for i in data['data']:
+            if i[2] is None:
+                menu_dict[i[3]] = {
+                    "code": str(i[3]),
+                    "name": i[0],
+                    "icon": "fa-book",
+                    "submenus": []
+                }
+        for i in data['data']:
+            if i[2] is not None and i[2] in menu_dict:
+                menu_dict[i[2]]["submenus"].append({
+                    "code": i[4],
+                    "name": i[0],
+                    "url":  i[1],
+                    "icon": "fa-circle"
+                })
+        return [m for m in menu_dict.values() if m["submenus"]]
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def getMenuDet(idUser):
+    hasil = []
+    try:
+        values = {'nikUser': idUser}
+        data = getMenu_model(values)
+        for i in data['data']:
+            if i[1]:
+                hasil.append(i[1])
+        return hasil
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def getRole(dept_id):
+    hasil = []
+    values = {'dept_id': dept_id}
+    try:
+        data = getRole_model(values)
+        for i in data['data']:
+            x = {}
+            x['kodeDept'] = i[0]
+            x['namaDept'] = i[1]
+            hasil.append(x)
+        if dept_id == 'a':
+            return hasil
+        else:
+            return data
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def SimpanRole(txt_nama_apl, idUser, txt_kdDept):
+    try:
+        nama = (txt_nama_apl or '').strip().upper()
+        kode = (txt_kdDept or '').strip()
+        if not nama:
+            return _err('Nama role wajib diisi.')
+        nama_admin = nama.lower() in ADMIN_ROLE_NAMES
+
+        if kode:
+            current = getRole_model({'dept_id': kode})
+            if not (current.get('status') and current.get('data')):
+                return _err('Role tidak ditemukan.')
+            nama_lama = (current['data'][0][1] or '').strip().upper()
+            if nama_lama.lower() in ADMIN_ROLE_NAMES:
+                if nama != nama_lama:
+                    return _err('Nama role Admin tidak dapat diubah.')
+            elif nama_admin:
+                return _err('Nama Admin/Administrator tidak boleh dipakai role lain.')
+        elif nama_admin:
+            return _err('Nama Admin/Administrator tidak boleh dipakai role lain.')
+
+        return SimpanRole_model({
+            'namaDept': nama,
+            'nikUser':  idUser,
+            'kdDept':   kode,
+        })
+    except Exception as e:
+        Log.error(str(e))
+        return _err('Terjadi kesalahan saat menyimpan role.')
+
+
+def HapusRole(role_id):
+    try:
+        return HapusRole_model({'role_id': role_id})
+    except Exception as e:
+        Log.error(str(e))
+        return json.dumps({'status': 'error', 'message': 'Terjadi kesalahan saat menghapus role.', 'title': 'Gagal'})
+
+
+def Get_listMenu(roleId):
+    menu_dict = {}
+    try:
+        values = {'roleId': roleId}
+        data = Get_listMenu_model(values)
+        for i in data['data']:
+            if i[2] is None:
+                menu_dict[i[0]] = {
+                    "kode": str(i[0]),
+                    "name": i[1],
+                    "submenus": []
+                }
+        for i in data['data']:
+            if i[2] is not None and i[2] in menu_dict:
+                menu_dict[i[2]]["submenus"].append({
+                    "kode": i[0],
+                    "name": i[1],
+                    "cek":  i[3],
+                })
+        return list(menu_dict.values())
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def TrxSimpanPageRole(txt_kd_role, idUser, kd_page):
+    try:
+        values = {
+            'kd_role':    txt_kd_role,
+            'pilihanpage': kd_page,
+            'nikUser':    idUser,
+        }
+        return SimpanRolePage_model(values)
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def getUserAkses(user):
+    hasil = []
+    values = {'user': user}
+    try:
+        data = getUserAkses_model(values)
+        for i in data['data']:
+            x = {}
+            x['nikUser']  = i[0]
+            x['namaUser'] = i[1]
+            x['kdRole']   = i[2]
+            x['namaRole'] = i[3]
+            hasil.append(x)
+        if user == 'a':
+            return hasil
+        else:
+            return data
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def TrxSimpanUser(txt_kd_role, idUser, txt_nik):
+    try:
+        txt_nik = (txt_nik or '').strip()
+        txt_kd_role = (txt_kd_role or '').strip()
+        idUser = str(idUser or '').strip()
+        if not txt_nik or not txt_kd_role:
+            return _err('NIK dan role wajib diisi.')
+
+        if not isAdminUser(idUser):
+            # Non-admin: hanya boleh akun sendiri, dan role tidak boleh berubah
+            # (kalau boleh, user biasa bisa menaikkan dirinya jadi Admin).
+            if txt_nik != idUser:
+                return _err('Anda hanya dapat mengubah akun sendiri.', 'Ditolak')
+            current = getUserAkses_model({'user': idUser})
+            if not (current.get('status') and current.get('data')) \
+                    or str(current['data'][0][2]) != txt_kd_role:
+                return _err('Perubahan role hanya dapat dilakukan oleh Admin.', 'Ditolak')
+
+        return SimpanUser_model({
+            'txt_kd_role': txt_kd_role,
+            'nikUser':     idUser,
+            'txt_nik':     txt_nik,
+        })
+    except Exception as e:
+        Log.error(str(e))
+        return _err('Terjadi kesalahan saat menyimpan user.')
+
+
+def getReviewPengajuan():
+    data = getReviewPengajuan_model()
+    if not data.get('status'):
+        Log.error("getReviewPengajuan: " + str(data.get('msg') or data.get('message')))
+        return []
+    keys = ('no', 'noFaktur', 'deskripsi', 'nikPengusul', 'namaPengusul', 'dept', 'costCenter',
+            'jenisAplikasi', 'kategoriGrup', 'prioritas', 'status', 'catatan',
+            'pic', 'noSr', 'jenisProject', 'keterangan', 'uReview', 'tglReview', 'picIt', 'programmer',
+            'kapasitas', 'devMulai', 'devSelesai')
+    hasil = []
+    for row in data['data']:
+        x = dict(zip(keys, row))
+        x['no'] = int(x['no'])
+        if x['kapasitas'] is not None:  # numeric -> angka JSON; 1.0 tampil sebagai 1
+            k = float(x['kapasitas'])
+            x['kapasitas'] = int(k) if k.is_integer() else k
+        x['status'] = x['status'] or 'PENDING'
+        hasil.append(x)
+    return hasil
+
+
+DOK_KEYS = ('formFmb', 'prosedur', 'package', 'uat', 'toDok', 'production', 'dummy', 'userManual')
+BULAN_KEYS = ('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec')
+
+
+def _flag(v):
+    return str(v).strip().upper() in ('Y', 'T', '1', 'TRUE', 'DONE', 'OK')
+
+
+def _int(v):
+    try:
+        return int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def getDataMaster():
+    data = getDataMaster_model()
+    if not data.get('status'):
+        Log.error("getDataMaster: " + str(data.get('msg') or data.get('message')))
+        return []
+    keys = (
+        'no', 'deskripsi', 'dept', 'kategoriGrup', 'pic', 'jenisProject',
+        'noSr', 'approvalIt', 'statusSr', 'keterangan',
+        'jadwal', 'statusDev', 'targetModul', 'modulDisetujui', 'totalRealisasi'
+    ) + DOK_KEYS + BULAN_KEYS
+
+    hasil = []
+    for row in data['data']:
+        x = dict(zip(keys, row))
+        for k in ('targetModul', 'modulDisetujui') + BULAN_KEYS:
+            x[k] = _int(x[k])
+        x['totalRealisasi'] = sum(x[b] for b in BULAN_KEYS)
+        for k in DOK_KEYS:
+            x[k] = _flag(x[k])
+        hasil.append(x)
+    return hasil
+
+
+def getPicFis():
+    data = getPicFis_model()
+    return [{'nik': r[0], 'nama': r[1]} for r in data['data']] if data.get('status') else []
+
+
+def getJenisAplikasi():
+    data = getJenisAplikasi_model()
+    return [r[0] for r in data['data']] if data.get('status') else []
+
+
+def SimpanReview(form, idUser):
+    try:
+        no = int(form.get('no', ''))
+    except (TypeError, ValueError):
+        return {'status': 'error', 'message': 'ID pengajuan tidak valid.', 'title': 'Gagal'}
+
+    status  = (form.get('status') or '').strip()
+    catatan = (form.get('catatan') or '').strip()
+    jenis   = (form.get('jenisAplikasi') or '').strip()
+    grup    = (form.get('kategoriGrup') or '').strip()
+    pic     = (form.get('pic') or '').strip()
+    pic_it     = (form.get('picIt') or '').strip()
+    programmer = (form.get('programmer') or '').strip()
+    kapasitas_raw = str(form.get('kapasitas') if form.get('kapasitas') is not None else '').strip()
+    dev_mulai     = (form.get('devMulai') or '').strip()
+    dev_selesai   = (form.get('devSelesai') or '').strip()
+
+    errors = []
+    kapasitas = None
+    if kapasitas_raw:
+        try:
+            kapasitas = float(kapasitas_raw)
+        except ValueError:
+            kapasitas = -1
+        if not (0 < kapasitas <= 9999):
+            errors.append('Kapasitas modul harus angka lebih dari 0.')
+    mulai, selesai = _bulan(dev_mulai), _bulan(dev_selesai)
+    if (dev_mulai and not mulai) or (dev_selesai and not selesai):
+        errors.append('Format jadwal dev tidak valid.')
+    elif mulai and selesai and selesai < mulai:
+        errors.append('Jadwal dev selesai tidak boleh sebelum jadwal mulai.')
+    if status not in STATUS_REVIEW:
+        errors.append('Status keputusan wajib dipilih.')
+    if grup not in KATEGORI_GRUP:
+        errors.append('Kategori wajib dipilih.')
+    if jenis not in getJenisAplikasi():
+        errors.append('Jenis aplikasi tidak valid.')
+    if pic not in [p['nama'] for p in getPicFis()]:
+        errors.append('PIC FIS tidak valid.')
+    if status in ('HOLD', 'REJECT') and not catatan:
+        errors.append('Catatan wajib diisi untuk keputusan Hold atau Reject.')
+    if len(catatan) > 2000:
+        errors.append('Catatan maksimal 2000 karakter.')
+    if len(pic_it) > 50 or len(programmer) > 50:
+        errors.append('PIC IT dan Programmer maksimal 50 karakter.')
+    if errors:
+        return {'status': 'error', 'message': ' '.join(errors), 'title': 'Data belum lengkap'}
+
+    return SimpanReview_model({
+        'no': no, 'status': status, 'catatan': catatan or None,
+        'jenis': jenis, 'grup': grup, 'pic': pic, 'nikUser': idUser,
+        'picIt': pic_it or None, 'programmer': programmer or None,
+        'kapasitas': kapasitas, 'devMulai': mulai, 'devSelesai': selesai,
+    })
+
+
+def _bulan(val):
+    """'YYYY-MM' dari input bulan -> tanggal 1 bulan itu (format kolom jadwal yang sudah ada); None jika kosong/tidak valid."""
+    try:
+        return datetime.strptime(val, '%Y-%m').date() if val else None
+    except ValueError:
+        return None
+
+
+def HapusUser(nik, idUser):
+    try:
+        nik = str(nik or '').strip()
+        idUser = str(idUser or '').strip()
+        if nik == idUser:
+            return _err('Anda tidak dapat menghapus akun sendiri.')
+        return HapusUser_model({'nik': nik, 'nikUser': idUser})
+    except Exception as e:
+        Log.error(str(e))
+        return _err('Terjadi kesalahan saat menghapus akun.')
+
+
+def getnamaKar(user):
+    values = {'nik': user}
+    try:
+        return get_nama_user_model(values)
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'error': ''}
+
+
+def getPengusulProfile(nik):
+    try:
+        return get_pengusul_profile_model({'nik': nik})
+    except Exception as e:
+        Log.error(str(e))
+        return {'status': False, 'message': 'Failed to retrieve data'}
+
+
+def getDraftPengajuan(nik):
+    data = getDraftPengajuan_model({'nik': nik})
+    if not data.get('status'):
+        Log.error("getDraftPengajuan: " + str(data.get('msg') or data.get('message')))
+        return []
+    keys = ('no', 'noFaktur', 'namaSystem', 'namaPengusul', 'costCenter', 'prioritas',
+            'tglInput', 'nikPengusul', 'departemen', 'deskripsi', 'legacyDokumen')
+    hasil = []
+    for row in data['data']:
+        item = dict(zip(keys, row))
+        item['no'] = int(item['no'])
+        item['prioritas'] = int(item['prioritas']) if item['prioritas'] is not None else None
+        item['tglInput'] = str(item['tglInput']) if item['tglInput'] else ''
+        item['flowchartName'] = ''
+        item['dataExcelName'] = ''
+        item['dokumen'] = ''
+        hasil.append(item)
+
+    files = getDraftFiles_model({'nik': nik})
+    if not files.get('status'):
+        Log.error("getDraftPengajuan files: " + str(files.get('msg') or files.get('message')))
+        return []
+    drafts_by_id = {item['no']: item for item in hasil}
+    for file_id, pengajuan_id, kategori, nama_file in files['data']:
+        item = drafts_by_id.get(int(pengajuan_id))
+        if not item:
+            continue
+        if kategori == 'FLOWCHART':
+            item['flowchartName'] = nama_file
+            item['flowchartFileId'] = int(file_id)
+        elif kategori == 'DATA_PENDUKUNG':
+            item['dataExcelName'] = nama_file
+            item['dataExcelFileId'] = int(file_id)
+    for item in hasil:
+        item['dokumen'] = '; '.join(
+            name for name in (item['flowchartName'], item['dataExcelName']) if name
+        )
+    return hasil
+
+
+def getWorkplanFile(file_id, nik):
+    try:
+        file_id = int(file_id)
+    except (TypeError, ValueError):
+        return {'status': 'not_found'}
+
+    data = getWorkplanFile_model({'id': file_id, 'nik': nik})
+    if not data.get('status'):
+        Log.error("getWorkplanFile: " + str(data.get('msg') or data.get('message')))
+        return {'status': 'error', 'message': 'Gagal mengambil file dari database.'}
+    if not data.get('data'):
+        return {'status': 'not_found'}
+    return {
+        'status': 'success',
+        'nama': data['data'][0][0],
+        'isi': data['data'][0][1],
+    }
+
+
+def cekPrioritasPengajuan(prioritas, no, nik):
+    if isinstance(prioritas, bool) or (
+        isinstance(prioritas, float) and not prioritas.is_integer()
+    ):
+        return {'status': 'error', 'message': 'Prioritas harus berupa bilangan bulat positif.'}
+    try:
+        prioritas = int(prioritas)
+    except (TypeError, ValueError):
+        return {'status': 'error', 'message': 'Prioritas harus berupa bilangan bulat positif.'}
+    if prioritas < 1 or prioritas > MAX_PRIORITY:
+        return {'status': 'error', 'message': 'Prioritas harus berupa bilangan bulat positif.'}
+
+    try:
+        no = int(no) if no not in (None, '') else None
+    except (TypeError, ValueError):
+        return {'status': 'error', 'message': 'Draft tidak valid.'}
+
+    profile = getPengusulProfile(nik)
+    if not profile.get('status'):
+        return {'status': 'error', 'message': 'Data Cost Center tidak ditemukan.'}
+    cost_center = (profile.get('costCenter') or '').strip()
+    if not cost_center:
+        return {'status': 'error', 'message': 'Cost Center belum tersedia pada data karyawan.'}
+
+    data = cekPrioritasPengajuan_model({
+        'costCenter': cost_center,
+        'prioritas': prioritas,
+        'no': no,
+        'nik': nik,
+    })
+    if not data.get('status') or not data.get('data'):
+        Log.error("cekPrioritasPengajuan: " + str(data.get('msg') or data.get('message')))
+        return {'status': 'error', 'message': 'Gagal memeriksa prioritas.'}
+
+    available = not data['data'][0][0]
+    return {
+        'status': 'success',
+        'available': available,
+        'message': (
+            'Prioritas tersedia untuk Cost Center {}.'.format(cost_center)
+            if available else
+            'Prioritas {} sudah digunakan pada Cost Center {}.'.format(prioritas, cost_center)
+        ),
+    }
+
+
+def countWords(value):
+    return len((value or '').strip().split()) if (value or '').strip() else 0
+
+
+def simpanDraftPengajuan(form, nik):
+    namaSystem = (form.get('namaSystem') or '').strip()
+    deskripsi = (form.get('deskripsi') or '').strip()
+    nama = (form.get('nama') or '').strip()
+    prioritas = form.get('prioritas')
+    costCenter = (form.get('costCenter') or '').strip()
+    departemen = (form.get('departemen') or '').strip()
+    files = form.get('files') or {}
+    no = form.get('no')
+
+    if len(nama) == 0:
+        return {'status': 'error', 'message': 'Nama pengusul tidak tersedia.', 'title': 'Gagal'}
+    if not namaSystem:
+        return {'status': 'error', 'message': 'Nama sistem / pengajuan wajib diisi.', 'title': 'Gagal'}
+    if countWords(namaSystem) > 75:
+        return {'status': 'error', 'message': 'Nama sistem / pengajuan maksimal 75 kata.', 'title': 'Gagal'}
+    if countWords(deskripsi) > 255:
+        return {'status': 'error', 'message': 'Deskripsi maksimal 255 kata.', 'title': 'Gagal'}
+    if isinstance(prioritas, bool) or (
+        isinstance(prioritas, float) and not prioritas.is_integer()
+    ):
+        return {
+            'status': 'error',
+            'message': 'Prioritas harus berupa bilangan bulat positif.',
+            'title': 'Gagal',
+        }
+    try:
+        prioritas = int(prioritas) if prioritas not in (None, '') else None
+    except (TypeError, ValueError):
+        return {
+            'status': 'error',
+            'message': 'Prioritas harus berupa bilangan bulat positif.',
+            'title': 'Gagal',
+        }
+    if prioritas is not None and (prioritas < 1 or prioritas > MAX_PRIORITY):
+        return {
+            'status': 'error',
+            'message': 'Prioritas harus berupa bilangan bulat positif.',
+            'title': 'Gagal',
+        }
+
+    try:
+        no = int(no) if no not in (None, '') else None
+    except (TypeError, ValueError):
+        no = None
+
+    profile = getPengusulProfile(nik)
+    if not profile.get('status'):
+        return {'status': 'error', 'message': 'Data pengusul tidak ditemukan.', 'title': 'Gagal'}
+    costCenter = (profile.get('costCenter') or '').strip()
+    departemen = (profile.get('jabatan') or '').strip()
+    if not costCenter:
+        return {'status': 'error', 'message': 'Cost Center belum tersedia pada data karyawan.', 'title': 'Gagal'}
+
+    return simpanDraftPengajuan_model({
+        'no': no, 'namaSystem': namaSystem, 'deskripsi': deskripsi or None, 'prioritas': prioritas,
+        'nama': nama, 'nik': nik, 'dept': departemen or None,
+        'costCenter': costCenter or None, 'files': files,
+        'tahunFaktur': datetime.now().year,
+    })
+
+
+def kirimDraftPengajuan(no, nik):
+    try:
+        no = int(no)
+    except (TypeError, ValueError):
+        return {'status': 'error', 'message': 'ID draft tidak valid.', 'title': 'Gagal'}
+    draft = next((item for item in getDraftPengajuan(nik) if item['no'] == no), None)
+    if not draft:
+        return {'status': 'error', 'message': 'Draft tidak ditemukan.', 'title': 'Gagal'}
+    if draft.get('prioritas') is not None and draft['prioritas'] > 0:
+        priority_check = cekPrioritasPengajuan(draft.get('prioritas'), no, nik)
+        if priority_check.get('status') != 'success':
+            return {'status': 'error', 'message': priority_check['message'], 'title': 'Gagal'}
+        if not priority_check['available']:
+            return {
+                'status': 'error',
+                'message': priority_check['message'],
+                'title': 'Prioritas sudah digunakan',
+            }
+    missing = []
+    if not draft.get('namaSystem'):
+        missing.append('Nama sistem')
+    if not draft.get('deskripsi'):
+        missing.append('Deskripsi')
+    if draft.get('prioritas') is None or draft['prioritas'] < 1:
+        missing.append('Prioritas berupa bilangan bulat positif')
+    if not draft.get('flowchartName'):
+        missing.append('Flowchart')
+    if not draft.get('dataExcelName'):
+        missing.append('Data Pendukung')
+    if missing:
+        return {
+            'status': 'error',
+            'message': 'Draft belum lengkap: ' + ', '.join(missing) + '.',
+            'title': 'Belum siap dikirim',
+        }
+    return kirimDraftPengajuan_model({'no': no, 'nik': nik})
+
+
+def hapusDraftPengajuan(no, nik):
+    try:
+        no = int(no)
+    except (TypeError, ValueError):
+        return {'status': 'error', 'message': 'ID draft tidak valid.', 'title': 'Gagal'}
+    return hapusDraftPengajuan_model({'no': no, 'nik': nik})
