@@ -47,6 +47,11 @@
   .ds-cell .v { display: block; font-size: 1.5rem; font-weight: 600; line-height: 1.3; }
   .ds-cell .p { font-size: .75rem; color: var(--muted); }
   .ds-cell:disabled { cursor: default; }
+  /* Panel dengan beberapa pengelompokan: tiap grup punya label, bar, dan angkanya sendiri */
+  .ds-clu { padding: 0 .5rem; }
+  .ds-clu + .ds-clu { border-left: 1px solid var(--line); padding-left: 1rem; margin-left: .5rem; }
+  .ds-clu-lbl { display: block; font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: .4rem; }
+  .ds-clu-cells { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0 -.5rem; }
   .ds-cell:disabled .v { color: #adb5bd; }
   @media (max-width: 1199px) { .ds-sum { grid-template-columns: 1fr; } .ds-lead { border-right: 0; border-bottom: 1px solid var(--line); } }
   @media (max-width: 767px) { .ds-split { grid-template-columns: 1fr; } .ds-group + .ds-group { border-left: 0; border-top: 1px solid var(--line); } }
@@ -147,7 +152,7 @@
     </div>
     <div class="ds-split">
       <div class="ds-group">
-        <div class="ds-group-head"><span class="ds-lbl">Status pengajuan</span><span class="ds-group-n" id="ds-st-n"></span></div>
+        <div class="ds-group-head"><span class="ds-lbl">Status project</span><span class="ds-group-n" id="ds-st-n"></span></div>
         <div class="ds-stack" id="ds-st-bar" aria-hidden="true"></div>
         <div class="ds-cells" id="ds-st-cells"></div>
       </div>
@@ -163,8 +168,8 @@
   <div class="row">
     <div class="col-lg-8 mb-3">
       <div class="ds-card">
-        <div class="ds-card-head"><h2><i class="fas fa-chart-line mr-1 text-primary"></i>Realisasi Modul per Bulan</h2><small>Batang: modul selesai · Garis: % kumulatif YTD</small></div>
-        <div class="ds-chart" id="ch-month"></div>
+        <div class="ds-card-head"><h2><i class="fas fa-chart-line mr-1 text-primary"></i>Realisasi Modul per Bulan</h2><small>% kumulatif terhadap target modul</small></div>
+        <div class="ds-chart" id="ch-month" style="height:340px"></div>
       </div>
     </div>
     <div class="col-lg-4 mb-3">
@@ -234,7 +239,21 @@
     REJECT:  { label: 'Reject', color: '#dc3545' },
     PENDING: { label: 'Menunggu review', color: '#17a2b8' }
   };
-  var DEV_COLOR = { 'DONE': '#28a745', 'Progres': '#007bff', 'Belum Mulai': '#ced4da' };
+  // Warna status hanya punya satu arti di seluruh halaman: hijau = selesai/disetujui, kuning = berjalan/menunggu,
+  // merah = di bawah target, abu-abu = belum ada. Biru hanya untuk jumlah di chart.
+  var C = { ok: '#28a745', wait: '#e0a800', bad: '#dc3545', none: '#ced4da', data: '#007bff' };
+  var DEV_COLOR = { 'DONE': C.ok, 'Progres': C.wait, 'Belum Mulai': C.none };
+  // Status project dari page Workplan: Approval IT (T/F) dan Status Project (N/L/T).
+  // N/L/T bukan baik/buruk, jadi memakai satu rona biru keabuan, bukan warna status.
+  var PROJ = {
+    IT_OK: { label: 'Disetujui IT', color: C.ok, hit: function (r) { return r.approvalIt === 'T'; } },
+    IT_NO: { label: 'Belum disetujui IT', color: C.wait, hit: function (r) { return r.approvalIt === 'F'; } },
+    N:     { label: 'New', color: '#2f4b6e', hit: function (r) { return r.statusProject === 'N'; } },
+    L:     { label: 'Lanjutan', color: '#5f7fa6', hit: function (r) { return r.statusProject === 'L'; } },
+    T:     { label: 'Take Out', color: '#9fb3cc', hit: function (r) { return r.statusProject === 'T'; } },
+    // Kosong / nilai lama di luar N/L/T, supaya New + Lanjutan + Take Out + ini = total project
+    X:     { label: 'Status belum diisi', color: C.none, hit: function (r) { return ['N', 'L', 'T'].indexOf(r.statusProject) < 0; } }
+  };
   // Nilai kosong dipetakan ke label agar tetap bisa difilter dan diklik
   var FILTERS = [
     { key: 'tahun', label: 'Periode Tahun SR', empty: 'Tanpa Tahun', sort: 'desc' },
@@ -266,7 +285,8 @@
     credits: { enabled: false },
     title: { text: null },
     chart: { style: { fontFamily: 'inherit' }, backgroundColor: 'transparent' },
-    colors: ['#007bff', '#20c997', '#fd7e14', '#6f42c1', '#e83e8c', '#17a2b8', '#ffc107', '#6c757d', '#28a745'],
+    // Tanpa hijau/kuning/abu-abu: warna itu sudah dipakai untuk status
+    colors: ['#007bff', '#fd7e14', '#6f42c1', '#e83e8c', '#17a2b8', '#795548', '#343a40'],
     legend: { itemStyle: { fontWeight: '500', fontSize: '11px' } },
     plotOptions: { series: { cursor: 'pointer', animation: { duration: 400 } } }
   });
@@ -315,20 +335,31 @@
   }
 
   // ===== Ringkasan =====
-  // Bar proporsi + angka per kategori; klik angka membuka daftar SR-nya
-  function renderGroup(prefix, order, colors, labels, rows, key, title) {
-    var g = groupBy(rows, key);
-    var total = rows.length;
-    document.getElementById(prefix + '-bar').innerHTML = order.map(function (k) {
-      var n = (g[k] || []).length;
-      return n ? '<span style="flex-grow:' + n + ';background:' + colors[k] + '" title="' + esc(labels[k]) + ': ' + n + '"></span>' : '';
-    }).join('');
+  // Bar proporsi + angka per kategori; klik angka membuka daftar SR-nya.
+  // g = {kategori: [baris]}. clusters = [[label, [kategori...]], ...]: pengelompokan yang tidak saling lepas
+  // ditampilkan terpisah, masing-masing dengan bar sendiri, supaya tiap bar tetap berjumlah 100%.
+  function renderGroup(prefix, order, colors, labels, g, total, title, clusters) {
+    function bar(keys) {
+      return keys.map(function (k) {
+        var n = (g[k] || []).length;
+        return n ? '<span style="flex-grow:' + n + ';background:' + colors[k] + '" title="' + esc(labels[k]) + ': ' + n + '"></span>' : '';
+      }).join('');
+    }
+    function cellsOf(keys) {
+      return keys.map(function (k) {
+        var n = (g[k] || []).length;
+        return '<button type="button" class="ds-cell" data-k="' + k + '" style="--c:' + colors[k] + '"' + (n ? '' : ' disabled') + '>' +
+          '<span class="k">' + esc(labels[k]) + '</span><span class="v">' + fmt(n, 0) + '</span><span class="p">' + (n ? fmt(pct(n, total)) + '%' : '&ndash;') + '</span></button>';
+      }).join('');
+    }
+    var topBar = document.getElementById(prefix + '-bar');
     var cells = document.getElementById(prefix + '-cells');
-    cells.innerHTML = order.map(function (k) {
-      var n = (g[k] || []).length;
-      return '<button type="button" class="ds-cell" data-k="' + k + '" style="--c:' + colors[k] + '"' + (n ? '' : ' disabled') + '>' +
-        '<span class="k">' + esc(labels[k]) + '</span><span class="v">' + fmt(n, 0) + '</span><span class="p">' + (n ? fmt(pct(n, total)) + '%' : '&ndash;') + '</span></button>';
-    }).join('');
+    topBar.hidden = !!clusters;
+    topBar.innerHTML = clusters ? '' : bar(order);
+    cells.innerHTML = clusters ? clusters.map(function (c) {
+      return '<div class="ds-clu" style="flex:' + c[1].length + ' 1 auto"><span class="ds-clu-lbl">' + esc(c[0]) + '</span>' +
+        '<div class="ds-stack" aria-hidden="true">' + bar(c[1]) + '</div><div class="ds-clu-cells">' + cellsOf(c[1]) + '</div></div>';
+    }).join('') : cellsOf(order);
     cells.querySelectorAll('.ds-cell').forEach(function (b) {
       b.onclick = function () { openList(title + ': ' + labels[b.dataset.k], g[b.dataset.k] || []); };
     });
@@ -340,7 +371,7 @@
     var real = sum(ok, function (r) { return r.realisasi; });
     var p = pct(real, target);
     // Ambang 40% / 80% sama dengan dashboard Apps Script
-    var lv = p >= 80 ? ['Sesuai target', '#28a745'] : p >= 40 ? ['Berjalan', '#e0a800'] : ['Di bawah 40%', '#dc3545'];
+    var lv = p >= 80 ? ['Sesuai target', C.ok] : p >= 40 ? ['Berjalan', C.wait] : ['Di bawah 40%', C.bad];
     document.getElementById('kpi-ytd-val').textContent = fmt(p, 1) + '%';
     var st = document.getElementById('kpi-ytd-state');
     st.textContent = lv[0]; st.style.color = lv[1];
@@ -351,17 +382,20 @@
     document.getElementById('kpi-ytd-target').textContent = fmt(target);
     document.getElementById('kpi-ytd-left').textContent = fmt(Math.max(0, target - real));
 
-    var stLabels = {};
-    Object.keys(STATUS).forEach(function (k) { stLabels[k] = STATUS[k].label; });
-    var stColors = {};
-    Object.keys(STATUS).forEach(function (k) { stColors[k] = STATUS[k].color; });
-    document.getElementById('ds-st-n').textContent = fmt(rows.length, 0) + ' SR';
-    renderGroup('ds-st', Object.keys(STATUS), stColors, stLabels, rows, 'status', 'SR');
+    // Hanya baris dari fis_workplan_dtl (pengajuan yang belum disinkron tidak punya status project)
+    var wp = rows.filter(function (r) { return r.workplan; });
+    var pLabels = {}, pColors = {}, pGroup = {};
+    Object.keys(PROJ).forEach(function (k) {
+      pLabels[k] = PROJ[k].label; pColors[k] = PROJ[k].color; pGroup[k] = wp.filter(PROJ[k].hit);
+    });
+    document.getElementById('ds-st-n').textContent = fmt(wp.length, 0) + ' project';
+    renderGroup('ds-st', Object.keys(PROJ), pColors, pLabels, pGroup, wp.length, 'Project',
+      [['Approval IT', ['IT_OK', 'IT_NO']], ['Status', ['N', 'L', 'T', 'X']]]);
 
     var devOrder = ['DONE', 'Progres', 'Belum Mulai'];
     var devLabels = { 'DONE': 'Selesai', 'Progres': 'Progres', 'Belum Mulai': 'Belum mulai' };
     document.getElementById('ds-dev-n').textContent = fmt(ok.length, 0) + ' SR disetujui';
-    renderGroup('ds-dev', devOrder, DEV_COLOR, devLabels, ok, 'statusDev', 'Development');
+    renderGroup('ds-dev', devOrder, DEV_COLOR, devLabels, groupBy(ok, 'statusDev'), ok.length, 'Development');
   }
 
   // ===== Chart =====
@@ -384,15 +418,39 @@
     var ok = rows.filter(isOk);
     var target = sum(ok, function (r) { return r.target; });
     var perBulan = BULAN.map(function (_, m) { return sum(ok, function (r) { return r.bulan[m]; }); });
+    // Dua panel berbagi sumbu bulan (bukan dua skala ditumpuk di satu plot):
+    // atas = % kumulatif terhadap target vs target linier, bawah = modul selesai per bulan.
+    var last = -1;
+    perBulan.forEach(function (v, i) { if (v > 0) last = i; });
     var cum = 0;
-    var cumPct = perBulan.map(function (v) { cum += v; return Math.round(pct(cum, target) * 100) / 100; });
+    var cumPct = perBulan.map(function (v, i) { cum += v; return i <= last ? Math.round(pct(cum, target) * 10) / 10 : null; });
+    // shortcut: target dianggap rata per bulan (target setahun / 12); ganti kalau ada target per bulan di database
+    var planPct = BULAN.map(function (_, i) { return Math.round((i + 1) * 1000 / 12) / 10; });
+    var AX = { color: '#868e96', fontSize: '11px' };
+    var endLbl = { enabled: true, formatter: function () { return fmt(this.y) + '%'; }, style: { fontSize: '12px', fontWeight: '700', textOutline: 'none' } };
     if (!emptyChart('ch-month', ok)) draw('ch-month', {
-      xAxis: { categories: BULAN, crosshair: true },
-      yAxis: [{ title: { text: 'Modul' }, allowDecimals: false }, { title: { text: '% kumulatif' }, labels: { format: '{value}%' }, opposite: true, min: 0, max: Math.max(100, Math.ceil(cumPct[11] || 0)), endOnTick: false }],
-      tooltip: { shared: true },
+      chart: { spacingTop: 4, spacingRight: 12 },
+      legend: { align: 'left', verticalAlign: 'top', margin: 14, itemStyle: { fontWeight: '500', fontSize: '11px', color: '#495057' }, symbolRadius: 2 },
+      xAxis: { categories: BULAN, lineColor: '#dee2e6', tickLength: 0, labels: { style: AX }, crosshair: { color: 'rgba(0,0,0,.035)' } },
+      yAxis: [
+        { top: '0%', height: '58%', min: 0, max: 100, tickInterval: 25, title: { text: null }, labels: { format: '{value}%', style: AX }, gridLineColor: '#f1f3f5' },
+        { top: '76%', height: '24%', offset: 0, min: 0, tickAmount: 2, allowDecimals: false, title: { text: null }, labels: { style: AX }, gridLineColor: '#f1f3f5' }
+      ],
+      tooltip: { shared: true, backgroundColor: '#fff', borderColor: '#dee2e6', shadow: false, formatter: function () {
+        var i = this.points[0].point.index;
+        return '<b>' + BULAN[i] + '</b><br>' + fmt(perBulan[i]) + ' modul selesai' +
+          (cumPct[i] != null ? '<br>Kumulatif: <b>' + fmt(cumPct[i]) + '%</b>' : '') +
+          '<br><span style="color:#868e96">Target: ' + fmt(planPct[i]) + '%</span>';
+      } },
       series: [
-        { type: 'column', name: 'Modul selesai', data: perBulan, color: '#007bff', borderRadius: 3, tooltip: { valueSuffix: ' modul' } },
-        { type: 'spline', name: '% kumulatif YTD', yAxis: 1, data: cumPct, color: '#fd7e14', marker: { radius: 4 }, tooltip: { valueSuffix: '%' } }
+        { type: 'line', name: 'Realisasi kumulatif', data: cumPct.map(function (v, i) {
+            return { y: v, dataLabels: i === last ? Highcharts.merge({ align: 'left', x: 6, y: 12, color: C.data }, endLbl) : { enabled: false } };
+          }), color: C.data, lineWidth: 2.5, zIndex: 3, marker: { radius: 4, lineWidth: 2, lineColor: '#fff', symbol: 'circle' } },
+        { type: 'line', name: 'Target (linier)', data: planPct.map(function (v, i) {
+            return { y: v, dataLabels: i === last ? Highcharts.merge({ align: 'right', x: -6, y: -2, color: '#868e96' }, endLbl) : { enabled: false } };
+          }), color: '#adb5bd', dashStyle: 'ShortDash', lineWidth: 1.5, zIndex: 2, marker: { enabled: false } },
+        { type: 'column', name: 'Modul selesai per bulan', yAxis: 1, data: perBulan, color: '#9ec5fe', borderRadius: 2, maxPointWidth: 26,
+          states: { hover: { color: C.data } } }
       ],
       plotOptions: { series: { point: { events: { click: function () {
         var m = this.index;
@@ -453,7 +511,7 @@
       yAxis: { title: { text: null }, labels: { format: '{value}%' }, min: 0, max: 100 },
       legend: { enabled: false },
       tooltip: { formatter: function () { var p = this.point; return '<b>' + esc(p.name) + '</b><br>' + fmt(p.re) + ' / ' + fmt(p.t) + ' modul (' + fmt(p.y) + '%)<br>' + p.n + ' SR disetujui'; } },
-      series: [{ data: items.map(function (x) { x.color = x.y >= 80 ? '#28a745' : x.y >= 40 ? '#ffc107' : '#dc3545'; return x; }), borderRadius: 3, dataLabels: { enabled: true, format: '{y}%', style: { fontSize: '10px' } },
+      series: [{ data: items.map(function (x) { x.color = x.y >= 80 ? C.ok : x.y >= 40 ? C.wait : C.bad; return x; }), borderRadius: 3, dataLabels: { enabled: true, format: '{y}%', style: { fontSize: '10px' } },
         point: { events: { click: function () { toggleFilter(key, this.name); } } } }]
     });
     // Tinggi menyesuaikan jumlah batang agar label tidak bertumpuk

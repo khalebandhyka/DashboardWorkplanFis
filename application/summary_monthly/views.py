@@ -6,7 +6,7 @@ from . import transaction
 summary_monthly_bp = Blueprint("summary_monthly", __name__)
 
 
-@summary_monthly_bp.route('/summary_monthly/')
+@summary_monthly_bp.route('/summary-monthly/')
 @login_required
 @role_required
 def summaryMonthly():

@@ -178,7 +178,8 @@ def getDashboardSummary_model(costCenter=None):
                to_char(jadwal_develove, 'YYYY-MM-DD'), to_char(jadwal_develove2, 'YYYY-MM-DD'),
                kapasitas_modul, {kap},
                form_fmb, prosedur, p_package, uat, p_to, production, dummy, user_manual,
-               catatan_review
+               catatan_review,
+               TRUE, app_it, status_project
         FROM public.fis_workplan_dtl
         WHERE %(costCenter)s::text IS NULL OR upper(btrim(cost_centre)) = upper(btrim(%(costCenter)s))
         UNION ALL
@@ -188,7 +189,8 @@ def getDashboardSummary_model(costCenter=None):
                NULL, NULL,
                kapasitas_modul, {", ".join(["NULL"] * 12)},
                {", ".join(["NULL"] * 8)},
-               catatan_review
+               catatan_review,
+               FALSE, NULL, NULL
         FROM public.penampung_pengajuan
         WHERE status_sinkronisasi = 'BELUM'
           AND status_review IN ('PENDING', 'REVISI', 'HOLD', 'REJECT')
