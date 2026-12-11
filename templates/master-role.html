@@ -153,6 +153,7 @@
 </div>
 
 <script src="{{ url_for('static', filename='plugins/jquery/jQuery-2.2.0.min.js') }}"></script>
+<script src="{{ url_for('static', filename='plugins/jquery/jQuery-2.2.0.min.js') }}"></script>
 <!--sweetalert-->
 <link rel="stylesheet" href="{{ url_for('static', filename='css/sweetalert2.min.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome.min.css') }}">
@@ -177,6 +178,7 @@ $(function () {
     apply();
 
     $(document).on('click', '.tambah-record', function (e) {
+        e.preventDefault();
         e.preventDefault();
         let id = $(this).attr('data-id');
         var $content = $("#modal-lg .modal-content");
