@@ -1,0 +1,175 @@
+{% extends "index.html" %}
+{% block content %}
+<style>
+  .activity-log { color: #212529; }
+  .activity-log-head { padding: 1.25rem 1.5rem .85rem; }
+  .activity-log-head h1 { margin: 0; font-size: 1.4rem; font-weight: 600; }
+  .activity-log-head p { margin: .25rem 0 0; color: #6c757d; font-size: .875rem; }
+  .activity-log-card { background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; overflow: hidden; }
+  .activity-log-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; padding: 1rem 1.25rem; border-bottom: 1px solid #e3e6ea; }
+  .activity-log-filters label { display: block; margin-bottom: .3rem; color: #495057; font-size: .75rem; font-weight: 600; }
+  .activity-log-filters .form-control { height: 36px; font-size: .85rem; }
+  .activity-log-filters .search-field { flex: 1 1 240px; }
+  .activity-log-filters .search-field input { width: 100%; }
+  .activity-log-filters .date-field { flex: 0 1 155px; }
+  .activity-log-summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .9rem 1.25rem; }
+  .activity-log-summary h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+  .activity-log-table { min-width: 960px; margin: 0; font-size: .85rem; }
+  .activity-log-table thead th { padding: .65rem .75rem; background: #f8f9fa; color: #6c757d; border-bottom: 1px solid #e3e6ea; font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+  .activity-log-table tbody td { padding: .75rem; border-top: 1px solid #eef0f2; vertical-align: top; }
+  .activity-log-table tbody tr:hover { background: #fafbfc; }
+  .activity-log-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .activity-log-time small, .activity-log-user small, .activity-log-action small { display: block; margin-top: .2rem; color: #6c757d; }
+  .activity-log-ip { color: #495057; font-family: monospace; font-size: .8rem; }
+  .activity-log-category { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+  .activity-log-dot { width: 7px; height: 7px; border-radius: 50%; background: #87909a; }
+  .activity-log-dot.add { background: #28a745; }
+  .activity-log-dot.edit { background: #e0a800; }
+  .activity-log-dot.delete, .activity-log-dot.login-failed { background: #dc3545; }
+  .activity-log-dot.view { background: #17a2b8; }
+  .activity-log-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 1.25rem; border-top: 1px solid #e3e6ea; }
+  .activity-log-pagination p { margin: 0; color: #6c757d; font-size: .78rem; }
+  .activity-log-pagination .form-control { height: 32px; width: auto; font-size: .8rem; }
+  @media (max-width: 575px) {
+    .activity-log-head { padding-right: 1rem; padding-left: 1rem; }
+    .activity-log-filters, .activity-log-summary, .activity-log-pagination { padding-right: .9rem; padding-left: .9rem; }
+  }
+</style>
+
+<div class="activity-log">
+  <header class="activity-log-head">
+    <h1>Log Aktivitas</h1>
+    <p>Riwayat aktivitas pengguna di aplikasi Workplan</p>
+  </header>
+
+  {% if db_error %}
+  <div class="alert alert-danger mx-3" role="alert">
+    <strong>Log gagal dimuat.</strong> {{ db_error }}
+  </div>
+  {% endif %}
+
+  <section class="activity-log-card mx-3 mb-3">
+    <form method="GET" action="{{ url_for('activity_log.index') }}" class="activity-log-filters">
+      <div class="search-field">
+        <label for="activityQuery">Cari</label>
+        <input id="activityQuery" class="form-control" type="search" name="q" value="{{ filters.q }}"
+               placeholder="Nama, NIK, atau aktivitas">
+      </div>
+      <div>
+        <label for="activityCategory">Kategori</label>
+        <select id="activityCategory" class="form-control" name="kategori">
+          <option value="">Semua</option>
+          {% for category in kategori_list %}
+          <option value="{{ category }}" {{ 'selected' if filters.kategori == category else '' }}>
+            {{ category|replace('_', ' ')|title }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="date-field">
+        <label for="activityFrom">Dari tanggal</label>
+        <input id="activityFrom" class="form-control" type="date" name="dari" value="{{ filters.dari }}">
+      </div>
+      <div class="date-field">
+        <label for="activityUntil">Sampai tanggal</label>
+        <input id="activityUntil" class="form-control" type="date" name="sampai" value="{{ filters.sampai }}">
+      </div>
+      <input type="hidden" name="per_page" value="{{ per_page }}">
+      <div class="d-flex" style="gap:.4rem">
+        <button type="submit" class="btn btn-primary btn-sm px-3">Cari</button>
+        <a href="{{ url_for('activity_log.index') }}" class="btn btn-default btn-sm">Reset</a>
+      </div>
+    </form>
+
+    <div class="activity-log-summary">
+      <h2>Aktivitas <span class="badge badge-light">{{ total }} aktivitas</span></h2>
+      <a href="{{ request.full_path }}" class="btn btn-default btn-sm" title="Muat ulang aktivitas terbaru">
+        <i class="fas fa-sync-alt" aria-hidden="true"></i> Refresh
+      </a>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table activity-log-table">
+        <caption class="sr-only">Daftar log aktivitas, aktivitas terbaru ditampilkan lebih dahulu</caption>
+        <thead>
+          <tr>
+            <th scope="col">Waktu</th>
+            <th scope="col">User</th>
+            <th scope="col">Kategori</th>
+            <th scope="col">Aktivitas</th>
+            <th scope="col" class="text-center">Jumlah</th>
+            <th scope="col">IP</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          {% set category = row.kategori or '' %}
+          {% set dot_class = 'add' if category == 'TAMBAH_DATA' else 'edit' if category == 'UBAH_DATA' else 'delete' if category == 'HAPUS_DATA' else 'view' if category in ringkas else '' %}
+          {% if 'gagal' in (row.aksi or '')|lower %}{% set dot_class = 'login-failed' %}{% endif %}
+          <tr>
+            <td class="activity-log-time">
+              {{ row.waktu.strftime('%d-%b-%Y') if row.waktu else '–' }}
+              <small>{{ row.waktu.strftime('%H:%M:%S') if row.waktu else '' }}</small>
+            </td>
+            <td class="activity-log-user">
+              <strong>{{ row.nama or row.nik or '–' }}</strong>
+              <small>{{ row.nik or '–' }}{% if row.user_level %} · {{ row.user_level }}{% endif %}</small>
+            </td>
+            <td>
+              <span class="activity-log-category">
+                <span class="activity-log-dot {{ dot_class }}"></span>
+                {{ category|replace('_', ' ')|title }}
+              </span>
+            </td>
+            <td class="activity-log-action">
+              {{ row.aksi }}
+              {% if row.detail %}<small>{{ row.detail }}</small>{% endif %}
+            </td>
+            <td class="text-center">
+              {% if category in ringkas and row.jumlah > 1 %}
+              <span class="badge badge-light">{{ row.jumlah }}&times;</span>
+              {% else %}1{% endif %}
+            </td>
+            <td class="activity-log-ip" title="{{ row.user_agent or '' }}">{{ row.ip or '–' }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="text-center text-muted py-5">
+              {{ 'Tidak ada aktivitas yang cocok dengan filter.' if filters.q or filters.kategori or filters.dari or filters.sampai else 'Belum ada aktivitas tercatat.' }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% set args = request.args.to_dict() %}
+    <nav class="activity-log-pagination" aria-label="Halaman log aktivitas">
+      <p>Halaman {{ page }} dari {{ pages }} ({{ total }} baris)</p>
+      <div class="d-flex flex-wrap align-items-center" style="gap:.5rem">
+        <form method="GET" class="d-flex align-items-center" style="gap:.4rem">
+          {% for key, value in args.items() if key not in ('per_page', 'page') %}
+          <input type="hidden" name="{{ key }}" value="{{ value }}">
+          {% endfor %}
+          <label for="activityPerPage" class="mb-0 text-muted small">Baris</label>
+          <select id="activityPerPage" class="form-control" name="per_page" onchange="this.form.submit()">
+            {% for option in per_page_options %}
+            <option value="{{ option }}" {{ 'selected' if option == per_page else '' }}>{{ option }}</option>
+            {% endfor %}
+          </select>
+        </form>
+        {% if page > 1 %}
+        <a class="btn btn-default btn-sm" href="{{ url_for('activity_log.index', **dict(args, page=page - 1)) }}">‹ Sebelumnya</a>
+        {% else %}
+        <span class="btn btn-default btn-sm disabled" aria-disabled="true">‹ Sebelumnya</span>
+        {% endif %}
+        {% if page < pages %}
+        <a class="btn btn-default btn-sm" href="{{ url_for('activity_log.index', **dict(args, page=page + 1)) }}">Berikutnya ›</a>
+        {% else %}
+        <span class="btn btn-default btn-sm disabled" aria-disabled="true">Berikutnya ›</span>
+        {% endif %}
+      </div>
+    </nav>
+  </section>
+</div>
+{% endblock %}

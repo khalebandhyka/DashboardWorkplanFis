@@ -25,5 +25,16 @@
         </li>
         {% endfor %}
         {% endfor %}
+
+        {% if is_admin %}
+        <li class="nav-header">AUDIT</li>
+        <li class="nav-item">
+          <a href="{{ url_for('activity_log.index') }}"
+             class="nav-link {% if request.path.startswith('/log-aktivitas') %}active{% endif %}">
+            <i class="nav-icon fas fa-history"></i>
+            <p>Log Aktivitas</p>
+          </a>
+        </li>
+        {% endif %}
     </ul>
 </nav>

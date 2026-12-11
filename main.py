@@ -12,6 +12,7 @@ from application.summary_all.views import summary_all_bp
 from application.summary_monthly.views import summary_monthly_bp
 from application.summary_quarter.views import summary_quarter_bp
 from application.workplan.views import workplan_bp
+from application.activity_log.views import activity_log_bp
 from context_processor.menu_context import inject_menus
 
 Log = Logger()
@@ -28,6 +29,7 @@ app.register_blueprint(summary_all_bp)
 app.register_blueprint(summary_monthly_bp)
 app.register_blueprint(summary_quarter_bp)
 app.register_blueprint(workplan_bp)
+app.register_blueprint(activity_log_bp)
 
 app.secret_key = 'M5rpm$v2.25'
 app.permanent_session_lifetime = timedelta(hours=1)
