@@ -3,7 +3,7 @@
 {% set quarter = [('Q1', 'Jan – Mar'), ('Q2', 'Jan – Jun'), ('Q3', 'Jan – Sep'), ('Q4', 'Jan – Des')] %}
 {% set bisaTakeOut = bisaTakeOut|default(false) %}
 <style>
-  .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; --group: #eef3f8; --no-w: 48px; --nama-w: 180px; --th1-h: 35px; color: var(--text); }
+  .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; --no-w: 48px; --nama-w: 180px; --th1-h: 35px; color: var(--text); }
 
   .dm-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
   .dm-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
@@ -24,25 +24,29 @@
   #dm-wrap { max-height: 70vh; overflow: auto; position: relative; scrollbar-width: none; }
   #dm-wrap::-webkit-scrollbar { display: none; }
 
-  .dm-table { width: 100%; margin: 0; font-size: .875rem; border-collapse: separate; border-spacing: 0; }
-  .dm-table th { background: var(--soft); color: var(--muted); font-size: .8rem; font-weight: 600;
-                 padding: .6rem .6rem; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line-soft); white-space: nowrap; text-align: center; vertical-align: middle; }
-  .dm-table th.dm-left { text-align: left; }
-  .dm-table th.dm-mon { background: var(--group); color: #495057; line-height: 1.25; }
-  .dm-table th.dm-mon small { display: block; font-weight: 400; color: var(--muted); }
-  .dm-table th.dm-sub { padding: .4rem .4rem; font-size: .75rem; }
-  .dm-table td { background: #fff; padding: .7rem .6rem; border-top: 1px solid var(--line-soft); border-left: 1px solid var(--line-soft); vertical-align: middle; }
+  /* Tabel = garis baris + perataan. Garis vertikal hanya di awal tiap grup realisasi (YTD, Q1–Q4) */
+  .dm-table { width: 100%; margin: 0; font-size: .875rem; font-variant-numeric: tabular-nums; border-collapse: separate; border-spacing: 0; }
+  .dm-table th { background: #fff; color: var(--muted); font-size: .75rem; font-weight: 500;
+                 padding: .55rem .75rem; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: left; vertical-align: bottom; }
+  .dm-table th.dm-c { text-align: center; }
+  .dm-table th.dm-r, .dm-table th.dm-sub { text-align: right; }
+  .dm-table th.dm-mon { color: var(--text); font-weight: 600; text-align: center; line-height: 1.25; padding-bottom: .4rem; border-bottom-color: var(--line-soft); }
+  .dm-table th.dm-mon small { display: block; font-size: .7rem; font-weight: 400; color: var(--muted); }
+  .dm-table th.dm-sub { padding: .35rem .75rem; }
+  .dm-table td { background: #fff; padding: .7rem .75rem; border-top: 1px solid var(--line-soft); vertical-align: middle; }
   .dm-table tbody tr:first-child td { border-top: 0; }
   .dm-table tbody tr:hover td { background: #fafbfc; }
-  .dm-table th:first-child, .dm-table td:first-child { border-left: 0; }
+  .dm-table th.dm-mon, .dm-table thead tr:nth-child(2) th:nth-child(odd), .dm-table td.dm-mod { border-left: 1px solid var(--line); }
+  /* Total Realisasi YTD = angka utama halaman: satu langkah tone, bukan warna */
+  .dm-table .dm-ytd, .dm-table tbody tr:hover td.dm-ytd { background: #f3f5f7; }
 
   /* Freeze 2 baris header (scroll vertikal) */
   .dm-table thead tr:nth-child(1) th { position: sticky; top: 0; z-index: 3; }
   .dm-table thead tr:nth-child(2) th { position: sticky; top: var(--th1-h); z-index: 3; }
 
   /* Baris TOTAL selalu terlihat di bawah tabel */
-  .dm-table tfoot td { position: sticky; bottom: 0; z-index: 3; background: var(--group); font-weight: 700; border-top: 2px solid var(--line); }
-  .dm-tot-label { text-transform: uppercase; letter-spacing: .03em; color: #495057; }
+  .dm-table tfoot td { position: sticky; bottom: 0; z-index: 3; background: var(--soft); font-weight: 600; padding-top: .8rem; padding-bottom: .8rem; border-top: 1px solid #d5d9de; }
+  .dm-tot-label { color: var(--text); }
 
   /* Freeze kolom No, Nama Aplikasi & Deskripsi (scroll horizontal) */
   .dm-table thead tr:first-child th:nth-child(1),
@@ -60,26 +64,30 @@
   .dm-muted { color: #adb5bd; }
   .dm-c { text-align: center; }
   .dm-nama { min-width: 180px; font-weight: 500; line-height: 1.35; }
-  .dm-desk { min-width: 260px; line-height: 1.35; }
-  .dm-pic { min-width: 120px; }
-  .dm-sr { min-width: 150px; color: var(--muted); font-size: .8rem; line-height: 1.5; }
-  .dm-jadwal { min-width: 100px; text-align: center; color: var(--muted); font-size: .8rem; }
-  .dm-num { text-align: center; font-weight: 600; }
+  .dm-desk { min-width: 280px; line-height: 1.4; }
+  .dm-pic { min-width: 170px; line-height: 1.35; }
+  .dm-sr { color: var(--muted); font-size: .8rem; line-height: 1.5; white-space: nowrap; }
+  .dm-jadwal { min-width: 100px; text-align: center; color: var(--muted); font-size: .8rem; white-space: nowrap; }
+  .dm-r { text-align: right; }
+  .dm-num { text-align: right; font-weight: 600; }
 
-  /* Realisasi kumulatif: M = modul, % = persentase terhadap target modul */
-  .dm-mod { min-width: 38px; padding-left: .3rem !important; padding-right: .3rem !important; text-align: center; font-weight: 600; color: #1f2d5a; }
-  .dm-mod.total { color: #17a2b8; }
-  .dm-pct { min-width: 78px; padding-left: .3rem !important; padding-right: .3rem !important; text-align: center; font-weight: 700; white-space: nowrap; }
-  .dm-table td.dm-pct.plow { background: #ffe0e0; color: #d32f2f; }
-  .dm-table td.dm-pct.pmid { background: #fff3c4; color: #c77700; }
-  .dm-table td.dm-pct.p100 { background: #dcfce7; color: #15803d; }
+  /* Realisasi kumulatif: M = modul, % = persentase terhadap target modul.
+     Blok warna persen: merah < 50%, kuning < 100%, hijau = 100% */
+  .dm-mod { min-width: 44px; text-align: right; color: var(--text); }
+  .dm-mod.total { font-weight: 600; }
+  /* Blok persen = kotak membulat di dalam sel (bukan isi sel penuh), supaya antarbaris tidak menyatu jadi pita warna */
+  .dm-pct { min-width: 92px; padding-left: .5rem !important; padding-right: .5rem !important; text-align: right; font-weight: 600; white-space: nowrap; }
+  .dm-pct > span { display: inline-block; min-width: 76px; padding: .2rem .5rem; border-radius: 6px; text-align: right; }
+  .dm-table td.dm-pct.plow > span { background: #fde8e8; color: #c62828; }
+  .dm-table td.dm-pct.pmid > span { background: #fff1c7; color: #9a5b00; }
+  .dm-table td.dm-pct.p100 > span { background: #e2f5e7; color: #1b7a3a; }
   .dm-table td.dm-pct.pn { color: #adb5bd; font-weight: 400; }
 
-  .dm-badge { display: inline-block; min-width: 72px; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 600; text-align: center; background: #f1f3f5; color: #6c757d; }
-  .dm-badge.ok { background: #e9f6ec; color: #28a745; }
-  .dm-badge.new { background: #e7f1ff; color: #007bff; }
-  .dm-badge.lanjut { background: #e9f6ec; color: #28a745; }
-  .dm-badge.out { background: #fdeaea; color: #dc3545; }
+  .dm-badge { display: inline-block; flex: none; min-width: 64px; padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 500; text-align: center; white-space: nowrap; background: #f1f3f5; color: #495057; }
+  .dm-badge.ok { background: #e6f4ea; color: #1e6b34; }
+  .dm-badge.new { background: #e7f0fb; color: #1d4f91; }
+  .dm-badge.lanjut { background: #e6f4ea; color: #1e6b34; }
+  .dm-badge.out { background: #fdecec; color: #a61e1e; }
 
   .dm-hbar { position: sticky; bottom: 0; z-index: 6; height: 17px; overflow-x: auto; overflow-y: hidden; background: #fff; border-top: 1px solid var(--line); }
   .dm-hbar > div { height: 1px; }
@@ -99,12 +107,12 @@
 
 <div class="container-fluid pt-3 pb-4 dm">
   <div class="dm-head mb-3">
-    <h1>Summary Quarter / YTD</h1>
+    <h1>Summary Quarter - YTD</h1>
   </div>
 
   <div class="dm-card">
     <div class="dm-card-head">
-      <h2 id="dm-title">Daftar Summary Quarter / YTD</h2>
+      <h2 id="dm-title">Daftar Summary Quarter - YTD</h2>
       <small id="dm-shown" aria-live="polite"></small>
     </div>
 
@@ -125,31 +133,31 @@
         <option value="">Semua Tahun</option>
         {% for t in listData|map(attribute='tahun')|select|unique|sort(reverse=true) %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
       </select>
-      <button type="button" id="dm-export" class="btn btn-success dm-export"><i class="fas fa-file-excel mr-1"></i>Export Excel</button>
+      <button type="button" id="dm-export" class="btn btn-light border dm-export"><i class="fas fa-file-excel mr-1 text-success" aria-hidden="true"></i>Export Excel</button>
     </div>
 
     <div id="dm-wrap">
       <table class="dm-table" id="dm-tbl">
         <thead>
           <tr>
-            <th rowspan="2">No</th>
-            <th rowspan="2" class="dm-left">Nama Aplikasi</th>
-            <th rowspan="2" class="dm-left">Deskripsi</th>
-            <th rowspan="2" class="dm-left">User PIC FIS</th>
-            <th rowspan="2" class="dm-left">Jenis Project</th>
-            <th rowspan="2">Prioritas</th>
-            <th rowspan="2" class="dm-left">No. SR</th>
-            <th rowspan="2">Approval IT</th>
-            <th rowspan="2">Status SR</th>
-            <th rowspan="2">Jadwal</th>
-            <th rowspan="2">Status Project</th>
-            <th rowspan="2">Target Modul</th>
-            <th rowspan="2">Modul Disetujui</th>
-            <th colspan="2" class="dm-mon">Total Realisasi YTD</th>
+            <th rowspan="2" class="dm-c">No</th>
+            <th rowspan="2">Nama Aplikasi</th>
+            <th rowspan="2">Deskripsi</th>
+            <th rowspan="2">User PIC FIS</th>
+            <th rowspan="2">Jenis Project</th>
+            <th rowspan="2" class="dm-c">Prioritas</th>
+            <th rowspan="2">No. SR</th>
+            <th rowspan="2" class="dm-c">Approval IT</th>
+            <th rowspan="2" class="dm-c">Status SR</th>
+            <th rowspan="2" class="dm-c">Jadwal</th>
+            <th rowspan="2" class="dm-c">Status Project</th>
+            <th rowspan="2" class="dm-r">Target Modul</th>
+            <th rowspan="2" class="dm-r">Modul Disetujui</th>
+            <th colspan="2" class="dm-mon dm-ytd">Total Realisasi YTD<small>Jan – Des</small></th>
             {% for kode, rentang in quarter %}<th colspan="2" class="dm-mon">{{ kode }}<small>{{ rentang }}</small></th>{% endfor %}
           </tr>
           <tr>
-            {% for i in range(5) %}<th class="dm-sub">M</th><th class="dm-sub">%</th>{% endfor %}
+            {% for i in range(5) %}<th class="dm-sub{{ ' dm-ytd' if i == 0 }}">M</th><th class="dm-sub{{ ' dm-ytd' if i == 0 }}">%</th>{% endfor %}
           </tr>
         </thead>
         <tbody>
@@ -170,7 +178,7 @@
             <td class="dm-num">{{ d.target }}</td>
             <td class="dm-num">{{ d.modulDisetujui }}</td>
             {# Kolom pertama = Total Realisasi YTD (sama dengan Q4, Jan–Des), lalu Q1–Q4 #}
-            {% for i in [3, 0, 1, 2, 3] %}<td class="dm-mod{{ ' total' if loop.first }}">{{ d.q[i] }}</td><td class="dm-pct {{ d.qPctClass[i] }}">{% if d.qPct[i] is not none %}{{ '%.2f'|format(d.qPct[i]) }}%{% else %}-{% endif %}</td>{% endfor %}
+            {% for i in [3, 0, 1, 2, 3] %}<td class="dm-mod{{ ' total dm-ytd' if loop.first }}">{{ d.q[i] }}</td><td class="dm-pct {{ d.qPctClass[i] }}{{ ' dm-ytd' if loop.first }}">{% if d.qPct[i] is not none %}<span>{{ '%.2f'|format(d.qPct[i]) }}%</span>{% else %}-{% endif %}</td>{% endfor %}
           </tr>
         {% endfor %}
         </tbody>
@@ -216,7 +224,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // Judul, nama file, dan nama sheet export menurut pilihan dropdown status
   // '' = Semua (New dan Lanjut), 'T' = Take Out
   var TAB = {
-    '':  ['Daftar Summary Quarter / YTD', 'summary-quarter', 'Summary Quarter'],
+    '':  ['Daftar Summary Quarter - YTD', 'summary-quarter', 'Summary Quarter'],
     'T': ['Daftar Take Out', 'summary-quarter-take-out', 'Take Out']
   };
 
@@ -287,7 +295,7 @@ document.addEventListener('DOMContentLoaded', function () {
     [qs4[3]].concat(qs4).forEach(function (m, i) {
       var p = t > 0 ? r2(m * 100 / t) : null;
       totM[i].textContent = r2(m);
-      totP[i].textContent = p === null ? '-' : p.toFixed(2) + '%';
+      totP[i].replaceChildren(p === null ? '-' : node('span', '', p.toFixed(2) + '%'));
       totP[i].className = 'dm-pct ' + pctClass(p);
     });
     tbl.tFoot.style.display = filtered.length ? '' : 'none';

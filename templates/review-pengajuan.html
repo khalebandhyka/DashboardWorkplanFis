@@ -57,8 +57,8 @@
 
   .rv-table { width: 100%; margin: 0; font-size: .875rem; font-variant-numeric: tabular-nums; }
   /* Lebar kolom tetap (lihat <colgroup>): kolom tidak bergeser saat isi halaman/filter berganti.
-     Nama Aplikasi mengisi sisa ruang; di layar sempit tabel digeser ke samping, bukan kolomnya menyempit. */
-  .rv-table { table-layout: fixed; min-width: 1600px; }
+     Deskripsi mengisi sisa ruang (min. ~280px); di layar sempit tabel digeser ke samping, bukan kolomnya menyempit. */
+  .rv-table { table-layout: fixed; min-width: 1770px; }
   .rv-table td { overflow-wrap: anywhere; }
   .rv-one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Header sama dengan tabel Workplan (monitoring-dan-progres.html): huruf biasa, latar abu-abu muda */
@@ -81,6 +81,9 @@
   .rv-cc { display: block; margin-top: .1rem; font-size: .8rem; color: var(--muted); }
   .rv-app-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
                  white-space: pre-line; font-weight: 500; line-height: 1.35; }
+  /* td tidak bisa di-clamp (display:-webkit-box merusak layout tabel): Nama Aplikasi cukup tebal, Deskripsi teks biasa */
+  td.rv-app-name { display: table-cell; }
+  .rv-app-desc { font-weight: 400; color: #495057; }
 
   /* Pending yang pernah direview = dikirim ulang setelah Revisi */
   .rv-resubmit { display: block; margin-top: .15rem; color: #868e96; font-size: .7rem; white-space: nowrap; }
@@ -266,8 +269,9 @@
           <col style="width: 44px">   <!-- No -->
           <col style="width: 200px">  <!-- No. Faktur: format tetap, muat utuh -->
           <col style="width: 140px">  <!-- Nama Pengusul -->
-          <col style="width: 210px">  <!-- Departemen + Cost Center -->
-          <col>                       <!-- Nama Aplikasi: sisa ruang -->
+          <col style="width: 150px">  <!-- Departemen + Cost Center -->
+          <col style="width: 200px">  <!-- Nama Aplikasi (hasil review) -->
+          <col>                       <!-- Deskripsi: sisa ruang -->
           <col style="width: 150px">  <!-- Jenis Aplikasi: dibungkus, bukan dipotong "…" -->
           <col style="width: 130px">  <!-- Kategori: "Aplikasi Core" muat satu baris -->
           <col style="width: 150px">  <!-- PIC FIS -->
@@ -282,6 +286,7 @@
             <th>Nama Pengusul</th>
             <th>Departemen</th>
             <th>Nama Aplikasi</th>
+            <th>Deskripsi</th>
             <th>Jenis Aplikasi</th>
             <th>Kategori</th>
             <th>PIC FIS</th>
@@ -509,7 +514,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var items = JSON.parse(document.getElementById('rv-data').textContent);
   var byNo = {};
   function searchText(p) {
-    return [p.noFaktur, p.deskripsi, p.namaPengusul, p.dept, p.costCenter, p.jenisAplikasi, p.pic, p.picIt, p.programmer]
+    return [p.noFaktur, p.namaAplikasi, p.deskripsi, p.namaPengusul, p.dept, p.costCenter, p.jenisAplikasi, p.pic, p.picIt, p.programmer]
       .filter(Boolean).join(' ').toLowerCase();
   }
   items.forEach(function (p) { byNo[p.no] = p; p._search = searchText(p); });
@@ -625,7 +630,7 @@ document.addEventListener('DOMContentLoaded', function () {
     el.body.replaceChildren();
     if (!pageItems.length) {
       var tr0 = node('tr'), td0 = node('td', 'rv-empty', 'Tidak ada pengajuan yang sesuai dengan filter.');
-      td0.colSpan = 11; tr0.appendChild(td0); el.body.appendChild(tr0);
+      td0.colSpan = 12; tr0.appendChild(td0); el.body.appendChild(tr0);
     }
     pageItems.forEach(function (p, i) {
       var tr = node('tr');
@@ -635,9 +640,10 @@ document.addEventListener('DOMContentLoaded', function () {
       var deptTd = cell('rv-dept', p.dept);
       if (!isEmpty(p.costCenter)) deptTd.appendChild(node('span', 'rv-cc', p.costCenter));
       tr.appendChild(deptTd);
+      tr.appendChild(cell('rv-app-name', p.namaAplikasi));
 
       var app = node('td', 'rv-app');
-      var name = node('div', 'rv-app-name', orDash(p.deskripsi));
+      var name = node('div', 'rv-app-name rv-app-desc', orDash(p.deskripsi));
       name.title = p.deskripsi || '';
       app.appendChild(name);
       tr.appendChild(app);
