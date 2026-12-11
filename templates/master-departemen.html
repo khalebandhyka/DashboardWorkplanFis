@@ -1,0 +1,275 @@
+{% extends "index.html" %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/sweetalert2.min.css') }}">
+<script src="{{ url_for('static', filename='js/sweetalert2.min.js') }}" defer></script>
+<style>
+  /* Kerangka sama dengan Master Role / Master User */
+  .dm { --line: #e3e6ea; --line-soft: #eef0f2; --muted: #6c757d; --text: #212529; --soft: #f8f9fa; color: var(--text); }
+  .dm-head h1 { font-size: 1.4rem; font-weight: 600; margin: 0; }
+  .dm-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
+  .dm-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .dm-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem;
+                  padding: .75rem 1.25rem; border-bottom: 1px solid var(--line); }
+  .dm-card-title { display: flex; align-items: baseline; gap: .6rem; }
+  .dm-card-head h2 { font-size: 1rem; font-weight: 600; margin: 0; }
+  .dm-card-head small { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .dm-tools { display: flex; align-items: center; gap: .5rem; }
+  .dm-search { position: relative; width: 280px; }
+  @media (max-width: 575.98px) { .dm-tools { width: 100%; } .dm-search { flex: 1; width: auto; } }
+  .dm-search .fas { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: #adb5bd; font-size: .8rem; }
+  .dm-search input { height: 34px; padding-left: 2rem; font-size: .85rem; border-color: var(--line); }
+  .dm-btn { height: 34px; font-size: .85rem; white-space: nowrap; }
+  /* #007bff hanya 4:1 dengan teks putih; #0062cc lolos 4.5:1 dan sama dengan tombol Simpan di modal */
+  .dm-btn.btn-primary { background-color: #0062cc; border-color: #0062cc; }
+  .dm-btn.btn-primary:hover { background-color: #0056b3; border-color: #0056b3; }
+  #dm-wrap { max-height: 70vh; overflow: auto; position: relative; }
+  .dm-table { width: 100%; margin: 0; font-size: .875rem; border-collapse: separate; border-spacing: 0; }
+  .dm-table th { height: 38px; padding: 0 1rem; background: #fff; color: #6b7280; font-size: .8rem; font-weight: 500;
+                 border-bottom: 1px solid var(--line); white-space: nowrap; text-align: left; vertical-align: middle;
+                 position: sticky; top: 0; z-index: 3; }
+  .dm-table td { height: 50px; padding: .4rem 1rem; border-top: 1px solid var(--line); vertical-align: middle; }
+  .dm-table tbody tr:first-child td { border-top: 0; }
+  .dm-table tbody tr:hover td { background: #fafbfc; }
+  /* Baris lanjutan cost center yang sama: kode tidak diulang, garis tipis, jadi terbaca sebagai satu kelompok */
+  .dm-table tr.dm-cont td { border-top-color: var(--line-soft); }
+  .dm-table tr.dm-cont td.dm-code { border-top-color: transparent; color: transparent; }
+  .dm-muted { color: #adb5bd; }
+  .dm-code { width: 120px; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dm-name { width: 32%; font-weight: 500; }
+  .dm-jab { color: #4b5563; }
+  .dm-sub { display: block; margin-top: .1rem; font-size: .75rem; color: #8b93a1; font-variant-numeric: tabular-nums; }
+  .dm-table .dm-act { width: 1%; white-space: nowrap; text-align: center; }
+  .dm-actions { display: inline-flex; gap: .15rem; }
+  .dm-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px;
+             background: none; color: #6c757d; font-size: .85rem; }
+  .dm-icon:hover { background: #f1f3f5; color: #212529; }
+  .dm-icon.is-danger:hover { background: #fcebec; color: #c82333; }
+  .dm-icon:focus-visible { outline: 2px solid #80bdff; outline-offset: 1px; }
+  .dm-empty { display: none; text-align: center; color: var(--muted); padding: 3rem 1rem; }
+
+  /* Modal: bentuk sama dengan modal-role.html */
+  .mr { --line: #e3e6ea; --muted: #5f6368; }
+  .mr .modal-header { align-items: flex-start; padding: 1.1rem 1.5rem .9rem; border-bottom: 1px solid var(--line); }
+  .mr .modal-title { font-size: 1.1rem; font-weight: 600; line-height: 1.35; }
+  .mr-sub { margin: .15rem 0 0; font-size: .85rem; color: var(--muted); }
+  .mr .close { text-shadow: none; }
+  .mr .modal-body { padding: 1.25rem 1.5rem; }
+  .mr .form-group > label { display: block; font-size: .875rem; font-weight: 500; margin-bottom: .3rem; }
+  .mr .form-group > label small { font-weight: 400; color: var(--muted); }
+  .mr .form-control { font-size: .9rem; border-color: #ced4da; }
+  .mr .is-code { text-transform: uppercase; }
+  .mr .is-code::placeholder { text-transform: none; }
+  .mr .form-control[readonly] { background: #f4f5f7; }
+  .mr-error { display: none; margin: 0; font-size: .85rem; color: #a71d2a; }
+  .mr-hint { display: block; margin: -.6rem 0 1rem; font-size: .8rem; color: var(--muted); }
+  .mr .modal-footer { padding: .8rem 1.5rem; border-top: 1px solid var(--line); }
+  .mr .modal-footer > * { margin: 0 0 0 .5rem; }
+  .mr .btn-primary { background: #0062cc; border-color: #0062cc; }
+  .mr .btn-primary:hover { background: #0056b3; border-color: #0056b3; }
+</style>
+
+<div class="container-fluid pt-3 pb-4 dm">
+  <div class="dm-head mb-3">
+    <h1>Master Departemen</h1>
+    <p>Daftar departemen (cost center) beserta jabatan di dalamnya. Tambah jika ada departemen atau jabatan baru.</p>
+  </div>
+
+  <div class="dm-card">
+    <div class="dm-card-head">
+      <div class="dm-card-title">
+        <h2>Daftar Departemen</h2>
+        <small id="dm-shown" aria-live="polite"></small>
+      </div>
+      <div class="dm-tools">
+        <div class="dm-search">
+          <i class="fas fa-search" aria-hidden="true"></i>
+          <input type="search" id="dm-q" class="form-control" placeholder="Cari departemen atau jabatan..." aria-label="Cari departemen">
+        </div>
+        <button type="button" class="btn btn-primary dm-btn" id="dm-add"><i class="fas fa-plus mr-1"></i>Tambah Departemen</button>
+      </div>
+    </div>
+
+    <div id="dm-wrap">
+      <table class="dm-table" id="dm-tbl">
+        <thead>
+          <tr>
+            <th>Cost Center</th>
+            <th>Nama Departemen</th>
+            <th>Jabatan</th>
+            <th class="dm-act">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for d in listDept %}
+          <tr data-kode="{{ d.kode }}" data-nama="{{ d.nama }}" data-kd-div="{{ d.kdDiv }}" data-nama-div="{{ d.namaDiv }}"
+              data-search="{{ [d.kode, d.nama, d.kdDiv, d.namaDiv]|join(' ')|lower }}">
+            <td class="dm-code">{% if d.kdDiv %}{{ d.kdDiv }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-name">{% if d.namaDiv %}{{ d.namaDiv }}{% else %}<span class="dm-muted">-</span>{% endif %}</td>
+            <td class="dm-jab">{{ d.nama }}<span class="dm-sub">{{ d.kode }}</span></td>
+            <td class="dm-act">
+              <div class="dm-actions">
+                <button type="button" class="dm-edit dm-icon" title="Ubah" aria-label="Ubah jabatan {{ d.nama }}">
+                  <i class="fas fa-pen" aria-hidden="true"></i></button>
+                <button type="button" class="dm-del dm-icon is-danger" title="Hapus" aria-label="Hapus jabatan {{ d.nama }}">
+                  <i class="fas fa-trash-alt" aria-hidden="true"></i></button>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div class="dm-empty" id="dm-empty">Tidak ada data yang sesuai.</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="md-modal" tabindex="-1" role="dialog" aria-labelledby="md-title" aria-hidden="true">
+  <div class="modal-dialog" role="document" style="max-width: 520px;">
+    <div class="modal-content" style="border: 0; border-radius: 8px;">
+      <form id="md-form" class="mr" novalidate>
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title" id="md-title">Tambah Departemen</h5>
+            <p class="mr-sub" id="md-sub"></p>
+          </div>
+          <button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
+        </div>
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group col-sm-4">
+              <label for="md-kd-div">Cost Center</label>
+              <input type="text" class="form-control is-code" id="md-kd-div" name="kd_div" maxlength="{{ maxLen.kd_div }}" list="md-div-list" placeholder="Mis. F310" autocomplete="off" required>
+            </div>
+            <div class="form-group col-sm-8">
+              <label for="md-nama-div">Nama Departemen</label>
+              <input type="text" class="form-control" id="md-nama-div" name="nama_div" maxlength="{{ maxLen.nama_div }}" placeholder="Mis. Account Payable" autocomplete="off" required>
+            </div>
+          </div>
+          <small class="mr-hint">Cost center yang sudah ada muncul sebagai pilihan saat diketik.</small>
+          <div class="form-row">
+            <div class="form-group col-sm-4 mb-0">
+              <label for="md-kode">Kode Jabatan</label>
+              <input type="text" class="form-control is-code" id="md-kode" name="kode" maxlength="{{ maxLen.kode }}" placeholder="Mis. F3101" autocomplete="off" required>
+            </div>
+            <div class="form-group col-sm-8 mb-0">
+              <label for="md-nama">Nama Jabatan</label>
+              <input type="text" class="form-control" id="md-nama" name="nama" maxlength="{{ maxLen.nama }}" placeholder="Mis. Account Payable Manager" autocomplete="off" required>
+            </div>
+          </div>
+          <datalist id="md-div-list">
+            {% for kd in listDept|map(attribute='kdDiv')|select|unique %}<option value="{{ kd }}">{% endfor %}
+          </datalist>
+          <p class="mr-error mt-3" id="md-error" role="alert"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light border" data-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-primary" id="md-save">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var URL_SIMPAN = {{ url_for('master_departemen.simpanDepartemen')|tojson }};
+  var URL_HAPUS = {{ url_for('master_departemen.hapusDepartemen')|tojson }};
+  var rows = Array.prototype.slice.call(document.querySelectorAll('#dm-tbl tbody tr'));
+  var q = document.getElementById('dm-q');
+
+  // Pencarian + nomor urut otomatis
+  function apply() {
+    var kw = q.value.trim().toLowerCase(), n = 0, prev = null;
+    rows.forEach(function (tr) {
+      var ok = !kw || tr.dataset.search.indexOf(kw) > -1;
+      tr.hidden = !ok;
+      if (!ok) return;
+      n++;
+      // Dihitung dari baris yang tampil, jadi kelompok tetap benar saat pencarian aktif
+      tr.classList.toggle('dm-cont', !!tr.dataset.kdDiv && tr.dataset.kdDiv === prev);
+      prev = tr.dataset.kdDiv;
+    });
+    var nCc = {};
+    rows.forEach(function (tr) { if (tr.dataset.kdDiv) nCc[tr.dataset.kdDiv] = 1; });
+    document.getElementById('dm-shown').textContent = kw ? n + ' dari ' + rows.length + ' jabatan'
+      : rows.length + ' jabatan · ' + Object.keys(nCc).length + ' cost center';
+    document.getElementById('dm-empty').style.display = n ? 'none' : 'block';
+  }
+  var timer;
+  q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(apply, 150); });
+  apply();
+
+  function post(url, body) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (res) {
+        return res.json().catch(function () {
+          return { status: 'error', message: res.status === 403 ? 'Anda tidak punya akses ke halaman ini.' : 'Terjadi kesalahan di server.' };
+        });
+      });
+  }
+
+  // Satu modal untuk tambah & ubah; kode jabatan = primary key fis_dept, jadi dikunci saat ubah
+  var form = document.getElementById('md-form'), err = document.getElementById('md-error'), save = document.getElementById('md-save');
+  var f = { kode: form.kode, nama: form.nama, kd_div: form.kd_div, nama_div: form.nama_div };
+  var ubah = false;
+  function showError(msg) { err.textContent = msg || ''; err.style.display = msg ? 'block' : 'none'; }
+  function openModal(tr) {
+    ubah = !!tr;
+    f.kode.value = tr ? tr.dataset.kode : '';
+    f.nama.value = tr ? tr.dataset.nama : '';
+    f.kd_div.value = tr ? tr.dataset.kdDiv : '';
+    f.nama_div.value = tr ? tr.dataset.namaDiv : '';
+    f.kode.readOnly = ubah;
+    document.getElementById('md-title').textContent = ubah ? 'Ubah Departemen' : 'Tambah Departemen';
+    document.getElementById('md-sub').textContent = ubah ? 'Kode jabatan tidak dapat diubah.' : 'Kode jabatan harus unik.';
+    save.textContent = ubah ? 'Simpan Perubahan' : 'Tambah Departemen';
+    showError('');
+    $('#md-modal').modal('show');
+  }
+  $('#md-modal').on('shown.bs.modal', function () { f.kd_div.focus(); });
+  form.addEventListener('input', function () { showError(''); });
+
+  document.getElementById('dm-add').addEventListener('click', function () { openModal(null); });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var wajib = [['kd_div', 'Cost center'], ['nama_div', 'Nama departemen'], ['kode', 'Kode jabatan'], ['nama', 'Nama jabatan']];
+    for (var i = 0; i < wajib.length; i++) {
+      if (!f[wajib[i][0]].value.trim()) { showError(wajib[i][1] + ' wajib diisi.'); f[wajib[i][0]].focus(); return; }
+    }
+    save.disabled = true;
+    post(URL_SIMPAN, { ubah: ubah, kode: f.kode.value, nama: f.nama.value, kd_div: f.kd_div.value, nama_div: f.nama_div.value })
+      .then(function (res) {
+        if (res.status !== 'success') { showError(res.message); return; }
+        appToast.next(res.message);
+        location.reload();
+      })
+      .catch(function () { showError('Tidak dapat terhubung ke server. Coba lagi.'); })
+      .finally(function () { save.disabled = false; });
+  });
+
+  document.getElementById('dm-tbl').addEventListener('click', function (e) {
+    var btn = e.target.closest('.dm-edit, .dm-del');
+    if (!btn) return;
+    var tr = btn.closest('tr');
+    if (btn.classList.contains('dm-edit')) { openModal(tr); return; }
+    appConfirm({
+      title: 'Hapus jabatan ' + tr.dataset.nama + '?',
+      text: 'Jabatan ' + tr.dataset.kode + ' di departemen ' + (tr.dataset.namaDiv || '-') + ' (' + (tr.dataset.kdDiv || '-') + ') dihapus dari master. Tindakan ini tidak dapat dibatalkan.',
+      confirmText: 'Hapus', danger: true
+    }).then(function (ok) {
+      if (!ok) return;
+      post(URL_HAPUS, { kode: tr.dataset.kode })
+        .then(function (res) {
+          if (res.status !== 'success') { appToast(res.message, 'error'); return; }
+          rows.splice(rows.indexOf(tr), 1);
+          tr.remove();
+          apply();
+          appToast('Jabatan ' + tr.dataset.nama + ' dihapus.');
+        })
+        .catch(function () { appToast('Tidak dapat terhubung ke server. Coba lagi.', 'error'); });
+    });
+  });
+});
+</script>
+{% endblock content %}
