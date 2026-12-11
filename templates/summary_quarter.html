@@ -89,8 +89,15 @@
   .dm-badge.lanjut { background: #e6f4ea; color: #1e6b34; }
   .dm-badge.out { background: #fdecec; color: #a61e1e; }
 
-  .dm-hbar { position: sticky; bottom: 0; z-index: 6; height: 17px; overflow-x: auto; overflow-y: hidden; background: #fff; border-top: 1px solid var(--line); }
+  .dm-hbar { position: sticky; bottom: 0; z-index: 6; height: 12px; overflow-x: auto; overflow-y: hidden; background: #fff; }
   .dm-hbar > div { height: 1px; }
+  /* Scrollbar tipis membulat tanpa tombol panah; lebih tegas saat diarahkan kursor */
+  .dm-hbar::-webkit-scrollbar { height: 6px; }
+  .dm-hbar::-webkit-scrollbar-track { background: transparent; }
+  .dm-hbar::-webkit-scrollbar-thumb { background: #d3d8dd; border-radius: 999px; }
+  .dm-hbar:hover::-webkit-scrollbar-thumb { background: #a9b0b8; }
+  .dm-hbar::-webkit-scrollbar-button { display: none; }
+  @supports not selector(::-webkit-scrollbar) { .dm-hbar { scrollbar-width: thin; scrollbar-color: #d3d8dd transparent; } }
 
   .dm-empty { display: none; text-align: center; color: var(--muted); padding: 3rem 1rem; }
 
@@ -108,6 +115,7 @@
 <div class="container-fluid pt-3 pb-4 dm">
   <div class="dm-head mb-3">
     <h1>Summary Quarter - YTD</h1>
+    <p>Realisasi modul kumulatif sejak Januari hingga akhir tiap kuartal (M) beserta persentasenya terhadap target modul (%).</p>
   </div>
 
   <div class="dm-card">

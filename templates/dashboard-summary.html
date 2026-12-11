@@ -135,7 +135,7 @@
     <div class="ds-hello">
       <div>
         <h1>Dashboard Workplan</h1>
-        <p class="ds-greet">Selamat datang, <b>{{ session.nama }}</b>{% if session.jabatan %} &middot; {{ session.jabatan }}{% endif %}</p>
+        <p class="ds-greet">Selamat datang, <b>{{ session.nama|title }}</b>{% if session.jabatan %} &middot; {{ session.jabatan|title }}{% endif %}</p>
         <div class="ds-chips" id="ds-chips"></div>
       </div>
     </div>

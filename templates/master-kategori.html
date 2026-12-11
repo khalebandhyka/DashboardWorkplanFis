@@ -10,7 +10,8 @@
   .mk-head p { color: var(--muted); font-size: .875rem; margin: .2rem 0 0; }
 
   /* Tiga panel berdampingan (satu per daftar); di layar sempit menumpuk */
-  .mk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+  /* Tinggi panel disamakan agar sebaris rapi (seperti kartu di Dashboard) */
+  .mk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: stretch; }
   @media (max-width: 991.98px) { .mk-grid { grid-template-columns: 1fr; } }
   .mk-panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
   .mk-panel-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem;

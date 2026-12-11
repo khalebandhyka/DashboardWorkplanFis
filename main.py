@@ -5,6 +5,7 @@ from application.auth.views import auth_bp
 from application.master_role.views import master_role_bp
 from application.master_user.views import master_user_bp
 from application.master_kategori.views import master_kategori_bp
+from application.master_departemen.views import master_departemen_bp
 from application.pengajuan.views import pengajuan_bp
 from application.review.views import review_bp
 from application.summary_all.views import summary_all_bp
@@ -20,6 +21,7 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(master_role_bp)
 app.register_blueprint(master_user_bp)
 app.register_blueprint(master_kategori_bp)
+app.register_blueprint(master_departemen_bp)
 app.register_blueprint(pengajuan_bp)
 app.register_blueprint(review_bp)
 app.register_blueprint(summary_all_bp)

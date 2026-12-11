@@ -72,6 +72,8 @@ SUBMENU_ICON = {
     'det_role': 'fa-user-cog',
     'ms_role': 'fa-user-shield',
     'ms_user': 'fa-users',
+    'ms_kategori': 'fa-tags',
+    'ms_dept': 'fa-sitemap',
 }
 
 

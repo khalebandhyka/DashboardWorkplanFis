@@ -131,7 +131,12 @@ def getUserAkses_model(param):
         # Jabatan & cost center lewat subquery (bukan join) agar NIK ganda di karyawan_all tidak menggandakan baris
         sql = """ select nik, get_nama_karyawan(nik), mu.role_id, role_name,
                          (select k.jabatan from karyawan_all k where k.nik = mu.nik limit 1),
-                         (select k.cost_center from karyawan_all k where k.nik = mu.nik limit 1)
+                         (select k.cost_center from karyawan_all k where k.nik = mu.nik limit 1),
+                         -- Nama departemen dari Master Departemen; satu cost center bisa punya beberapa baris,
+                         -- jadi utamakan baris induk (kode jabatan = cost center), mis. F530 -> Finance Information System
+                         (select d.nama_div from fis_dept d
+                          where d.kd_div = (select k.cost_center from karyawan_all k where k.nik = mu.nik limit 1)
+                          order by (d.kode_jabatan = d.kd_div) desc, d.kode_jabatan limit 1)
                   from fis_ms_user mu, fis_ms_role_apl mra
                   where mu.kd_apl = 'D_FIS'
                   and mu.kd_apl = mra.kd_apl and mu.role_id = mra.role_id

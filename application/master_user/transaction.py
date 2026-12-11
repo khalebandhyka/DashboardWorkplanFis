@@ -20,6 +20,7 @@ def getUserAkses(user):
             if len(i) > 5:  # hanya query daftar ('a') yang membawa jabatan & cost center
                 x['jabatan']    = i[4]
                 x['costCenter'] = i[5]
+                x['namaDiv']    = i[6]
             hasil.append(x)
         if user == 'a':
             return hasil

@@ -19,15 +19,18 @@
   .dm-search .fas { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: #adb5bd; font-size: .8rem; }
   .dm-search input { height: 34px; padding-left: 2rem; font-size: .85rem; border-color: var(--line); }
   .dm-btn { height: 34px; font-size: .85rem; white-space: nowrap; }
+  /* #007bff hanya 4:1 dengan teks putih; #0062cc lolos 4.5:1 dan sama dengan tombol Simpan di modal */
+  .dm-btn.btn-primary { background-color: #0062cc; border-color: #0062cc; }
+  .dm-btn.btn-primary:hover { background-color: #0056b3; border-color: #0056b3; }
   #dm-wrap { max-height: 70vh; overflow: auto; position: relative; }
   .dm-table { width: 100%; margin: 0; font-size: .875rem; border-collapse: separate; border-spacing: 0; }
-  .dm-table th { background: var(--soft); color: var(--muted); font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em;
-                 padding: .6rem .8rem; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line-soft); white-space: nowrap; text-align: center; vertical-align: middle; position: sticky; top: 0; z-index: 3; }
+  /* Gaya tabel sama dengan Master Departemen: header putih tanpa huruf kapital, tanpa garis vertikal */
+  .dm-table th { height: 38px; padding: 0 1rem; background: #fff; color: #6b7280; font-size: .8rem; font-weight: 500;
+                 border-bottom: 1px solid var(--line); white-space: nowrap; text-align: center; vertical-align: middle; position: sticky; top: 0; z-index: 3; }
   .dm-table th.dm-left { text-align: left; }
-  .dm-table td { background: #fff; padding: .7rem .8rem; border-top: 1px solid var(--line-soft); border-left: 1px solid var(--line-soft); vertical-align: middle; }
+  .dm-table td { height: 50px; background: #fff; padding: .4rem 1rem; border-top: 1px solid var(--line); vertical-align: middle; }
   .dm-table tbody tr:first-child td { border-top: 0; }
   .dm-table tbody tr:hover td { background: #fafbfc; }
-  .dm-table th:first-child, .dm-table td:first-child { border-left: 0; }
   .dm-muted { color: #adb5bd; }
   .dm-c { text-align: center; }
   .dm-no { width: 56px; font-variant-numeric: tabular-nums; }

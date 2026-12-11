@@ -24,6 +24,8 @@ def role_required(f):
                 '/ms-user/hapus/': '/ms-user/',
                 '/master-kategori/simpan/': '/master-kategori/',
                 '/master-kategori/hapus/': '/master-kategori/',
+                '/master-departemen/simpan/': '/master-departemen/',
+                '/master-departemen/hapus/': '/master-departemen/',
                 '/workplan-admin/progress/simpan/': '/workplan-admin/',
                 '/workplan-admin/simpan/': '/workplan-admin/',
             }.get(current_path, current_path)

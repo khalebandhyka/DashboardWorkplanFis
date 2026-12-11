@@ -253,13 +253,7 @@
         <option value="Unplanned">Unplanned</option>
         <option value="__none">Belum ditentukan</option>
       </select>
-      <select id="rv-f-year-dev" class="form-control" aria-label="Filter Tahun SR">
-        <option value="">Semua Tahun SR</option>
-        <option value="2026">2026</option>
-        <option value="2027">2027</option>
-        <option value="2028">2028</option>
-        <option value="2029">2029</option>
-      </select>
+      <select id="rv-f-year-dev" class="form-control" aria-label="Filter Tahun SR"><option value="">Semua Tahun SR</option></select>
       <button type="button" class="btn btn-light border rv-reset" id="rv-reset" hidden>Reset</button>
     </div>
 
@@ -545,6 +539,8 @@ document.addEventListener('DOMContentLoaded', function () {
   uniq('dept').forEach(function (v) { el.dept.add(new Option(v, v)); });
   uniq('jenisAplikasi').forEach(function (v) { el.jenis.add(new Option(v, v)); });
   uniq('pic').forEach(function (v) { el.pic.add(new Option(v, v)); });
+  // Tahun SR: hanya tahun yang sudah ada di pengajuan
+  uniq('yearDev').forEach(function (v) { el.yearDev.add(new Option(v, v)); });
   // Saran nama PIC IT / Programmer dari data yang sudah ada (belum ada tabel master-nya)
   var lists = { picIt: document.getElementById('rv-list-picit'), programmer: document.getElementById('rv-list-programmer') };
   function addSuggestion(key, v) {

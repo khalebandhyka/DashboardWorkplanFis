@@ -33,7 +33,7 @@
   <div class="modal-footer">
     <button type="button" class="btn btn-light border" data-dismiss="modal">{{ 'Batal' if roleName and not isAdminRole else 'Tutup' }}</button>
     {% if roleName and not isAdminRole %}
-    <button type="submit" class="btn btn-primary" id="ar-save">Simpan</button>
+    <button type="submit" class="btn btn-primary" id="ar-save">Simpan Perubahan</button>
     {% endif %}
   </div>
 </form>
@@ -69,7 +69,7 @@
         }).fail(function (xhr) {
           appToast((xhr.responseJSON || {}).message || 'Terjadi kesalahan saat menyimpan hak akses.', 'error');
         }).always(function () {
-          $save.prop('disabled', false).text('Simpan');
+          $save.prop('disabled', false).text('Simpan Perubahan');
         });
       });
     });

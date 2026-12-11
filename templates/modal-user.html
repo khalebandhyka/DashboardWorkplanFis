@@ -39,7 +39,7 @@
     {% if deptUser %}
     <input type="hidden" id="txt_nik" name="txt_nik" value="{{ deptUser.kodeDept }}">
     <div class="mu-identity">
-      <div class="mu-identity-name">{{ deptUser.namaDept or '-' }}</div>
+      <div class="mu-identity-name">{{ (deptUser.namaDept or '-')|trim|title }}</div>
       <div class="mu-identity-nik mu-mono">{{ deptUser.kodeDept }}</div>
     </div>
     {% else %}

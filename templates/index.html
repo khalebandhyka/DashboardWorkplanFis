@@ -114,6 +114,14 @@
     .app-confirm-actions .btn-primary { background: #0062cc; border-color: #0062cc; }
     .app-confirm-actions .btn-primary:hover { background: #0056b3; border-color: #0056b3; }
     @media (prefers-reduced-motion: reduce) { .app-toast, .app-confirm, .app-confirm-box { transition: none; } }
+
+    /* Scrollbar global: tipis, membulat, tanpa tombol panah (sama dengan scrollbar tabel .dm-hbar) */
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #c4cad0; border: 2px solid transparent; border-radius: 999px; background-clip: padding-box; }
+    ::-webkit-scrollbar-thumb:hover { background-color: #9aa2ab; }
+    ::-webkit-scrollbar-button { display: none; }
+    @supports not selector(::-webkit-scrollbar) { html { scrollbar-width: thin; scrollbar-color: #c4cad0 transparent; } }
   </style>
   <script src="{{ url_for('static', filename='js/app-ui.js') }}"></script>
 </head>
@@ -223,7 +231,7 @@
 
   <!-- Main Footer -->
   <footer class="main-footer">
-    Copyright &copy; 2026 FIS Specialist<span class="ft-sep" aria-hidden="true">·</span>Versi 25.1.0
+    Copyright &copy; 2026 FIS Specialist<span class="ft-sep" aria-hidden="true">·</span>Versi 1.0.0
   </footer>
 </div>
 <!-- ./wrapper -->
